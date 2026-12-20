@@ -598,8 +598,8 @@ function PaymentCatalog({ id, en, go, Dialog }) {
         {view==='manage' && data ? (data.configured ? '•••• '+data.last4 : w.offline) : w.safe}
         {view === 'manage' && data && (
           <small>
-            {list.filter((m) => data.configured && m.enabled).length} / {list.length} {w.active}　·　
-            {list.filter((m) => data.configured && m.recommended && m.enabled).length} {w.featured}
+            {list.filter((m) => m.enabled).length} / {list.length} {w.active}　·　
+            {list.filter((m) => m.recommended && m.enabled).length} {w.featured}
           </small>
         )}
       </div>
@@ -612,7 +612,7 @@ function PaymentCatalog({ id, en, go, Dialog }) {
       {!data && !err && <div className="panel pad">{w.loading}</div>}
             {view==='manage' && data && !data.configured && <section className="panel pad stack">
         <strong>AZN · {w.card}</strong>
-        <p>{pick('Qəbul kartı və ya alıcı adı serverdə yoxdur, yaxud format yanlışdır. Kart üsulu istifadəçilərə göstərilmir.','Alıcı kartı ve adı sunucuda doğrulanmadı. Kart yöntemi gizli.','Recipient configuration is missing or invalid. Card transfers are hidden.')}</p>
+        <p>{pick('Qəbul kartı və ya alıcı adı serverdə yoxdur, yaxud format yanlışdır. Aktiv üsullar görünür, köçürmə bağlıdır.','Alıcı kartı ve adı sunucuda doğrulanmadı. Etkin yöntemler görünür, transfer kapalı.','Recipient configuration is missing or invalid. Enabled methods are visible. Transfers are unavailable.')}</p>
       </section>}
       {view==='manage' && data?.wallets && <WalletDirectory {...{data,pick,busy,run,w}}/>}
       {['manage', 'records'].includes(view) && (

@@ -69,7 +69,6 @@ async function catalog(pool, user, admin) {
   const target = require('./recipient')()
   data.configured = !!target
   if(admin && target) data.last4 = target.number.slice(-4)
-  if(!admin && !target) data.methods=[]
   if (admin) Object.assign(data, { networks, logos })
   else data.signed = Boolean(user)
   return data

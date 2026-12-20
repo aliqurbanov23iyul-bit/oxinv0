@@ -6,7 +6,10 @@ test('AZN transfer requests', async t=>{
  const l=await lab();t.after(l.close)
  const {api,post,pool}=l,u=l.customer.cookie,a=l.admin.cookie
  const cat=()=>api('catalog',u).then(r=>r.data)
- assert.equal((await cat()).methods.length,0)
+ const initialCatalog=await cat()
+ assert.equal(initialCatalog.configured,false)
+ assert.equal(initialCatalog.methods.length,1)
+ assert.equal((await post('create',u,{method:initialCatalog.methods[0].id,cents:500,key:crypto.randomUUID(),revision:initialCatalog.revision})).status,409)
  await t.test('wallet directory permissions, filtering and optimistic edits', async()=>{
    const initial=(await api('manage',a)).data
    assert.equal(initial.wallets.length,18)
@@ -20,7 +23,7 @@ test('AZN transfer requests', async t=>{
    assert.equal(result.data.wallets.find(x=>x.network==='TRC20').address,body.address)
    assert.equal((await post('wallet',a,body)).status,409)
    const visible=await cat()
-   assert.equal(visible.methods.length,0)
+   assert.equal(visible.methods.length,1)
    assert.deepEqual(visible.wallets,[{asset:'USDT',network:'TRC20',logo:'usdt',masked:'Taaaaa…aaaa'}])
    assert.equal((await post('wallet',a,{...body,revision:visible.revision,visible:false})).status,200)
    assert.deepEqual((await cat()).wallets,[])

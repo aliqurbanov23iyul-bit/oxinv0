@@ -83,7 +83,6 @@ const checkout = (() => {
     state.record = null
     const { data, q, sort } = state
     const summary = `<div class="op-bar">${nav()}</div><div class="op-funds"><span>${oxLabel('Balansı artır','Bakiye yükle','Add funds')} · AZN</span><strong>${data.signed ? esc(aznAmount) : ''}</strong></div>`
-    if(!data.methods.length && !data.wallets?.length) return surface(`${summary}<div class="op-empty" role="status">${oxLabel('Hazırda aktiv ödəniş üsulu yoxdur.','Şu anda etkin ödeme yöntemi yok.','No payment methods are currently available.')}<button class="op-link" data-op="reload">${w.retry}</button></div>`)
     surface(`${summary}
    <div class="op-grid"><div class="op-rail"><div class="op-tabs" aria-label="${w.pick}">${keys
      .concat('saved')
@@ -129,9 +128,10 @@ const checkout = (() => {
       ? rows
           .map((m) => {
             const saved = favorites.includes(m.id)
-            return `<div class="op-entry"><button data-select="${m.id}">${logo(m)}<span class="op-meta"><strong>${esc(m.title[lang])}</strong>
+            return `<div class="op-entry"><button data-select="${m.id}" ${state.data.configured ? "" : "disabled"}>${logo(m)}<span class="op-meta"><strong>${esc(m.title[lang])}</strong>
     <small>${m.kind === 'crypto' ? esc(m.asset) + ` <b>${esc(m.network)}</b>` : esc(m.kind === 'card' ? w.cardFee : w.wallet)}</small>
-    <span>${w.min} · ${money(m.minimum)}</span></span></button>
+    <span>${w.min} · ${money(m.minimum)}</span>
+    ${state.data.configured ? '' : `<small>${oxLabel('Qəbul rekvizitləri hələ təyin edilməyib','Alıcı bilgileri henüz tanımlanmadı','Recipient details are not set yet')}</small>`}</span></button>
     <button class="op-star" aria-label="${esc((saved ? w.unstar : w.star) + ' · ' + m.title[lang] + ' ' + m.network)}" aria-pressed="${saved}" data-star="${m.id}">${icon('star')}</button></div>`
           })
           .join('') + (wallets.length ? `<section class="op-wallet-list"><p>${oxLabel('Önizləmə · Kripto qəbulu bağlıdır','Önizleme · Kripto alımı kapalı','Preview · Crypto deposits unavailable')}</p>${wallets.map(m=>`<div class="op-wallet-item">${logo(m)}<span><strong>${esc(m.asset)}</strong> · ${esc(m.network)}</span><code>${esc(m.masked)}</code></div>`).join('')}</section>` : '')
@@ -144,7 +144,7 @@ const checkout = (() => {
   function select(id, keep = false) {
     const { methods, signed } = state.data
     const m = methods.find((x) => x.id === id)
-    if (!m) return
+    if (!m || !state.data.configured) return
     generation++
     state.view = 'amount'
     state.origin = 'catalog'
