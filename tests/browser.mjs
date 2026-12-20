@@ -53,10 +53,10 @@ async function fits(page, stage) {
   const issues = await page.evaluate(() => {
     const problems = []
     if (document.querySelector('dialog[open] #ox-pay')) {
-      const mode = document.querySelector('#drawerTitle [data-environment="sandbox"]')
-      const labels = { az: 'Demo rejimi', tr: 'Demo modu', en: 'Demo mode' }
+      const mode = document.querySelector('#drawerTitle [data-environment="manual"]')
+      const labels = { az: 'Əl ilə yoxlama', tr: 'Manuel kontrol', en: 'Manual review' }
       if (!mode || mode.textContent !== labels[document.documentElement.lang] || !mode.offsetWidth)
-        problems.push('Missing localized demo mode')
+        problems.push('Missing manual review label')
     }
     for (const el of document.querySelectorAll(
       'html,dialog[open],dialog[open]:has(#ox-pay) .drawerHead,#ox-pay,.op-proof,.op-entry,.op-choices,.op-bar,.op-results,.op-foot,.op-money,.op-top,.op-heading,.pm-admin,.pm-panel,.pm-method,.pm-editor,.pm-record,.pm-transaction,.pm-tg,.pm-preview,.op-ref',

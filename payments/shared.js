@@ -23,13 +23,11 @@
     network: 'Şəbəkə|Ağ|Network',
     next: 'Davam et|Devam et|Continue',
     prev: 'Geri|Geri|Back',
-    confirm: 'Köçürmüşəm · yoxlamaya göndər|Gönderdim · incelemeye ilet|I transferred · submit for review',
+    confirm: 'Köçürməni etdim|Transferi yaptım|I completed the transfer',
     confirmTitle: 'Bank tətbiqindən köçürün|Banka uygulamasından gönderin|Transfer using your banking app',
-    cardOnly: 'Bank tətbiqində alıcını yoxlayın. Yalnız köçürmədən sonra təsdiqləyin.|Alıcıyı doğrulayın. Yalnızca transferden sonra onaylayın.|Verify the recipient. Confirm only after transferring.',
+    cardOnly: 'Bank tətbiqində alıcının adını yoxlayın.|Banka uygulamasında alıcının adını kontrol edin.|Check the recipient’s name in your banking app.',
     qr: 'Sorğunun QR kodu|İstek QR kodu|Request QR code',
     identifier: 'Alıcının kartı|Alıcı kartı|Recipient card',
-    noAddress:
-      'Bu kod ödəniş ünvanı deyil. Pul göndərməyin.|Bu kod bir ödeme adresi değildir. Para göndermeyin.|This code is not a payment address. Do not send funds.',
     copy: 'Kopyala|Kopyala|Copy',
     copied: 'Kopyalandı|Kopyalandı|Copied',
     copyFail: 'Mətni seçib kopyalayın.|Metni seçip kopyalayın.|Select the text to copy.',
@@ -43,9 +41,10 @@
     expired: 'Vaxtı bitdi|Süresi doldu|Expired',
     cancelled: 'Ləğv edildi|İptal edildi|Cancelled',
     timeline: 'Sorğunun gedişi|İstek süreci|Request timeline',
-    wait: 'Administratorun cavabı gözlənilir. Nəticəni tarixçədən izləyə bilərsiniz.|Yönetici yanıtı bekleniyor. Sonucu geçmişten takip edebilirsiniz.|Waiting for an administrator. You can check the result in History.',
-    noMoney:
-      'USD balansı ayrıca yenilənir. Təkrar köçürməyin.|USD bakiyesi ayrıca güncellenir. Tekrar göndermeyin.|USD balance is updated separately. Do not transfer twice.',
+    wait: 'Nəticəni tarixçədən izləyə bilərsiniz.|Sonucu geçmişten takip edebilirsiniz.|Track the result in History.',
+    balanceNote: 'Bu sorğu USD balansını avtomatik artırmır.|Bu istek USD bakiyesini otomatik artırmaz.|This request does not automatically credit your USD balance.',
+    receipt: 'Köçürmə təsdiqləndi. USD balansı dəyişməyib.|Transfer onaylandı. USD bakiyesi değişmedi.|Transfer confirmed. Your USD balance is unchanged.',
+    closed: 'Köçürmə etmisinizsə, bank çıxarışını və sorğu kodunu saxlayın.|Transfer yaptıysanız banka dekontunu ve istek kodunu saklayın.|If you transferred funds, keep the bank receipt and request ID.',
     again: 'Yeni sorğu|Yeni istek|New request',
     empty: 'Uyğun üsul tapılmadı|Eşleşen yöntem bulunamadı|No matching methods',
     noStars:
@@ -105,8 +104,8 @@
     return `<div class="op-art">${logo(m)}<strong>${title}</strong><span>${text(m.kind === 'crypto' ? m.asset + ' · ' + m.network : w.wallet)}</span></div>`
   }
   function confirmation(m, w, lang, r) {
-    if(!r.identifier) return `<p role="status">${w.offline}</p>`
-    return `<div class="op-proof"><section>${artwork(m, w, lang, r)}<p>${m.kind === 'crypto' ? w.noAddress : m.kind === 'card' ? w.cardOnly : w.walletOnly}</p></section>
+    if(m.kind !== 'card' || m.asset !== 'AZN' || !r.identifier) return `<p role="status">${w.offline}</p>`
+    return `<div class="op-proof"><section>${artwork(m, w, lang, r)}<p>${w.cardOnly}</p></section>
    <section><div class="op-name">${logo(m)}<div><strong>${text(m.title[lang])}</strong><small>${text(m.kind === 'crypto' ? m.asset + ' · ' + m.network : m.description[lang])}</small></div></div>
    <div class="op-total"><small>${w.amount}</small><strong>${money(r.cents)}</strong></div>
    ${r.identifier ? `<small>${w.identifier}</small><div class="op-ref"><code>${text(r.identifier)}</code><button type="button" data-op="copy">${w.copy}</button></div>` : ''}

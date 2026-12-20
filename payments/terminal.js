@@ -78,7 +78,7 @@ const checkout = (() => {
     state.view = 'catalog'
     state.record = null
     const { data, q, sort } = state
-    if(!data.configured) return surface(`<div class="op-bar">${nav()}</div><p role="status">${w.offline}</p>`)
+    if(!data.configured || !data.methods.length) return surface(`<div class="op-bar">${nav()}</div><div class="op-empty" role="status">${w.offline}<button class="op-link" data-op="reload">${w.retry}</button></div>`)
     surface(`<div class="op-bar">${nav()}</div>
    <div class="op-grid"><div class="op-rail"><div class="op-tabs" aria-label="${w.pick}">${keys
      .concat('saved')
@@ -162,6 +162,7 @@ const checkout = (() => {
      .slice(0, 4)
      .map((n) => `<button aria-pressed="${value === n / 100}" data-sum="${n}">$${n / 100}</button>`)
      .join('')}</div>
+   <p class="op-balance-note">${w.balanceNote}</p>
    ${error()}${signed ? `<button class="op-main" data-op="create">${w.next}${icon('right')}</button>` : signIn()}</section></div>`,
       keep ? '#op-network' : '.op-heading',
     )
@@ -233,7 +234,7 @@ const checkout = (() => {
         : `<div class="op-proof"><section class="op-result ${done ? 'is-final' : ''}">
     <div class="op-orb op-${r.status}">${done ? icon(good ? 'check' : r.status === 'expired' ? 'clock' : 'close') : '<i></i>'}</div>
     <strong>${money(r.cents)}</strong><span>${esc(r.method.title[lang])} ${esc(r.method.network)}</span>
-    <p>${done ? w.noMoney : w.wait}</p></section>
+    <p>${good ? w.receipt : done ? w.closed : w.wait}</p></section>
     <section><strong>${w.timeline}</strong><ol class="op-steps">${r.events.map((ev) => `<li><span>${w[ev.status]}</span><small>${date(ev.at)}</small></li>`).join('')}</ol>
     ${done ? `<button class="op-main" data-op="again">${w.again}</button>` : `<button class="op-main" data-tab="history">${w.history}</button>`}</section></div>`
     surface(
@@ -258,12 +259,16 @@ const checkout = (() => {
         if (
           seq === generation &&
           !state.busy &&
-          (data.revision !== state.data.revision ||
+          (data.configured !== state.data.configured ||
+            data.revision !== state.data.revision ||
             data.signed !== state.data.signed ||
             JSON.stringify(data.favorites) !== JSON.stringify(state.data.favorites))
         ) {
           state.data = data
-          results()
+          if (!data.configured || !data.methods.length || !root.querySelector('.op-matches')) {
+            state.tab = data.methods.some(m => m.recommended) ? 'recommended' : 'all'
+            list()
+          } else results()
         }
       }
     } catch (e) {

@@ -591,7 +591,7 @@ export function PaymentAdmin({ id, en, go, Dialog }) {
       </div>
       <div className="pm-summary">
         <span>{w.mode}</span>
-        {w.safe} {view==='manage' && data && (data.configured ? ' · •••• '+data.last4 : w.offline)}
+        {view==='manage' && data ? (data.configured ? '•••• '+data.last4 : w.offline) : w.safe}
         {view === 'manage' && data && (
           <small>
             {list.filter((m) => m.enabled).length} / {list.length} {w.active}　·　
