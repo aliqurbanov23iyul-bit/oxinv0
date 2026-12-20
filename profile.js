@@ -87,14 +87,16 @@ function profileCard() {
   return `<div class="who tier${rank()}">
     <button class="avatar" aria-label="${T('editPhoto')}" data-panel="avatar"></button>
     <div style="min-width:0;overflow-wrap:anywhere"><h3 dir="auto">${esc(oxFull())}</h3>
-    ${oxMember?`<small style="display:block;color:var(--muted);margin-bottom:10px" dir="ltr">${esc(oxMember.email)}</small>
+    ${oxMember?`<small style="display:block;color:var(--muted);margin-bottom:10px" dir="ltr"><b style="color:var(--accent)">@${esc(oxMember.username)}</b><br>${esc(oxMember.email)}</small>
     <button class="inline" data-action="copy" aria-label="${T('copy')}">ID · ${oxNumber()} ${icon('copy')}</button>
     ${panel==='profile'?`<button class="inline" style="margin:5px" data-panel="personal">${U('personal.details')} ${icon('right')}</button>`:''}`:`<a class="inline" href="${OX.url('index')}?account=login">${oxLabel('Daxil ol','Giriş yap','Sign in')}</a>`}
     </div></div>`
 }
 function profilePage() {
   const {done}=learningState()
-  return profileCard()+statusCard()+
+  return profileCard()+
+    (oxMember?.admin?link('settings','Admin panel','/admin'):'')+
+    link('wallet',U('real.account'),'realAccount',oxLabel('Müraciət · USD','Başvuru · USD','Application · USD'))+statusCard()+
     `<button class="statTitle" data-panel="stats">${T('stats')}${icon('right')}</button>`+
     statsGrid([
       [T('openCount'),book.open.length],
@@ -305,6 +307,8 @@ function oxPersonal(){
  const label=(txt,k,auto)=>`<label style="display:block;font-size:13px;color:var(--muted);margin:0 0 14px">${txt}
  <input name="${k}" required maxlength="60" autocomplete="${auto}" value="${esc(oxMember[k]||'')}" style="display:block;box-sizing:border-box;width:100%;font-size:16px;border-radius:11px;padding:12px;color:inherit;background:var(--tile);border:1px solid #80808044;margin-top:6px"></label>`
  return `<form id="oxPersonal" style="margin:18px 0">
+ ${label(oxLabel('İstifadəçi adı','Kullanıcı adı','Username'),'username','username')}
+ <small style="display:block;margin:-6px 0 16px;line-height:1.45">${oxLabel('3–24 simvol. Latın hərfi ilə başlayın.','3–24 karakter. Latin harfiyle başlayın.','3–24 characters. Start with a letter.')} a–z, 0–9, _</small>
  ${label(oxLabel('Ad','Ad','First name'),'firstName','given-name')}
  ${label(oxLabel('Soyad','Soyad','Last name'),'lastName','family-name')}
  <button class="primary" style="width:100%;justify-content:center" type="submit">${T('save')}</button>
@@ -314,13 +318,14 @@ async function oxSave(form,v){
  const button=form.querySelector('button')
  button.disabled=true
  try{
-  const r=await fetch('/api/auth',{method:'POST',headers:{'Content-Type':'application/json','X-OX':'1'},body:JSON.stringify({action:'profile',firstName:v.firstName,lastName:v.lastName})})
-  if(!r.ok)throw Error(String(r.status))
+  const r=await fetch('/api/auth',{method:'POST',headers:{'Content-Type':'application/json','X-OX':'1'},body:JSON.stringify({action:'profile',firstName:v.firstName,lastName:v.lastName,username:v.username})})
+  if(!r.ok)throw Error((await r.json()).error||String(r.status))
   oxMember=(await r.json()).user
   renderAvatar()
   if(panel==='personal'||panel==='profile')redrawPanel()
   notify(oxLabel('Yadda saxlanıldı','Kaydedildi','Saved'))
  }catch(e){
-  form.querySelector('[role=status]').textContent=e.message==='400'?oxLabel('Ad və soyadı yoxlayın.','Ad ve soyadı kontrol edin.','Check your name.'):oxLabel('Yadda saxlanmadı. Yenidən daxil olun.','Kaydedilemedi. Tekrar giriş yapın.','Could not save. Please sign in again.')
+  form.querySelector('[role=status]').textContent=e.message==='taken'?oxLabel('Bu ad artıq istifadə olunur.','Bu ad kullanımda.','Username already taken.'):e.message==='handle'?oxLabel('Başqa istifadəçi adı seçin.','Başka kullanıcı adı seçin.','Choose another username.'):e.message==='names'?oxLabel('Ad və soyadı yoxlayın.','Ad ve soyadı kontrol edin.','Check your name.'):oxLabel('Yadda saxlanmadı. Yenidən daxil olun.','Kaydedilemedi. Tekrar giriş yapın.','Could not save. Please sign in again.')
  }finally{button.disabled=false}
 }
+

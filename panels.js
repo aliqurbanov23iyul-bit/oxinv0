@@ -27,13 +27,29 @@ const choice = (id, items, value) =>
     )
     .join('') +
   '</div>'
-const methods = () => [
-  ['Google Pay', 3, 'google'],
-  ['USDT (BSC BEP-20)', 2, 'usdt'],
-  ['Binance Pay', 3, 'bnb'],
-  ['USDT (TRC20)', 2, 'usdt'],
-  [OX.t('ui.bank.card'), 1, 'card'],
-]
+const methods = () => [['Binance Pay',2,'bnb'],['Google Pay',3,'google']]
+function realAccountPage(){
+ const state=oxMember?.requestState
+ const heading=state==='pending'?oxLabel('Müraciət qeydə alındı','Başvuru alındı','Application received'):state==='reviewed'?oxLabel('Müraciətə baxılıb','Başvuru incelendi','Application reviewed'):oxLabel('Real hesab üçün müraciət','Gerçek hesap başvurusu','Real account application')
+ let out=intro('wallet',heading,oxLabel('Hesab valyutası USD olacaq. Hazırda yalnız müraciətlər qəbul olunur. Real ödənişlər və ticarət bağlıdır.','Hesap para birimi USD olacak. Şu an yalnızca başvuru alınır. Gerçek ödemeler ve işlemler kapalıdır.','Account currency will be USD. Applications only. Real payments and trading are unavailable.'))
+ if(!oxMember)return out+link('person',oxLabel('Daxil ol','Giriş yap','Sign in'),OX.url('index')+'?account=login')
+ if(!oxMember.firstName||!oxMember.lastName)return out+link('person',U('personal.details'),'personal')
+ return out+block(U('account'),link('person',esc(oxFull()),'personal','@'+esc(oxMember.username)+' · ID '+oxNumber()))+
+ '<button class="primary" style="width:100%;justify-content:center;margin-top:18px" data-action="requestReal">'+
+ (state?oxLabel('Müraciəti geri götür','Başvuruyu geri çek','Withdraw application'):oxLabel('Müraciət et','Başvur','Apply'))+'</button>'+
+ link('wallet',U('payments'),'deposit')
+}
+async function requestReal(button){
+ if(!oxMember||button.disabled)return
+ button.disabled=true
+ try{
+  const resp=await fetch('/api/auth',{method:'POST',headers:{'Content-Type':'application/json','X-OX':'1'},body:JSON.stringify({action:'request',withdraw:!!oxMember.requestState})})
+  if(!resp.ok)throw Error()
+  oxMember=(await resp.json()).user
+  if(panel==='realAccount')redrawPanel()
+ }catch{notify(oxLabel('Yenidən daxil olun.','Tekrar giriş yapın.','Please sign in again.'))}
+ finally{button.disabled=false}
+}
 function payments(key) {
   const tabs = [
     ['deposit', OX.t('ui.deposit.569'), 'deposit'],
@@ -79,9 +95,9 @@ function payments(key) {
     )
   return (
     head +
-    `<h3 class="headline">${OX.t('ui.choose.a.payment.method')}</h3>
+    `<h3 class="headline">${OX.t('ui.choose.a.payment.method')} · USD</h3>
   <label class="searchBox">${icon('search')}<input id="find" type="search" autocomplete="off" placeholder="${OX.t('ui.search.by.name')}" aria-label="${OX.t('ui.find.a.payment.method')}"></label>
-  <div class="filters">${[OX.t('ui.all'), OX.t('ui.bank.card'), OX.t('ui.crypto'), OX.t('ui.e.payments')].map((cat, i) => `<button data-category="${i}" aria-pressed="${paymentCategory === i}">${cat}</button>`).join('')}</div>
+  <div class="filters">${[OX.t('ui.all'), null, OX.t('ui.crypto'), OX.t('ui.e.payments')].map((cat, i) => !cat?'':`<button data-category="${i}" aria-pressed="${paymentCategory === i}">${cat}</button>`).join('')}</div>
   ${info(OX.t('ui.methods.are.planned.no.funds'))}
   <div id="methods" aria-live="polite"></div><div id="methodNote"></div>`
   )
@@ -271,6 +287,7 @@ function panelPages() {
     funded: ['Funded', fundedPage],
     endTrial: ['Funded', trialConfirmation],
     profile: [U('profile'), profilePage],
+    realAccount: [U('real.account'),realAccountPage],
     avatar: [T('avatar'), avatarPage],
     status: [T('levels'), levelPage],
     stats: [T('stats'), () => filterControls() + '<div id="analytics">' + analytics() + '</div>'],
@@ -642,6 +659,7 @@ document.addEventListener('click', (e) => {
     }
     return
   }
+  if(d.action==='requestReal')return requestReal(b)
   if (d.pay) return openPanel(d.pay, false)
   if (d.category != null) {
     paymentCategory = Number(d.category)
@@ -653,7 +671,8 @@ document.addEventListener('click', (e) => {
     all('[data-method]').forEach((el) => el.setAttribute('aria-expanded', expanded && el === b))
     const note = $('#methodNote')
     b.after(note)
-    note.innerHTML = expanded ? info(methods()[d.method][0] + ' ' + U('is.not.connected.yet.you')) : ''
+    note.innerHTML=expanded?(d.method==='1'?info(oxLabel('Tezliklə aktiv olacaq','Yakında aktif olacak','Coming soon')):info(oxLabel('Binance Pay hələ qoşulmayıb. Vəsait göndərməyin.','Binance Pay henüz bağlı değil. Para göndermeyin.','Binance Pay is not connected. Do not send funds.'))+link('wallet',U('real.account'),'realAccount')):''
+    if(expanded)note.scrollIntoView({block:'nearest'})
   }
   if (d.choice) {
     if (d.choice === 'seconds') pref.deadline = 0
@@ -728,3 +747,4 @@ appearance()
 renderBook()
 updateQuotes()
 if (storageFailed) notify(T('storage'))
+

@@ -43,14 +43,12 @@
  #access .sampleField span{color:#b4bdb7}
  #access .sampleField:focus-within span{color:#6bf99d}
  #access .oxIn::placeholder{color:#8b978f;font-size:14px}
- #access .providers{display:flex;justify-content:center;align-items:flex-start;gap:32px}
- #access .oxProvider{display:grid;justify-items:center;gap:7px;font-size:13px;font-weight:550;width:96px;color:#ebeeec}
- #access .oxGoogle{width:40px;height:40px;overflow:hidden;display:grid;place-items:center;border-radius:50%;color-scheme:light;background:#fff}
- #access .oxGoogle:focus-within,#access .oxGoogle:hover{box-shadow:0 0 0 3px #4dff942e}
- #access .oxProvider button:disabled{border-radius:50%;height:40px;width:40px;padding:0;background:#202421;border:1px solid #343934;cursor:not-allowed}
- #access .oxFacebook{color:#9ca69f}
- #access .oxFacebook small{color:#aab2ac;font-size:10px;border:1px solid #ffffff23;border-radius:9px;padding:1px 7px}
- #access .oxFacebook svg{width:22px;height:22px}
+ #access .providers{display:flex;align-items:center;justify-content:center;gap:10px}
+ #access .oxGoogle{display:flex;justify-content:center;align-items:center;min-height:40px;color-scheme:light;overflow:hidden;border-radius:22px;background:#fff;color:#222;transition:box-shadow .2s}
+ #access .oxGoogle:hover,#access .oxGoogle:focus-within{box-shadow:0 0 0 3px #49df8d42}
+ #access .providers button:disabled{height:40px;min-width:40px;padding:0 10px;gap:7px;background:#202421;border-radius:22px;border:1px solid #ffffff21;cursor:not-allowed;opacity:1;color:#bdc4bf;font-size:14px}
+ #access .providers button svg{width:21px;height:21px}
+ @media(max-width:376px){#access .providers button span{display:none}#access .providers button:disabled{padding:0;max-width:44px}}
  #access .orLine{margin:18px 0 12px}
  #access .previewInfo{margin:16px 0;padding:12px}
  #access .oxLegal{padding-bottom:8px}
@@ -103,14 +101,11 @@
  main.type='submit';form.append(nameRow,fields,codeField,passField,remember,status,main)
  const fb=providers.querySelector('[data-provider=Facebook]'),fbIcon=fb.querySelector('svg')
  fb.disabled=true;fb.setAttribute('aria-label','Facebook');fb.replaceChildren(fbIcon)
- const providerItem=(name,control)=>{
-  const box=document.createElement('div'),title=document.createElement('span')
-  box.className='oxProvider ox'+name+'Box';title.textContent=name;box.append(control,title);return box
- }
- const gslot=document.createElement('div'),soon=document.createElement('small')
- gslot.className='oxGoogle';soon.textContent=t('Tezliklə','Yakında','Coming soon')
- const fbBox=providerItem('Facebook',fb);fbBox.classList.add('oxFacebook');fbBox.append(soon)
- providers.replaceChildren(providerItem('Google',gslot),fbBox)
+ const fbLabel=document.createElement('span')
+ fbLabel.textContent='Facebook';fb.append(fbLabel)
+ const gslot=document.createElement('div')
+ gslot.className='oxGoogle';gslot.textContent='Google'
+ providers.replaceChildren(gslot,fb)
  const legal=document.createElement('p')
  legal.className='oxLegal'
  legal.innerHTML='<a target="_blank" rel="noopener" href="/privacy?lang='+lang+'">'+t('Məxfilik siyasəti','Gizlilik politikası','Privacy policy')+'</a> · <a target="_blank" rel="noopener" href="/terms?lang='+lang+'">'+t('İstifadə şərtləri','Kullanım koşulları','Terms of use')+'</a>'
@@ -122,7 +117,7 @@
  const sendCode=t('Kod göndər','Kod gönder','Send code')
  const logout=t('Çıxış','Çıkış','Sign out')
  const start=t('Terminalı aç','Terminali aç','Open terminal')
- const gotoTerminal=()=>location.assign(OX.url('terminal'))
+ const gotoTerminal=()=>location.assign(new URLSearchParams(location.search).get('next')==='admin'?'/admin':OX.url('terminal'))
  const check=()=>mode==='verify'||mode==='change'
  const reset=()=>mode==='reset'||mode==='change'
  async function api(data,path=''){
@@ -234,7 +229,9 @@
     perform(async()=>{await api({action:'google',credential:r.credential});gotoTerminal()})
    }})
    gslot.replaceChildren()
-   google.accounts.id.renderButton(gslot,{type:'icon',theme:'filled_black',size:'large',shape:'circle',text:'continue_with',locale:lang})
+   const width=Math.min(234,Math.max(186,providers.clientWidth-(innerWidth<=376?56:136)))
+   gslot.style.width=width+'px';gslot.style.height='40px'
+   google.accounts.id.renderButton(gslot,{type:'standard',theme:'outline',size:'large',shape:'pill',width,text:'signin_with',locale:lang})
    nonceTime=Date.now()
   }catch{gis=null;gslot.textContent='—';if(!providers.hidden)message(words.google)}
   finally{delete providers.dataset.loading}
@@ -274,6 +271,10 @@
   user=r.user
   if(user){
    for(const btn of document.querySelectorAll('[data-access]'))btn.textContent=btn.dataset.access==='register'?'Terminal':t('Hesabım','Hesabım','Account')
+   if(user.admin){
+    const admin=document.createElement('a');admin.href='/admin';admin.textContent='Admin panel'
+    legal.append(document.createElement('br'),admin)
+   }
    if(panel.open)show('account')
   }
  }).catch(()=>{})
@@ -281,3 +282,18 @@
  window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
 })()
 
+
+
+;(()=>{
+ const pay=document.querySelector('.payDeck .google')
+ if(!pay)return
+ pay.tabIndex=0;pay.setAttribute('role','button');pay.setAttribute('aria-label','Google Pay')
+ pay.style.cursor='pointer';pay.style.pointerEvents='auto'
+ let timer
+ const note=document.createElement('div')
+ note.setAttribute('role','status')
+ note.style.cssText='position:fixed;bottom:38px;left:50%;transform:translateX(-50%);padding:13px 20px;border:1px solid #366345;background:#132219;color:#c0ffd4;border-radius:16px;box-shadow:0 5px 30px #0007;z-index:10000;width:max-content;max-width:90vw'
+ note.hidden=true;document.body.append(note)
+ pay.onclick=()=>{note.hidden=false;note.textContent={az:'Tezliklə aktiv olacaq',tr:'Yakında aktif olacak'}[document.documentElement.lang]||'Coming soon';clearTimeout(timer);timer=setTimeout(()=>note.hidden=true,3000)}
+ pay.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pay.click()}}
+})()

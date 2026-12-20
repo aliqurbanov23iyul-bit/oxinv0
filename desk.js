@@ -169,7 +169,7 @@ function practiceSnapshot(){
     <span>${T('lastPractice')}<b>${repo.get(recent.asset).symbol} · ${sign(recent.pnl)}</b></span>${icon('right')}</button>`
 }
 function overviewPage(){
-  return `<button class="compactPerson" data-panel="profile"><span class="avatar"></span><span style="min-width:0;overflow-wrap:anywhere">${esc(oxFull())}<small>${T(ranks[rank()])}${oxMember?" · ID "+oxNumber():""}</small></span>${icon('right')}</button>`+
+  return `<button class="compactPerson" data-panel="profile"><span class="avatar"></span><span style="min-width:0;overflow-wrap:anywhere">${esc(oxFull())}<small>${T(ranks[rank()])}${oxMember?" · @"+esc(oxMember.username):""}</small></span>${icon('right')}</button>`+
     missionHero(true)+practiceSnapshot()+trialHero(true)+
     block(T('practiceHub'),link('award',T('levels'),'status')+link('book',T('journal'),'trades')+link('bell',U('notifications'),'notifications'))+
     block(U('guides'),link('book',U('reading.charts'),OX.url('mumlar'))+link('layers',U('strategy.cards'),OX.url('stratejiler'))+link('grid',U('learning.catalogue'),OX.url('egitim')))+
@@ -241,3 +241,4 @@ function deskAction(d,b){
     })
   }
 }
+

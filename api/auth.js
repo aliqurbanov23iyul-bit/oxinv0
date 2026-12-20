@@ -23,6 +23,15 @@ CREATE TABLE IF NOT EXISTS ox_login_users(
  CHECK (password_hash IS NOT NULL OR google_sub IS NOT NULL));
 ALTER TABLE ox_login_users ADD COLUMN IF NOT EXISTS first_name text NOT NULL DEFAULT '';
 ALTER TABLE ox_login_users ADD COLUMN IF NOT EXISTS last_name text NOT NULL DEFAULT '';
+CREATE SEQUENCE IF NOT EXISTS ox_member_number START WITH 10000001;
+ALTER TABLE ox_login_users ADD COLUMN IF NOT EXISTS member_no bigint NOT NULL DEFAULT nextval('ox_member_number');
+CREATE UNIQUE INDEX IF NOT EXISTS ox_unique_member_no ON ox_login_users(member_no);
+ALTER TABLE ox_login_users ADD COLUMN IF NOT EXISTS username text;
+CREATE UNIQUE INDEX IF NOT EXISTS ox_unique_handle ON ox_login_users(username);
+CREATE TABLE IF NOT EXISTS ox_account_requests(
+ uid uuid PRIMARY KEY REFERENCES ox_login_users(id) ON DELETE CASCADE,
+ state text NOT NULL DEFAULT 'pending' CHECK (state IN ('pending','reviewed')),
+ requested_at timestamptz NOT NULL DEFAULT now(), reviewed_at timestamptz);
 CREATE TABLE IF NOT EXISTS ox_login_codes(
  email text PRIMARY KEY, purpose text NOT NULL, digest text NOT NULL, tries int NOT NULL DEFAULT 0,
  issued timestamptz NOT NULL DEFAULT now());
@@ -146,6 +155,35 @@ async function googleLogin(b,cookies){
  if(!created.rowCount)fail('conflict',409)
  return created.rows[0].id
 }
+function isAdmin(user){
+ const admin=emailOf(env.OX_ADMIN_EMAIL)
+ return Boolean(user&&admin&&env.VERCEL_ENV==='production'&&user.email===admin)
+}
+async function current(session){
+ const row=(await pool.query(`SELECT u.email,u.id,u.first_name AS "firstName",u.last_name AS "lastName",u.member_no AS "memberNo",u.username,r.state AS "requestState"
+ FROM ox_login_users u JOIN ox_login_sessions s ON u.id=s.uid LEFT JOIN ox_account_requests r ON r.uid=u.id WHERE s.digest=$1 AND s.expires>now()`,[session])).rows[0]
+ if(!row)return null
+ row.username ||= 'ox_'+row.memberNo
+ row.admin=isAdmin(row)
+ return row
+}
+async function dashboard(req){
+ const search=clean(req.query.search).trim().slice(0,60).toLowerCase()
+ const page=Math.max(0,Math.min(100000,parseInt(req.query.page,10)||0))
+ const pending=req.query.pending==='1'
+ const stats=(await pool.query(`SELECT count(*) AS members,
+ count(*) FILTER(WHERE created_at>now()-interval '24 hours') AS recent,
+ (SELECT count(*) FROM ox_account_requests WHERE state='pending') AS waiting,
+ (SELECT count(DISTINCT uid) FROM ox_login_sessions WHERE expires>now()) AS active
+ FROM ox_login_users`)).rows[0]
+ const members=(await pool.query(`SELECT u.member_no AS number, u.first_name AS first, u.last_name AS last,
+ COALESCE(u.username,'ox_'||u.member_no::text) AS username, u.created_at AS created, r.state,
+ u.google_sub IS NOT NULL AS google,u.password_hash IS NOT NULL AS password
+ FROM ox_login_users u LEFT JOIN ox_account_requests r ON r.uid=u.id
+ WHERE (NOT $1::boolean OR r.state='pending') AND ($2='' OR strpos(lower(concat_ws(' ',u.member_no::text,u.first_name,u.last_name,COALESCE(u.username,'ox_'||u.member_no::text))),$2)>0)
+ ORDER BY u.member_no DESC LIMIT 21 OFFSET $3`,[pending,search,page*20])).rows
+ return {stats,more:members.length>20,members:members.slice(0,20)}
+}
 module.exports=async(req,res)=>{
  res.setHeader('Cache-Control','private, no-store')
  res.setHeader('X-Content-Type-Options','nosniff')
@@ -161,7 +199,11 @@ module.exports=async(req,res)=>{
     return reply({client:env.GOOGLE_CLIENT_ID||'',nonce})
    }
    await init()
-   const u=(await pool.query('SELECT u.email,u.id,u.first_name AS "firstName",u.last_name AS "lastName" FROM ox_login_users u JOIN ox_login_sessions s ON u.id=s.uid WHERE s.digest=$1 AND s.expires>now()',[old])).rows[0]
+   const u=await current(old)
+   if(req.query.action==='admin'){
+    if(!u?.admin)fail('denied',u?403:401)
+    return reply(await dashboard(req))
+   }
    return reply({user:u||null,mail:!!env.RESEND_API_KEY,google:!!env.GOOGLE_CLIENT_ID})
   }
   if(req.method!=='POST'||!['https://www.oxinvo.com','https://oxinvo.com'].includes(req.headers.origin)||req.headers['x-ox']!=='1'||!req.headers['content-type']?.startsWith('application/json'))return reply({error:'denied'},403)
@@ -180,13 +222,31 @@ module.exports=async(req,res)=>{
    res.setHeader('Set-Cookie',cookie(cookieName,'',0))
    return reply({ok:true})
   }
-  if(action==='profile'){
-   const pair=names(b)
-   const updated=await pool.query(`UPDATE ox_login_users SET first_name=$1,last_name=$2
-    WHERE id=(SELECT uid FROM ox_login_sessions WHERE digest=$3 AND expires>now())
-    RETURNING id,email,first_name AS "firstName",last_name AS "lastName"`,[...pair,old])
-   if(!updated.rowCount)fail('login',401)
-   return reply({user:updated.rows[0]})
+  if(['profile','request','review'].includes(action)){
+   const member=await current(old)
+   if(!member)fail('login',401)
+   if(action==='review'){
+    if(!member.admin)fail('denied',403)
+    if(!/^\d{8,16}$/.test(clean(b.number)))fail('invalid')
+    const r=await pool.query(`UPDATE ox_account_requests SET state='reviewed',reviewed_at=now()
+     WHERE uid=(SELECT id FROM ox_login_users WHERE member_no=$1) AND state='pending' RETURNING uid`,[b.number])
+    if(!r.rowCount)fail('invalid',409)
+    return reply({ok:true})
+   }
+   if(action==='request'){
+    if(!member.firstName||!member.lastName)fail('names')
+    if(b.withdraw===true)await pool.query('DELETE FROM ox_account_requests WHERE uid=$1',[member.id])
+    else await pool.query('INSERT INTO ox_account_requests(uid) VALUES($1) ON CONFLICT DO NOTHING',[member.id])
+   }else{
+    const pair=names(b)
+    const username=clean(b.username??member.username).trim().toLowerCase().replace(/^@/,'')
+    const auto=username==='ox_'+member.memberNo
+    if(!auto&&(!/^[a-z][a-z0-9_]{2,23}$/.test(username)||/^(ox_|admin|support|moderator|oxinvo|official|system|root)/.test(username)))fail('handle')
+    try{
+     await pool.query('UPDATE ox_login_users SET first_name=$1,last_name=$2,username=$3 WHERE id=$4',[...pair,auto?null:username,member.id])
+    }catch(e){if(e.code==='23505')fail('taken',409);throw e}
+   }
+   return reply({user:await current(old)})
   }
   const email=emailOf(b.email)
   if(action!=='google'&&!valid(email))fail('email')
@@ -217,4 +277,5 @@ module.exports=async(req,res)=>{
   return reply({error:e.reason||'service'},e.http||503)
  }
 }
+
 

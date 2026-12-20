@@ -100,7 +100,7 @@ const pref = Object.assign(
 let oxMember=null
 const oxLabel=(az,tr,en)=>({az,tr,en}[document.documentElement.lang]||en)
 const oxFull=()=>oxMember?([oxMember.firstName,oxMember.lastName].filter(Boolean).join(' ')||oxMember.email.split('@')[0]):oxLabel('Qonaq','Misafir','Guest')
-const oxNumber=()=>oxMember?oxMember.id.replaceAll('-','').slice(0,12).toUpperCase():''
+const oxNumber=()=>oxMember?String(oxMember.memberNo):''
 const oxInitials=()=>esc(oxFull().split(' ').filter(Boolean).slice(0,2).map(n=>Array.from(n)[0]).join('').toLocaleUpperCase(document.documentElement.lang))
 const oxNotice=()=>oxMember?oxLabel('Məşq məlumatları və profil şəkli bu brauzerdə saxlanılır.','Alıştırma verileri ve profil resmi bu tarayıcıda saklanır.','Practice data and profile pictures stay in this browser.'):T('profileNote')
 const persist = () => save('preferences', {...pref, avatar:oxMember?read('preferences',{}).avatar||'jade':savedAvatar})
@@ -180,21 +180,15 @@ for (const b of all('[data-adjust],[data-amount],[data-seconds],[data-time]'))
 
 const balance = $('#balance'),
   accounts = $('#accounts')
-const units = {USD:'$', AZN:'₼', EUR:'€', TRY:'₺', GBP:'£', RUB:'₽', JPY:'¥', INR:'₹', UAH:'₴', CAD:'C$', AUD:'A$', CHF:'CHF', AED:'AED'}
-const unitChoice = $('#unitChoice')
-const chosenUnit = read('displayUnit', 'USD')
-unitChoice.value = ''
-for (const [code, mark] of Object.entries(units)) {
-  unitChoice.add(new Option(code === mark ? code : code + '  ·  ' + mark, code))
-}
-if (Object.hasOwn(units, chosenUnit)) unitChoice.value = chosenUnit
 function displayBalance(value) {
-  const mark = units[unitChoice.value]
-  return mark + (mark.length > 1 ? ' ' : '') + OX.num(value, Number.isInteger(value) ? 0 : 2)
+  return '$'+OX.num(value, Number.isInteger(value) ? 0 : 2)
 }
-unitChoice.onchange = () => {
-  save('displayUnit', unitChoice.value)
-  renderBook()
+document.querySelector('.currencyField')?.remove()
+document.querySelector('.currencyHint')?.remove()
+const realEntry=accounts.querySelector('button:disabled')
+if(realEntry){
+ realEntry.disabled=false;realEntry.dataset.panel='realAccount'
+ realEntry.innerHTML='<span>'+U('real.account')+'<small>USD · '+oxLabel('Müraciət','Başvuru','Application')+'</small></span>'+icon('right')
 }
 function accountMenu(open) {
   accounts.hidden = !open
@@ -231,9 +225,9 @@ function renderBook() {
   refreshMissions()
   const free = engine.available(book)
   $('#cash').textContent = displayBalance(free)
-  $('#unitMark').textContent = units[unitChoice.value]
-  balance.title = unitChoice.value + ' · ' + displayBalance(free)
-  $('#held').textContent = OX.num(book.open.reduce((v, p) => v + p.amount, 0)) + ' ' + U('units')
+  $('#unitMark').textContent = '$'
+  balance.title = 'USD' + ' · ' + displayBalance(free)
+  $('#held').textContent = OX.num(book.open.reduce((v, p) => v + p.amount, 0)) + ' USD'
   $('#total').textContent = book.open.length
   $('#liveDot').hidden = !book.open.length
   $('#liveDot').textContent = book.open.length
@@ -459,7 +453,7 @@ document.addEventListener('keydown', (e) => {
   oxMember=user
   pref.avatar=savedAvatar=read('avatar.'+user.id,'initial')
   renderAvatar()
-  if(dialog.open&&['profile','personal','start','avatar','settings'].includes(panel))redrawPanel()
+  if(dialog.open&&['profile','personal','start','avatar','settings','realAccount'].includes(panel))redrawPanel()
   const row=document.createElement('div'),label=document.createElement('small'),btn=document.createElement('button')
   label.textContent=user.email
   label.style.cssText='display:block;color:#a7b8af;overflow-wrap:anywhere;margin:12px'
@@ -477,4 +471,5 @@ document.addEventListener('keydown', (e) => {
  }).catch(()=>{})
  window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
 })()
+
 
