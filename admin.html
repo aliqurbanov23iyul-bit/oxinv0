@@ -1,7 +1,7 @@
 <!doctype html><html lang="az"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
 <title>İdarəetmə · OXINVO</title><link rel="icon" href="/assets/emblem.webp">
-<link rel="stylesheet" href="/admin-panel.css?v=1" id="panelCSS" media="not all"><style id="loginCSS">
+<link rel="stylesheet" href="/admin-v1/style.css" id="panelCSS" media="not all"><style id="loginCSS">
 @font-face{font-family:Inter;src:url(/assets/inter.woff2);font-weight:100 900}*{box-sizing:border-box}body{margin:0;background:#080b0a;color:#f4faf7;font:14px/1.5 Inter,Arial,sans-serif;color-scheme:dark}header,main{max-width:1190px;margin:auto;padding:0 5%}header,.line,nav,.tools,footer{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{padding-block:24px;border-bottom:1px solid #242d29}header img{width:136px}header a,footer span{margin-right:auto}a{color:#7bfda7;text-decoration:none}h1{font-size:clamp(26px,4vw,42px);letter-spacing:-.044em;margin:0}h2{margin:0;font-size:19px;letter-spacing:-.025em}.line{justify-content:space-between;margin:45px 0 24px}small,p,footer,span{color:#abb9b1}small{font-size:12px;display:block}button,input,.cta{background:#191f1c;border:1px solid #303b35;border-radius:11px;color:white;padding:10px 15px;font:inherit}button,.cta{cursor:pointer;font-weight:550}button:disabled{opacity:.38;cursor:default}button:hover:not(:disabled),input:focus{border-color:#55de96}button[aria-pressed=true],.cta{color:#032611;background:#60f299;border-color:transparent}.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:36px}.metrics div,section{border-radius:18px;border:1px solid #25302b;background:#111613;padding:20px}.metrics b{display:block;font-size:30px;margin-top:16px;font-variant-numeric:tabular-nums}.metrics div:last-child b{color:#7cfca7}#gate{max-width:480px;margin:14vh auto;padding:36px;background:linear-gradient(145deg,#112b1c,#111613 65%)}#gate p{margin:12px 0 28px}.tools{justify-content:space-between;margin:18px 0}.tools button{padding:8px 12px}#search{width:min(100%,310px)}table{width:100%;border-collapse:collapse;text-align:left;font-size:13px}td,th{padding:16px 10px;border-bottom:1px solid #28312d}td{overflow-wrap:anywhere;max-width:220px}th{font-size:12px;color:#9cafa4;font-weight:500}td button{padding:7px 10px;font-size:12px;color:#70f39e}.scroll{overflow:auto}footer{margin-top:20px}#error{color:#ffb892}#status{padding:8px 0 22px}#gate[hidden], [hidden]{display:none!important}@media(max-width:720px){.metrics{grid-template-columns:1fr 1fr;gap:8px}.metrics div,section{padding:14px}.metrics b{font-size:24px}table{min-width:670px}.line{margin-top:24px}header img{width:105px}header{gap:8px;font-size:12px}}
 body{min-height:100vh;background:radial-gradient(ellipse at 50% 0,#123122 0,transparent 56%),#080b0a}
 #gate{max-width:420px;margin:clamp(28px,9vh,100px) auto;background:#101612;border-color:#2a4134;box-shadow:0 28px 90px #0006;padding:clamp(22px,5vw,36px)}
@@ -21,37 +21,10 @@ body{min-height:100vh;background:radial-gradient(ellipse at 50% 0,#123122 0,tran
 <button type="button" id="setup">İlk giriş və ya şifrəni unutmuşam</button>
 <button type="button" id="back" hidden>Girişə qayıt</button></form></section>
 </main>
-<div hidden id="dash" class="shell">
-<aside id="sidebar"><div class="logoRow"><a href="/az/" class="logo" aria-label="OXINVO"></a><small>ADMIN</small></div>
-<nav><h4>İdarəetmə</h4><details open><summary><i data-symbol="grid"></i>İcmal<i data-symbol="right"></i></summary><div class="sub"><button data-view="dashboard">İdarə paneli</button><button data-view="analytics">Analitika</button><button data-view="reports">Hesabatlar</button></div></details>
-<details ><summary><i data-symbol="person"></i>İstifadəçilər<i data-symbol="right"></i></summary><div class="sub"><button data-view="users">Bütün istifadəçilər</button><button disabled title="Qoşulmayıb">Profillər</button><button disabled title="Qoşulmayıb">Məhdudiyyətlər</button><button data-view="verification">Təsdiq sorğuları</button><button disabled title="Qoşulmayıb">Aktiv sessiyalar</button></div></details>
-<details ><summary><i data-symbol="wallet"></i>Maliyyə<i data-symbol="right"></i></summary><div class="sub"><button disabled title="Qoşulmayıb">Maliyyə icmalı</button><button disabled title="Qoşulmayıb">Ödəniş üsulları</button><button disabled title="Qoşulmayıb">Depozit sorğuları</button><button disabled title="Qoşulmayıb">Çıxarış sorğuları</button><button disabled title="Qoşulmayıb">Əməliyyat tarixçəsi</button><button disabled title="Qoşulmayıb">Üzləşdirmə</button></div></details>
-<details ><summary><i data-symbol="candle"></i>Terminal<i data-symbol="right"></i></summary><div class="sub"><button disabled title="Qoşulmayıb">Demo aktivlər</button><button disabled title="Qoşulmayıb">Qrafik ayarları</button><button disabled title="Qoşulmayıb">Demo hesablar</button><button disabled title="Qoşulmayıb">Demo fəaliyyəti</button><button disabled title="Qoşulmayıb">Məlumat mənbələri</button></div></details>
-<details ><summary><i data-symbol="bell"></i>Marketinq<i data-symbol="right"></i></summary><div class="sub"><button disabled title="Qoşulmayıb">Kampaniyalar</button><button disabled title="Qoşulmayıb">Təkliflər</button><button disabled title="Qoşulmayıb">Elanlar</button><button disabled title="Qoşulmayıb">Bildiriş mərkəzi</button><button disabled title="Qoşulmayıb">E-poçt şablonları</button></div></details>
-<details ><summary><i data-symbol="layers"></i>Məzmun<i data-symbol="right"></i></summary><div class="sub"><button disabled title="Qoşulmayıb">Ana səhifə</button><button disabled title="Qoşulmayıb">Kateqoriyalar</button><button disabled title="Qoşulmayıb">Səhifələr</button><button disabled title="Qoşulmayıb">Tədris materialları</button><button disabled title="Qoşulmayıb">Tez-tez verilən suallar</button><button disabled title="Qoşulmayıb">Bannerlər</button><button disabled title="Qoşulmayıb">Media kitabxanası</button><button disabled title="Qoşulmayıb">SEO</button><button disabled title="Qoşulmayıb">Alt menyu</button></div></details>
-<details ><summary><i data-symbol="globe"></i>Dillər<i data-symbol="right"></i></summary><div class="sub"><button disabled title="Qoşulmayıb">Dil siyahısı</button><button disabled title="Qoşulmayıb">Tərcümələr</button><button disabled title="Qoşulmayıb">Çatışmayan tərcümələr</button><button disabled title="Qoşulmayıb">İdxal və ixrac</button></div></details>
-<details ><summary><i data-symbol="chat"></i>Dəstək<i data-symbol="right"></i></summary><div class="sub"><button disabled title="Qoşulmayıb">Canlı söhbət</button><button disabled title="Qoşulmayıb">Müraciətlər</button><button disabled title="Qoşulmayıb">Operatorlar</button><button disabled title="Qoşulmayıb">Hazır cavablar</button><button disabled title="Qoşulmayıb">Söhbət tarixçəsi</button></div></details>
-<details ><summary><i data-symbol="lock"></i>Təhlükəsizlik<i data-symbol="right"></i></summary><div class="sub"><button disabled title="Qoşulmayıb">İnzibatçılar</button><button disabled title="Qoşulmayıb">Rollar və icazələr</button><button disabled title="Qoşulmayıb">İkimərhələli doğrulama</button><button disabled title="Qoşulmayıb">Giriş tarixçəsi</button><button disabled title="Qoşulmayıb">Audit jurnalı</button><button disabled title="Qoşulmayıb">Təhlükəsizlik siqnalları</button></div></details>
-<details ><summary><i data-symbol="settings"></i>Sistem<i data-symbol="right"></i></summary><div class="sub"><button data-view="settings">Ümumi ayarlar</button><button disabled title="Qoşulmayıb">Brend</button><button disabled title="Qoşulmayıb">İnteqrasiyalar</button><button disabled title="Qoşulmayıb">Telegram Bot</button><button disabled title="Qoşulmayıb">E-poçt ayarları</button><button disabled title="Qoşulmayıb">Funksiyalar</button><button disabled title="Qoşulmayıb">Texniki xidmət</button><button disabled title="Qoşulmayıb">API statusu</button><button disabled title="Qoşulmayıb">Verilənlər bazası</button><button disabled title="Qoşulmayıb">Xəta jurnalı</button><button disabled title="Qoşulmayıb">Ehtiyat nüsxələr</button></div></details>
-<p>Solğun bölmələr hələ qoşulmayıb.</p></nav>
-<div class="bottom"><button id="exitPanel"><i data-symbol="left"></i>Çıxış</button></div></aside>
-<div class="main">
-<header class="between"><button id="menuBtn" class="outline" aria-expanded="false" aria-controls="sidebar">Menyu</button><span class="muted">OXINVO / Admin</span><div class="row"><button id="theme" class="outline" aria-label="Mövzunu dəyiş"><i data-symbol="palette"></i></button><button class="outline" id="exitTop">Çıxış</button></div></header>
-<main class="stack">
-<div class="between"><h1 id="heading">İdarə paneli</h1><button id="reload" class="outline"><i data-symbol="redo"></i>Yenilə</button></div>
-<section class="panel pad" hidden id="options"><h2>Görünüş</h2><p>Bu brauzerdə saxlanılır.</p><button class="outline" id="changeTheme">Açıq / tünd mövzu</button></section>
-<div class="grid4" id="metrics"><div class="panel pad"><span>Bütün hesablar</span><b id="members">—</b></div><div class="panel pad"><span>Son 24 saatda yeni</span><b id="recent">—</b></div><div class="panel pad"><span>Açıq sessiyalı hesablar</span><b id="active">—</b></div><div class="panel pad"><span>Yeni müraciətlər</span><b id="waiting">—</b></div></div>
-<section class="panel pad" hidden id="analysis"><h2>Hesablar üzrə pay</h2><p>Ümumi qeydiyyat sayına nisbət</p><label>Son 24 saat <span id="newPercent"></span><progress id="newBar" max="100"></progress></label><label>Açıq sessiyası olanlar <span id="activePercent"></span><progress id="activeBar" max="100"></progress></label></section>
-<section class="panel pad" hidden id="report"><h2>Hesabların cari icmalı</h2><p>Son yenilənmə <span id="stamp"></span></p><button class="primary" id="download">CSV yüklə</button></section>
-<section class="panel" id="list"><h2>Hesablar və müraciətlər</h2><div class="tools between wrap"><div class="row"><button aria-pressed="true" id="all">Hamısı</button><button aria-pressed="false" id="pending">Gözləyənlər</button></div><input type="search" maxlength="60" id="search" placeholder="Ad, istifadəçi adı və ya ID" aria-label="Axtarış"></div>
-<p id="error" role="alert"></p><div class="scroll"><table><thead><tr><th>ID</th><th>İstifadəçi</th><th>Giriş üsulu</th><th>Qeydiyyat</th><th>Real hesab müraciəti</th></tr></thead><tbody id="rows"></tbody></table></div>
-<footer><span id="page"></span><button id="prev">← Əvvəlki</button><button id="next">Növbəti →</button></footer></section>
-<p id="status">USD · Binance Pay qoşulmayıb. Real depozitlər və ticarət bağlıdır. Müraciətə baxılması hesabı aktivləşdirmir.</p></main></div></div>
-<script src="/icons.js"></script>
-<script src="/admin-panel.js"></script>
+<div id="root"></div>
 <script>
 const el=id=>document.getElementById(id)
-let page=0, pending=false, seq=0, timer
+let mounted=false
 const post=data=>fetch('/api/auth',{method:'POST',headers:{'Content-Type':'application/json','X-OX':'1'},body:JSON.stringify(data)})
 let ticket='',busy=false
 function mode(value){
@@ -91,69 +64,37 @@ async function submitAdmin(action){
 el('setup').onclick=()=>submitAdmin('adminSend')
 el('back').onclick=()=>mode('')
 el('signin').onsubmit=e=>{e.preventDefault();submitAdmin(ticket?'adminSet':'adminLogin')}
-function cell(row,text){
- const node=row.insertCell()
- node.textContent=text
- return node
-}
-function gate(title,hint,login){
- el('rows').replaceChildren()
- panelVisible(false);el('gate').hidden=false
- el('title').textContent=title;el('hint').textContent=hint;el('signin').hidden=!login
-}
+
 async function load(){
- const id=++seq
  try{
-  const query=new URLSearchParams({action:'admin',page,pending:pending?'1':'0',search:el('search').value.trim().replace(/^@/,'')})
-  const r=await fetch('/api/auth?'+query,{cache:'no-store'})
-  if(id!==seq)return
+  const r=await fetch('/api/auth?action=admin&overview=1',{cache:'no-store'})
   el('logout').hidden=r.status===401
-  if(r.status===401)return gate('Admin girişi','OXINVO idarəetmə paneli',true)
-  if(r.status===403)return gate('Giriş məhduddur','Bu hesabın admin hüququ yoxdur. Başqa hesabla daxil olmaq üçün çıxış edin.',false)
+  if(r.status===401){mode('');el('signin').hidden=false;return}
+  if(r.status===403){el('title').textContent='Giriş məhduddur';el('hint').textContent='Bu hesabın admin hüququ yoxdur.';return}
   if(!r.ok)throw Error()
-  const {stats,members,more}=await r.json()
-  if(id!==seq)return
-  el('gate').hidden=true;panelVisible(true);el('rows').replaceChildren()
-  el('error').textContent=''
-  for(const k of ['members','recent','active','waiting'])el(k).textContent=stats[k]
-  updatePanel(stats)
-  for(const u of members){
-   const row=el('rows').insertRow()
-   cell(row,u.number)
-   const who=cell(row,[u.first,u.last].join(' ').trim()||'—'),handle=document.createElement('small')
-   handle.textContent='@'+u.username;who.append(handle)
-   cell(row,[u.google?'Google':'',u.password?'E-poçt':''].filter(Boolean).join(' + '))
-   cell(row,new Date(u.created).toLocaleDateString('az-AZ',{timeZone:'Asia/Baku'}))
-   const state=cell(row,u.state==='reviewed'?'Baxılıb':u.state?'':'—')
-   Array.from(row.cells).forEach((c,i)=>c.dataset.label=all("th")[i].textContent)
-   if(u.state==='pending'){
-    const b=document.createElement('button');b.textContent='Baxılıb kimi qeyd et'
-    b.onclick=async()=>{
-     b.disabled=true
-     try{
-      const r=await post({action:'review',number:String(u.number)})
-      if(!r.ok)throw Error()
-      if(pending&&members.length===1&&page)page--
-      await load()
-     }catch{b.disabled=false;el('error').textContent='Dəyişiklik saxlanmadı. Siyahını yeniləyin.'}
-    }
-    state.append(b)
-   }
-  }
-  el('page').textContent=members.length?'Səhifə '+(page+1):'Nəticə tapılmadı'
-  el('next').disabled=!more;el('prev').disabled=!page
- }catch{if(id===seq)gate('Bağlantı alınmadı','Səhifəni yeniləyib yenidən sınayın.',false)}
+  const data=await r.json()
+  const panel=await import('/admin-v1/app.js')
+  el('loginHeader').hidden=el('loginMain').hidden=true
+  el('loginCSS').disabled=true
+  el('panelCSS').media='all'
+  mounted=true
+  panel.mount(data)
+ }catch{
+  el('title').textContent='Panel açılmadı'
+  el('hint').textContent='Səhifəni yeniləyib yenidən sınayın.'
+ }
 }
-function filter(active){
- pending=active;page=0;el('pending').setAttribute('aria-pressed',active);el('all').setAttribute('aria-pressed',!active);load()
-}
-el('search').oninput=()=>{clearTimeout(timer);timer=setTimeout(()=>filter(pending),300)}
-el('all').onclick=()=>showView('users');el('pending').onclick=()=>showView('verification')
-el('prev').onclick=()=>{if(page)page--;load()};el('next').onclick=()=>{page++;load()}
-el('reload').onclick=load
-el('logout').onclick=async()=>{try{if((await post({action:'adminLogout'})).ok)location.replace('/admin');else throw Error()}catch{alert('Çıxış alınmadı. Yenidən sınayın.')}}
+el('logout').onclick=async()=>{if((await post({action:'adminLogout'})).ok)location.replace('/admin')}
 addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
-document.addEventListener('visibilitychange',()=>{if(!el('signin').hidden)return;if(document.hidden){seq++;gate('Giriş yoxlanılır…','',false)}else load()})
+document.addEventListener('visibilitychange',async()=>{
+ if(!mounted)return
+ el('root').hidden=true
+ if(document.hidden)return
+ try{
+  const r=await fetch('/api/auth?action=admin',{cache:'no-store'})
+  if(!r.ok)throw Error()
+  if(!document.hidden)el('root').hidden=false
+ }catch{location.reload()}
+})
 load()
 </script></body></html>
-

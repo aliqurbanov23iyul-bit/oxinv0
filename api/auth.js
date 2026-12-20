@@ -177,6 +177,9 @@ async function dashboard(req){
  const page=Math.max(0,Math.min(100000,parseInt(req.query.page,10)||0))
  const pending=req.query.pending==='1'
  const stats=(await pool.query(`SELECT count(*) AS members,
+ count(*) FILTER(WHERE google_sub IS NOT NULL AND password_hash IS NULL) AS "googleOnly",
+ count(*) FILTER(WHERE google_sub IS NULL AND password_hash IS NOT NULL) AS "emailOnly",
+ count(*) FILTER(WHERE google_sub IS NOT NULL AND password_hash IS NOT NULL) AS "both",
  count(*) FILTER(WHERE created_at>now()-interval '24 hours') AS recent,
  (SELECT count(*) FROM ox_account_requests WHERE state='pending') AS waiting,
  (SELECT count(DISTINCT uid) FROM ox_login_sessions WHERE expires>now()) AS active
@@ -187,7 +190,16 @@ async function dashboard(req){
  FROM ox_login_users u LEFT JOIN ox_account_requests r ON r.uid=u.id
  WHERE (NOT $1::boolean OR r.state='pending') AND ($2='' OR strpos(lower(concat_ws(' ',u.member_no::text,u.first_name,u.last_name,COALESCE(u.username,'ox_'||u.member_no::text))),$2)>0)
  ORDER BY u.member_no DESC LIMIT 21 OFFSET $3`,[pending,search,page*20])).rows
- return {stats,more:members.length>20,members:members.slice(0,20)}
+ const daily=req.query.overview==='1'?(await pool.query(`
+ WITH counts AS (
+   SELECT (created_at AT TIME ZONE 'Asia/Baku')::date AS d, count(*)::int AS n
+   FROM ox_login_users WHERE created_at>=now()-interval '61 days' GROUP BY 1
+ ), days AS (
+   SELECT (now() AT TIME ZONE 'Asia/Baku')::date - i AS d FROM generate_series(0,59) AS g(i)
+ )
+ SELECT to_char(days.d,'YYYY-MM-DD') AS day, coalesce(counts.n,0) AS n
+ FROM days LEFT JOIN counts USING(d) ORDER BY days.d`)).rows:undefined
+ return {stats,daily,more:members.length>20,members:members.slice(0,20)}
 }
 module.exports=async(req,res)=>{
  res.setHeader('Cache-Control','private, no-store')
