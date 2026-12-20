@@ -81,12 +81,16 @@ function levelPage() {
     block(T('achievements'),tasks.filter(k=>p[k]).map(k=>
       `<div class="row">${icon('check')}<span>${T(k.startsWith('quiz')?k:k+'Done')}<small>${stamp(p[k])}</small></span></div>`
     ).join('') || info(T('noData'))) +
-    block(U('common.questions'),faq(U('will.my.level.change'),T('statusInfo'))+faq(T('where'),T('profileNote')))
+    block(U('common.questions'),faq(U('will.my.level.change'),T('statusInfo'))+faq(T('where'),oxNotice()))
 }
 function profileCard() {
   return `<div class="who tier${rank()}">
     <button class="avatar" aria-label="${T('editPhoto')}" data-panel="avatar"></button>
-    <div><h3>Deniz Kaya</h3><button class="inline" data-action="copy" aria-label="${T('copy')}">ID · 48261503 ${icon('copy')}</button></div></div>`
+    <div style="min-width:0;overflow-wrap:anywhere"><h3 dir="auto">${esc(oxFull())}</h3>
+    ${oxMember?`<small style="display:block;color:var(--muted);margin-bottom:10px" dir="ltr">${esc(oxMember.email)}</small>
+    <button class="inline" data-action="copy" aria-label="${T('copy')}">ID · ${oxNumber()} ${icon('copy')}</button>
+    ${panel==='profile'?`<button class="inline" style="margin:5px" data-panel="personal">${U('personal.details')} ${icon('right')}</button>`:''}`:`<a class="inline" href="${OX.url('index')}?account=login">${oxLabel('Daxil ol','Giriş yap','Sign in')}</a>`}
+    </div></div>`
 }
 function profilePage() {
   const {done}=learningState()
@@ -104,7 +108,7 @@ function profilePage() {
     link('book',T('journal'),'trades')+
     block(U('account'),link('person',T('avatar'),'avatar')+link('wallet',U('payments'),'deposit')+
       link('settings',U('settings'),'settings')+link('palette',U('appearance.and.sounds'),'appearance'))+
-    block(T('supportTitle'),link('bell',U('notifications'),'notifications')+link('help',U('help.centre'),'help'))+info(T('profileNote'))
+    block(T('supportTitle'),link('bell',U('notifications'),'notifications')+link('help',U('help.centre'),'help'))+info(oxNotice())
 }
 const avatarSet = ['', 'initial', 'award', 'layers', 'candle']
 const portraits = {
@@ -126,7 +130,7 @@ function restoreAvatar() {
 function commitAvatar() {
   const before=savedAvatar
   savedAvatar=pref.avatar
-  if (!persist()) {
+  if (!(oxMember?save('avatar.'+oxMember.id,savedAvatar):persist())) {
     savedAvatar=before
     return
   }
@@ -145,14 +149,17 @@ function renderAvatar() {
     else if(Object.hasOwn(portraits,key)) n.style.background=portraits[key]
     else if (key && avatarSet.includes(key)) {
       n.style.background=['','#315a59','#685735','#403d63','#21533f'][avatarSet.indexOf(key)]
-      n.innerHTML=key==='initial'?'DK':icon(key)
+      n.innerHTML=key==='initial'?oxInitials():icon(key)
     }
+    if(key==='initial')n.style.background='linear-gradient(135deg,#275f49,#103829)'
+    n.style.fontWeight='670'
+    n.style.fontSize=key==='initial'?(n.closest('.who,.photoShow')?'25px':'13px'):''
     if(n.dataset.panel==='avatar') n.insertAdjacentHTML('beforeend','<span class="editBadge">'+icon('camera')+'</span>')
   }
 }
 function avatarPage() {
   const tile=(key,i,bg='')=>`<button data-avatar="${key}" style="${bg?'background:'+bg:''}" aria-label="${T('avatar')} ${i+1}" aria-pressed="${key===pref.avatar}">
-    ${!bg&&key?key==='initial'?'DK':icon(key):''}<span class="pickBadge">${icon('check')}</span></button>`
+    ${!bg&&key?key==='initial'?oxInitials():icon(key):''}<span class="pickBadge">${icon('check')}</span></button>`
   return `<div class="photoShow tier${rank()}"><span class="avatar"></span><small>${T('avatarPreview')}</small></div>
     <h3 class="sectionTitle">${T('chooseLook')}</h3>
     <div class="portraits">${Object.entries(portraits).map(([key,bg],i)=>tile(key,5+i,bg)).join('')}</div>
@@ -271,7 +278,7 @@ async function profileAction(d, b) {
   if (d.action === 'cancelAvatar') previous()
   if (d.action === 'copy') {
     try {
-      await navigator.clipboard.writeText('48261503')
+      await navigator.clipboard.writeText(oxNumber())
       b.textContent = T('copied')
     } catch {
       const range = document.createRange()
@@ -291,4 +298,29 @@ function notificationRows(alertsOnly = false) {
       )
       .join('') || info(T('noData'))
   )
+}
+
+function oxPersonal(){
+ if(!oxMember)return ''
+ const label=(txt,k,auto)=>`<label style="display:block;font-size:13px;color:var(--muted);margin:0 0 14px">${txt}
+ <input name="${k}" required maxlength="60" autocomplete="${auto}" value="${esc(oxMember[k]||'')}" style="display:block;box-sizing:border-box;width:100%;font-size:16px;border-radius:11px;padding:12px;color:inherit;background:var(--tile);border:1px solid #80808044;margin-top:6px"></label>`
+ return `<form id="oxPersonal" style="margin:18px 0">
+ ${label(oxLabel('Ad','Ad','First name'),'firstName','given-name')}
+ ${label(oxLabel('Soyad','Soyad','Last name'),'lastName','family-name')}
+ <button class="primary" style="width:100%;justify-content:center" type="submit">${T('save')}</button>
+ <small role="status"></small></form>`
+}
+async function oxSave(form,v){
+ const button=form.querySelector('button')
+ button.disabled=true
+ try{
+  const r=await fetch('/api/auth',{method:'POST',headers:{'Content-Type':'application/json','X-OX':'1'},body:JSON.stringify({action:'profile',firstName:v.firstName,lastName:v.lastName})})
+  if(!r.ok)throw Error(String(r.status))
+  oxMember=(await r.json()).user
+  renderAvatar()
+  if(panel==='personal'||panel==='profile')redrawPanel()
+  notify(oxLabel('Yadda saxlanıldı','Kaydedildi','Saved'))
+ }catch(e){
+  form.querySelector('[role=status]').textContent=e.message==='400'?oxLabel('Ad və soyadı yoxlayın.','Ad ve soyadı kontrol edin.','Check your name.'):oxLabel('Yadda saxlanmadı. Yenidən daxil olun.','Kaydedilemedi. Tekrar giriş yapın.','Could not save. Please sign in again.')
+ }finally{button.disabled=false}
 }

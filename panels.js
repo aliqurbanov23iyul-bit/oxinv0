@@ -345,7 +345,7 @@ function panelPages() {
     ],
     personal: [
       U('personal.details'),
-      () => profileCard() + link('person', T('avatar'), 'avatar') + info(T('profileNote')),
+      () => profileCard() + oxPersonal() + link('person', T('avatar'), 'avatar') + info(oxNotice()),
     ],
 
     settings: [
@@ -365,7 +365,7 @@ function panelPages() {
             link('settings', OX.t('ui.trading.platform'), 'platform') +
             link('bell', OX.t('ui.notifications'), 'notifications'),
         ) +
-        info(T('profileNote')),
+        info(oxNotice()),
     ],
     verify: [
       OX.t('ui.verification'),
@@ -551,6 +551,7 @@ body.onsubmit = (e) => {
     data = new FormData(form),
     v = Object.fromEntries(data),
     key = form.dataset.studyForm
+  if(form.id==='oxPersonal')return oxSave(form,v)
   if (key) {
     const params = data.getAll('p').map(Number)
     if (!validStudy(key, params)) {

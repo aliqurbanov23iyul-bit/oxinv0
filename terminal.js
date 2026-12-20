@@ -97,7 +97,13 @@ const pref = Object.assign(
   appearanceDefaults(),
   read('preferences', {}),
 )
-const persist = () => save('preferences', {...pref, avatar:savedAvatar})
+let oxMember=null
+const oxLabel=(az,tr,en)=>({az,tr,en}[document.documentElement.lang]||en)
+const oxFull=()=>oxMember?([oxMember.firstName,oxMember.lastName].filter(Boolean).join(' ')||oxMember.email.split('@')[0]):oxLabel('Qonaq','Misafir','Guest')
+const oxNumber=()=>oxMember?oxMember.id.replaceAll('-','').slice(0,12).toUpperCase():''
+const oxInitials=()=>esc(oxFull().split(' ').filter(Boolean).slice(0,2).map(n=>Array.from(n)[0]).join('').toLocaleUpperCase(document.documentElement.lang))
+const oxNotice=()=>oxMember?oxLabel('Məşq məlumatları və profil şəkli bu brauzerdə saxlanılır.','Alıştırma verileri ve profil resmi bu tarayıcıda saklanır.','Practice data and profile pictures stay in this browser.'):T('profileNote')
+const persist = () => save('preferences', {...pref, avatar:oxMember?read('preferences',{}).avatar||'jade':savedAvatar})
 const repo = new Instruments((id) => pref.favorites.includes(id)),
   feed = new SyntheticFeed(repo),
   engine = new PracticeEngine(feed)
@@ -387,8 +393,8 @@ addEventListener('storage', (e) => {
     refreshMissions()
     if(dialog.open && ['profile','start','tasks','status','stats'].includes(panel))redrawPanel()
   }
-  if (e.key===prefix+'preferences' && panel!=='avatar') {
-    const next=read('preferences',{}).avatar
+  if (e.key===prefix+(oxMember?'avatar.'+oxMember.id:'preferences') && panel!=='avatar') {
+    const next=oxMember?read('avatar.'+oxMember.id,'initial'):read('preferences',{}).avatar
     if(typeof next==='string' && next!==savedAvatar) {
       pref.avatar=savedAvatar=next
       renderAvatar()
@@ -450,6 +456,10 @@ document.addEventListener('keydown', (e) => {
  const pick=(az,tr,en)=>({az,tr,en}[document.documentElement.lang]||en)
  fetch('/api/auth',{cache:'no-store'}).then(r=>r.json()).then(({user})=>{
   if(!user)return
+  oxMember=user
+  pref.avatar=savedAvatar=read('avatar.'+user.id,'initial')
+  renderAvatar()
+  if(dialog.open&&['profile','personal','start','avatar','settings'].includes(panel))redrawPanel()
   const row=document.createElement('div'),label=document.createElement('small'),btn=document.createElement('button')
   label.textContent=user.email
   label.style.cssText='display:block;color:#a7b8af;overflow-wrap:anywhere;margin:12px'
@@ -467,3 +477,4 @@ document.addEventListener('keydown', (e) => {
  }).catch(()=>{})
  window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
 })()
+

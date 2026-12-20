@@ -8,6 +8,8 @@
  const body=q('#accountPreview'), info=q('#previewInfo')
  const eye=q('#showSample'),fields=q('.sampleField'), passField=eye.parentElement
  const words={
+ names:t('Ad və soyadınızı hərflərlə yazın.','Ad ve soyadınızı harflerle yazın.','Enter your first and last name using letters.'),
+ external:t('Bu ünvanla e-poçt formasından istifadə edin.','Bu adresle e-posta formunu kullanın.','Use the email form for this address.'),
  email:t('E-poçt ünvanını yoxlayın.','E-posta adresini kontrol edin.','Check your email address.'),
  weak:t('Şifrə 12–128 simvoldan ibarət olmalıdır.','Şifre 12–128 karakter olmalı.','Use 12–128 characters for your password.'),
  badcode:t('Kod səhvdir və ya vaxtı bitib.','Kod hatalı veya süresi dolmuş.','Invalid or expired code.'),
@@ -19,6 +21,12 @@
  google:t('Google girişi alınmadı. Yenidən sınayın.','Google ile giriş başarısız. Tekrar deneyin.','Google sign-in failed. Try again.'),
  service:t('Bağlantı alınmadı. Yenidən sınayın.','Bağlanılamadı. Tekrar deneyin.','Connection failed. Please try again.')
  }
+ for(const btn of document.querySelectorAll('[data-access="register"]')){
+  const full=btn.querySelector('.fullLabel')
+  if(full)full.textContent=signUp.textContent
+  const short=btn.querySelector('.shortLabel')
+  if(short)short.textContent=signUp.textContent
+ }
  const style=document.createElement('style')
  style.textContent=`
  #access [hidden]{display:none!important}
@@ -27,7 +35,26 @@
  #access .sampleField:focus-within{border-color:#58ed89;box-shadow:0 0 0 3px #58ed8914}
  #access input.oxIn:-webkit-autofill{-webkit-text-fill-color:white;box-shadow:0 0 0 50px #1d201e inset}
  #access .accessMain:disabled,#access .forgot:disabled{opacity:.65;cursor:wait}
- #access .providers{display:flex;justify-content:center;min-height:44px}
+ #access .oxNames{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+ #access .oxNames label{display:block;min-width:0;padding:10px 14px;cursor:text}
+ #access .sampleField span{color:#b4bdb7}
+ #access .sampleField:focus-within span{color:#6bf99d}
+ #access .oxIn::placeholder{color:#8b978f;font-size:14px}
+ #access .providers{display:flex;justify-content:center;align-items:flex-start;gap:32px}
+ #access .oxProvider{display:grid;justify-items:center;gap:7px;font-size:13px;font-weight:550;width:96px;color:#ebeeec}
+ #access .oxGoogle{min-height:40px;min-width:40px;display:grid;place-items:center;border-radius:50%;background:#222522}
+ #access .oxGoogle:focus-within,#access .oxGoogle:hover{box-shadow:0 0 0 3px #4dff942e}
+ #access .oxProvider button:disabled{border-radius:50%;height:40px;width:40px;padding:0;background:#202421;border:1px solid #343934;cursor:not-allowed}
+ #access .oxFacebook{color:#9ca69f}
+ #access .oxFacebook small{color:#aab2ac;font-size:10px;border:1px solid #ffffff23;border-radius:9px;padding:1px 7px}
+ #access .oxFacebook svg{width:22px;height:22px}
+ #access .orLine{margin:18px 0 12px}
+ #access .previewInfo{margin:16px 0;padding:12px}
+ #access .oxLegal{padding-bottom:8px}
+ #access input.oxIn:read-only{color:#c5cec8}
+ #access input#verifyCode{font-size:22px;color:#79f99f;font-weight:600}
+ @media(max-height:820px){#access .oxLegal{margin-top:12px}#access .swapLine{margin-top:8px}#access .previewInfo{margin:12px 0;padding:10px}#access .accessMain{margin-top:8px}}
+ 
  #access .oxLegal{text-align:center;color:#a9b5ad;font-size:12px;line-height:1.7;margin-top:22px}
  #access .oxLegal a{text-decoration:underline;text-underline-offset:3px}
  #access .oxLegal a:hover{color:#65f891}
@@ -58,8 +85,27 @@
  code.oninput=()=>code.value=code.value.replace(/\D/g,'')
  const status=q('.accessStatus'),main=q('.accessMain'),remember=q('.remember'),forgot=q('.forgot'),providers=q('.providers'),swap=q('.swapTab'),line=q('.swapLine')
  const forgotText=forgot.textContent,loginText=main.textContent
- main.type='submit';form.append(fields,codeField,passField,remember,status,main)
- providers.replaceChildren()
+ const nameRow=document.createElement('div')
+ nameRow.className='oxNames'
+ function nameInput(title,auto,name){
+  const label=document.createElement('label'),span=document.createElement('span'),input=document.createElement('input')
+  label.className='sampleField';span.textContent=title
+  Object.assign(input,{name,autocomplete:auto,required:true,maxLength:60,className:'oxIn',placeholder:title,autocapitalize:'words'})
+  label.append(span,input);nameRow.append(label);return input
+ }
+ const first=nameInput(t('Ad','Ad','First name'),'given-name','firstName')
+ const last=nameInput(t('Soyad','Soyad','Last name'),'family-name','lastName')
+ main.type='submit';form.append(nameRow,fields,codeField,passField,remember,status,main)
+ const fb=providers.querySelector('[data-provider=Facebook]'),fbIcon=fb.querySelector('svg')
+ fb.disabled=true;fb.setAttribute('aria-label','Facebook');fb.replaceChildren(fbIcon)
+ const providerItem=(name,control)=>{
+  const box=document.createElement('div'),title=document.createElement('span')
+  box.className='oxProvider ox'+name+'Box';title.textContent=name;box.append(control,title);return box
+ }
+ const gslot=document.createElement('div'),soon=document.createElement('small')
+ gslot.className='oxGoogle';soon.textContent=t('Tezliklə','Yakında','Coming soon')
+ const fbBox=providerItem('Facebook',fb);fbBox.classList.add('oxFacebook');fbBox.append(soon)
+ providers.replaceChildren(providerItem('Google',gslot),fbBox)
  const legal=document.createElement('p')
  legal.className='oxLegal'
  legal.innerHTML='<a target="_blank" rel="noopener" href="/privacy?lang='+lang+'">'+t('Məxfilik siyasəti','Gizlilik politikası','Privacy policy')+'</a> · <a target="_blank" rel="noopener" href="/terms?lang='+lang+'">'+t('İstifadə şərtləri','Kullanım koşulları','Terms of use')+'</a>'
@@ -103,15 +149,20 @@
   const account=mode==='account',login=mode==='login',signup=mode==='signup',reg=signup||mode==='verify'
   if(!check()){ticket='';pass.value='';code.value=''}
   panel.classList.toggle('register',reg)
+  if(!reg){first.value='';last.value=''}
   q('.accessTabs').hidden=account
   for(const tab of [signIn,signUp]){
    const selected=reg===(tab===signUp);tab.setAttribute('aria-selected',String(selected));tab.tabIndex=selected?0:-1
   }
   body.setAttribute('aria-labelledby',reg?signUp.id:signIn.id)
-  info.querySelector('strong').textContent=account?'OXINVO':check()?t('E-poçtunuzu yoxlayın','E-postanızı kontrol edin','Check your email'):reset()?t('Şifrəni bərpa et','Şifre sıfırlama','Reset password'):signup?t('Hesab yaradın','Hesap oluşturun','Create your account'):t('Xoş gəlmisiniz','Hoş geldiniz','Welcome back')
-  info.querySelector('p').textContent=account?user.email:check()?(reg?t('Yeni ünvan üçün kod 5 dəqiqə etibarlıdır. Hesabınız varsa, daxil olun.','Yeni adresinize gelen kod 5 dakika geçerli. Hesabınız varsa giriş yapın.','Your new account code is valid for 5 minutes. Already registered? Sign in.'):t('Hesab varsa, kod göndərildi. Kod 5 dəqiqə etibarlıdır.','Hesap varsa kod gönderildi. Kod 5 dakika geçerlidir.','If the account exists, we sent a code valid for 5 minutes.')):login?t('Virtual hesabınıza daxil olun.','Sanal hesabınıza giriş yapın.','Sign in to your virtual account.'):t('Təsdiq kodu üçün e-poçtunuzu yazın.','Doğrulama kodu için e-posta adresinizi girin.','Enter your email to receive a verification code.')
+  info.querySelector('strong').textContent=account?([user.firstName,user.lastName].filter(Boolean).join(' ')||'OXINVO'):check()?t('E-poçtunuzu yoxlayın','E-postanızı kontrol edin','Check your email'):reset()?t('Şifrəni bərpa et','Şifre sıfırlama','Reset password'):signup?t('Hesab yaradın','Hesap oluşturun','Create your account'):t('Xoş gəlmisiniz','Hoş geldiniz','Welcome back')
+  info.querySelector('p').textContent=account?user.email:check()?(reg?t('Yeni ünvan üçün kod 5 dəqiqə etibarlıdır. Hesabınız varsa, daxil olun.','Yeni adresinize gelen kod 5 dakika geçerli. Hesabınız varsa giriş yapın.','Your new account code is valid for 5 minutes. Already registered? Sign in.'):t('Hesab varsa, kod göndərildi. Kod 5 dəqiqə etibarlıdır.','Hesap varsa kod gönderildi. Kod 5 dakika geçerlidir.','If the account exists, we sent a code valid for 5 minutes.')):signup?t('Məlumatlarınızı yazın və ya Google ilə davam edin.','Bilgilerinizi girin veya Google ile devam edin.','Enter your details or continue with Google.'):login?t('Virtual hesabınıza daxil olun.','Sanal hesabınıza giriş yapın.','Sign in to your virtual account.'):t('Təsdiq kodu üçün e-poçtunuzu yazın.','Doğrulama kodu için e-posta adresinizi girin.','Enter your email to receive a verification code.')
   fields.hidden=mailInput.disabled=account;mailInput.readOnly=check()
-  passField.hidden=pass.disabled=!login&&!check()
+  nameRow.hidden=first.disabled=last.disabled=!signup
+  passField.hidden=pass.disabled=!(login||signup||mode==='change')
+  if(check()&&reg)info.querySelector('p').textContent=t('Kodu 5 dəqiqə ərzində daxil edin. Hesabınız varsa, daxil olun.','Kodu 5 dakika içinde girin. Hesabınız varsa giriş yapın.','Enter the code within 5 minutes. Already registered? Sign in.')
+  if(mode==='change')passField.querySelector('span').textContent=t('Yeni şifrə','Yeni şifre','New password')
+  else passField.querySelector('span').textContent=pass.getAttribute('aria-label')
   pass.autocomplete=login?'current-password':'new-password';pass.minLength=login?1:12
   pass.placeholder=login?'••••••••':t('Ən azı 12 simvol','En az 12 karakter','12 characters or more')
   codeField.hidden=code.disabled=!check();remember.hidden=!login
@@ -123,7 +174,7 @@
   line.querySelector('span').textContent=check()||reset()?'':OX.t(reg?'ui.already.have.an.account':'ui.no.account.yet')
   swap.textContent=check()?t('E-poçtu dəyiş','E-postayı değiştir','Change email'):OX.t(login?'ui.sign.up.44':'ui.sign.in.29')
   tick();q('.accessBody').scrollTop=0
-  if(focus)(account?main:check()?code:mailInput).focus({preventScroll:true})
+  if(focus)(account?main:check()?code:signup?first:mailInput).focus({preventScroll:true})
   if(panel.open&&(login||signup))googleButton()
  }
  async function perform(work){
@@ -135,19 +186,24 @@
  }
  async function send(v){
   const addr=mailInput.value.trim()
-  mailInput.readOnly=true
+  mailInput.readOnly=first.readOnly=last.readOnly=pass.readOnly=true
   try{
    const data=await api({action:'send',email:addr,purpose:reset()?'reset':'signup'})
    if(v!==version)return
    ticket=data.ticket;code.value='';until=Date.now()+60000;show(reset()?'change':'verify')
-  }finally{mailInput.readOnly=check()}
+  }finally{first.readOnly=last.readOnly=pass.readOnly=false;mailInput.readOnly=check()}
  }
  form.onsubmit=e=>{
   e.preventDefault()
   if(mode==='account')return gotoTerminal()
   perform(async v=>{
+   if(mode==='signup'){
+    const invalid=[first,last].find(el=>!/^\p{L}[\p{L}\p{M} .’'‐-]{0,59}$/u.test(el.value.normalize('NFC').trim()))
+    if(invalid){invalid.focus();return message(words.names)}
+    if(!pass.value.trim()||pass.value.length<12){pass.focus();return message(words.weak)}
+   }
    if(mode==='signup'||mode==='reset')return send(v)
-   const result=await api({action:check()?'verify':'login',email:mailInput.value,password:pass.value,remember:mode==='login'&&remember.querySelector('input').checked,purpose:reset()?'reset':'signup',ticket,code:code.value})
+   const result=await api({action:check()?'verify':'login',email:mailInput.value,password:pass.value,firstName:first.value.trim(),lastName:last.value.trim(),remember:mode==='login'&&remember.querySelector('input').checked,purpose:reset()?'reset':'signup',ticket,code:code.value})
    if(result.reset){show('login');message(t('Şifrə yeniləndi. Daxil olun.','Şifre güncellendi. Giriş yapın.','Password updated. Sign in.'));pass.focus()}
    else gotoTerminal()
   })
@@ -172,10 +228,10 @@
     if(!panel.open||providers.hidden)return
     perform(async()=>{await api({action:'google',credential:r.credential});gotoTerminal()})
    }})
-   providers.replaceChildren()
-   google.accounts.id.renderButton(providers,{type:'standard',theme:'filled_black',size:'large',shape:'pill',text:'continue_with',width:Math.max(200,Math.min(360,panel.clientWidth-80)),locale:lang})
+   gslot.replaceChildren()
+   google.accounts.id.renderButton(gslot,{type:'icon',theme:'outline',size:'large',shape:'circle',text:'continue_with',locale:lang})
    nonceTime=Date.now()
-  }catch{gis=null;providers.textContent=words.google}
+  }catch{gis=null;gslot.textContent='—';if(!providers.hidden)message(words.google)}
   finally{delete providers.dataset.loading}
  }
  for(const btn of document.querySelectorAll('[data-access]')){
@@ -216,5 +272,7 @@
    if(panel.open)show('account')
   }
  }).catch(()=>{})
+ if(new URLSearchParams(location.search).get('account')==='login')document.querySelector('[data-access="login"]')?.click()
  window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
 })()
+

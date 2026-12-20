@@ -21,6 +21,8 @@ CREATE TABLE IF NOT EXISTS ox_login_users(
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), email text NOT NULL UNIQUE,
  password_hash text, google_sub text UNIQUE, created_at timestamptz NOT NULL DEFAULT now(),
  CHECK (password_hash IS NOT NULL OR google_sub IS NOT NULL));
+ALTER TABLE ox_login_users ADD COLUMN IF NOT EXISTS first_name text NOT NULL DEFAULT '';
+ALTER TABLE ox_login_users ADD COLUMN IF NOT EXISTS last_name text NOT NULL DEFAULT '';
 CREATE TABLE IF NOT EXISTS ox_login_codes(
  email text PRIMARY KEY, purpose text NOT NULL, digest text NOT NULL, tries int NOT NULL DEFAULT 0,
  issued timestamptz NOT NULL DEFAULT now());
@@ -84,8 +86,17 @@ async function start(email,purpose,lang,ip){
  }
  return {ticket}
 }
+function namePart(x){
+ return clean(x).normalize('NFC').trim().replace(/\s+/gu,' ')
+}
+function names(b){
+ const pair=[namePart(b.firstName),namePart(b.lastName)]
+ if(pair.some(x=>!/^\p{L}[\p{L}\p{M} .’'‐-]{0,59}$/u.test(x)))fail('names')
+ return pair
+}
 async function finish(email,purpose,b){
  if(!/^\d{6}$/.test(clean(b.code))||!/^\w{64}$/.test(clean(b.ticket)))fail('badcode')
+ const pair=purpose==='signup'?names(b):[]
  const pw=clean(b.password)
  if(pw.length<12||pw.length>128||!pw.trim())fail('weak')
  const digest=hash(b.ticket+b.code)
@@ -96,8 +107,8 @@ async function finish(email,purpose,b){
  return transaction(async c=>{
   const used=await c.query("DELETE FROM ox_login_codes WHERE email=$1 AND purpose=$2 AND digest=$3 AND issued>now()-interval '5 minutes' RETURNING email",[email,purpose,digest])
   if(!used.rowCount)fail('badcode')
-  const q=purpose==='reset'?'UPDATE ox_login_users SET password_hash=$2 WHERE email=$1 RETURNING id':'INSERT INTO ox_login_users(email,password_hash) VALUES($1,$2) ON CONFLICT DO NOTHING RETURNING id'
-  const u=(await c.query(q,[email,stored])).rows[0]
+  const q=purpose==='reset'?'UPDATE ox_login_users SET password_hash=$2 WHERE email=$1 RETURNING id':'INSERT INTO ox_login_users(email,password_hash,first_name,last_name) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING RETURNING id'
+  const u=(await c.query(q,[email,stored,...pair])).rows[0]
   if(!u)fail('badcode')
   if(purpose==='reset')await c.query('DELETE FROM ox_login_sessions WHERE uid=$1',[u.id])
   return u.id
@@ -118,9 +129,20 @@ async function googleLogin(b,cookies){
  try{p=(await google.verifyIdToken({idToken:b.credential,audience:client})).getPayload()}catch{fail('google',401)}
  const email=emailOf(p.email)
  if(!p.sub||p.email_verified!==true||!valid(email)||!p.nonce||p.nonce!==cookies['__Host-oxnonce'])fail('google',401)
- const u=await pool.query('SELECT id FROM ox_login_users WHERE google_sub=$1',[p.sub])
+ const first=namePart(p.given_name||(!p.family_name?p.name:'')).slice(0,60)
+ const last=namePart(p.family_name).slice(0,60)
+ const u=await pool.query(`UPDATE ox_login_users SET
+ first_name=CASE WHEN first_name='' THEN $2 ELSE first_name END,
+ last_name=CASE WHEN last_name='' THEN $3 ELSE last_name END
+ WHERE google_sub=$1 RETURNING id`,[p.sub,first,last])
  if(u.rowCount)return u.rows[0].id
- const created=await pool.query('INSERT INTO ox_login_users(email,google_sub) VALUES($1,$2) ON CONFLICT DO NOTHING RETURNING id',[email,p.sub])
+ // Only Google-hosted verified addresses may link an existing password account.
+ if(!email.endsWith('@gmail.com')&&!p.hd)fail('external',409)
+ const created=await pool.query(`INSERT INTO ox_login_users(email,google_sub,first_name,last_name)
+ VALUES($1,$2,$3,$4) ON CONFLICT(email) DO UPDATE SET google_sub=excluded.google_sub,
+ first_name=CASE WHEN ox_login_users.first_name='' THEN excluded.first_name ELSE ox_login_users.first_name END,
+ last_name=CASE WHEN ox_login_users.last_name='' THEN excluded.last_name ELSE ox_login_users.last_name END
+ WHERE ox_login_users.google_sub IS NULL OR ox_login_users.google_sub=excluded.google_sub RETURNING id`,[email,p.sub,first,last])
  if(!created.rowCount)fail('conflict',409)
  return created.rows[0].id
 }
@@ -139,7 +161,7 @@ module.exports=async(req,res)=>{
     return reply({client:env.GOOGLE_CLIENT_ID||'',nonce})
    }
    await init()
-   const u=(await pool.query('SELECT u.email,u.id FROM ox_login_users u JOIN ox_login_sessions s ON u.id=s.uid WHERE s.digest=$1 AND s.expires>now()',[old])).rows[0]
+   const u=(await pool.query('SELECT u.email,u.id,u.first_name AS "firstName",u.last_name AS "lastName" FROM ox_login_users u JOIN ox_login_sessions s ON u.id=s.uid WHERE s.digest=$1 AND s.expires>now()',[old])).rows[0]
    return reply({user:u||null,mail:!!env.RESEND_API_KEY,google:!!env.GOOGLE_CLIENT_ID})
   }
   if(req.method!=='POST'||!['https://www.oxinvo.com','https://oxinvo.com'].includes(req.headers.origin)||req.headers['x-ox']!=='1'||!req.headers['content-type']?.startsWith('application/json'))return reply({error:'denied'},403)
@@ -157,6 +179,14 @@ module.exports=async(req,res)=>{
    }else await pool.query('DELETE FROM ox_login_sessions WHERE digest=$1',[old])
    res.setHeader('Set-Cookie',cookie(cookieName,'',0))
    return reply({ok:true})
+  }
+  if(action==='profile'){
+   const pair=names(b)
+   const updated=await pool.query(`UPDATE ox_login_users SET first_name=$1,last_name=$2
+    WHERE id=(SELECT uid FROM ox_login_sessions WHERE digest=$3 AND expires>now())
+    RETURNING id,email,first_name AS "firstName",last_name AS "lastName"`,[...pair,old])
+   if(!updated.rowCount)fail('login',401)
+   return reply({user:updated.rows[0]})
   }
   const email=emailOf(b.email)
   if(action!=='google'&&!valid(email))fail('email')
@@ -187,3 +217,4 @@ module.exports=async(req,res)=>{
   return reply({error:e.reason||'service'},e.http||503)
  }
 }
+

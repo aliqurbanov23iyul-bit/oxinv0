@@ -169,7 +169,7 @@ function practiceSnapshot(){
     <span>${T('lastPractice')}<b>${repo.get(recent.asset).symbol} · ${sign(recent.pnl)}</b></span>${icon('right')}</button>`
 }
 function overviewPage(){
-  return `<button class="compactPerson" data-panel="profile"><span class="avatar"></span><span>Deniz Kaya<small>${T(ranks[rank()])} · ID 48261503</small></span>${icon('right')}</button>`+
+  return `<button class="compactPerson" data-panel="profile"><span class="avatar"></span><span style="min-width:0;overflow-wrap:anywhere">${esc(oxFull())}<small>${T(ranks[rank()])}${oxMember?" · ID "+oxNumber():""}</small></span>${icon('right')}</button>`+
     missionHero(true)+practiceSnapshot()+trialHero(true)+
     block(T('practiceHub'),link('award',T('levels'),'status')+link('book',T('journal'),'trades')+link('bell',U('notifications'),'notifications'))+
     block(U('guides'),link('book',U('reading.charts'),OX.url('mumlar'))+link('layers',U('strategy.cards'),OX.url('stratejiler'))+link('grid',U('learning.catalogue'),OX.url('egitim')))+
@@ -213,7 +213,7 @@ function fundedPage() {
     (!book.trial?'<button class="primary" data-desk="trial" '+(waiting?'disabled':'')+'>'+T('newTrial')+'</button>'+(waiting?info(T('trialWait')):''):
       (s.state==='active'?'<button class="primary" data-desk="chart">'+T('goChart')+'</button>':link('history',T('history'),'trades'))+
       '<button class="reset" data-panel="endTrial">'+T(s.state==='active'?'trialStop':'trialRestart')+'</button>')+
-    block(U('common.questions'),faq(T('trialEnd'),T('trialNext'))+faq(T('where'),T('profileNote')))
+    block(U('common.questions'),faq(T('trialEnd'),T('trialNext'))+faq(T('where'),oxNotice()))
 }
 function trialConfirmation(){
   return info(T('trialClear'))+'<button class="primary" data-desk="clearTrial">'+T('trialStop')+'</button><button class="reset" data-desk="cancelTrial">'+T('cancel')+'</button>'
