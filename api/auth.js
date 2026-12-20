@@ -23,6 +23,8 @@ CREATE TABLE IF NOT EXISTS ox_login_users(
  CHECK (password_hash IS NOT NULL OR google_sub IS NOT NULL));
 ALTER TABLE ox_login_users ADD COLUMN IF NOT EXISTS first_name text NOT NULL DEFAULT '';
 ALTER TABLE ox_login_users ADD COLUMN IF NOT EXISTS last_name text NOT NULL DEFAULT '';
+ALTER TABLE ox_login_users ADD COLUMN IF NOT EXISTS usd_balance_cents bigint NOT NULL DEFAULT 0
+ CHECK (usd_balance_cents BETWEEN 0 AND 9007199254740991);
 CREATE SEQUENCE IF NOT EXISTS ox_member_number START WITH 10000001;
 ALTER TABLE ox_login_users ADD COLUMN IF NOT EXISTS member_no bigint NOT NULL DEFAULT nextval('ox_member_number');
 CREATE UNIQUE INDEX IF NOT EXISTS ox_unique_member_no ON ox_login_users(member_no);
@@ -165,9 +167,10 @@ function isAdmin(user){
  return Boolean(user&&admin&&env.VERCEL_ENV==='production'&&user.email===admin)
 }
 async function current(session){
- const row=(await pool.query(`SELECT u.email,u.id,u.first_name AS "firstName",u.last_name AS "lastName",u.member_no AS "memberNo",u.username,r.state AS "requestState"
+ const row=(await pool.query(`SELECT u.email,u.id,u.first_name AS "firstName",u.last_name AS "lastName",u.member_no AS "memberNo",u.username,u.usd_balance_cents AS "balanceUsdCents",r.state AS "requestState"
  FROM ox_login_users u JOIN ox_login_sessions s ON u.id=s.uid LEFT JOIN ox_account_requests r ON r.uid=u.id WHERE s.digest=$1 AND s.expires>now()`,[session])).rows[0]
  if(!row)return null
+ row.balanceUsdCents=Number(row.balanceUsdCents)
  row.username ||= 'ox_'+row.memberNo
  row.admin=isAdmin(row)
  return row

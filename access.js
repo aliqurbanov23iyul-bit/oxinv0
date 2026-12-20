@@ -1,6 +1,7 @@
 ;(()=>{
  const panel=document.querySelector('#access')
- if(!panel)return
+ const ready=()=>document.documentElement.classList.remove('auth-pending')
+ if(!panel)return ready()
  const lang=document.documentElement.lang.split('-')[0],index=({az:0,tr:1})[lang]??2
  const t=(a,b,c)=>[a,b,c][index]
  const q=s=>panel.querySelector(s)
@@ -20,12 +21,6 @@
  rate:t('Cəhd limiti dolub. Daha sonra sınayın.','İstek sınırına ulaşıldı. Daha sonra deneyin.','Too many requests. Try again later.'),
  google:t('Google girişi alınmadı. Yenidən sınayın.','Google ile giriş başarısız. Tekrar deneyin.','Google sign-in failed. Try again.'),
  service:t('Bağlantı alınmadı. Yenidən sınayın.','Bağlanılamadı. Tekrar deneyin.','Connection failed. Please try again.')
- }
- for(const btn of document.querySelectorAll('[data-access="register"]')){
-  const full=btn.querySelector('.fullLabel')
-  if(full)full.textContent=signUp.textContent
-  const short=btn.querySelector('.shortLabel')
-  if(short)short.textContent=signUp.textContent
  }
  const style=document.createElement('style')
  style.textContent=`
@@ -156,7 +151,7 @@
   }
   body.setAttribute('aria-labelledby',reg?signUp.id:signIn.id)
   info.querySelector('strong').textContent=account?([user.firstName,user.lastName].filter(Boolean).join(' ')||'OXINVO'):check()?t('E-poçtunuzu yoxlayın','E-postanızı kontrol edin','Check your email'):reset()?t('Şifrəni bərpa et','Şifre sıfırlama','Reset password'):signup?t('Hesab yaradın','Hesap oluşturun','Create your account'):t('Xoş gəlmisiniz','Hoş geldiniz','Welcome back')
-  info.querySelector('p').textContent=account?user.email:check()?(reg?t('Yeni ünvan üçün kod 5 dəqiqə etibarlıdır. Hesabınız varsa, daxil olun.','Yeni adresinize gelen kod 5 dakika geçerli. Hesabınız varsa giriş yapın.','Your new account code is valid for 5 minutes. Already registered? Sign in.'):t('Hesab varsa, kod göndərildi. Kod 5 dəqiqə etibarlıdır.','Hesap varsa kod gönderildi. Kod 5 dakika geçerlidir.','If the account exists, we sent a code valid for 5 minutes.')):signup?t('Məlumatlarınızı yazın və ya Google ilə davam edin.','Bilgilerinizi girin veya Google ile devam edin.','Enter your details or continue with Google.'):login?t('Virtual hesabınıza daxil olun.','Sanal hesabınıza giriş yapın.','Sign in to your virtual account.'):t('Təsdiq kodu üçün e-poçtunuzu yazın.','Doğrulama kodu için e-posta adresinizi girin.','Enter your email to receive a verification code.')
+  info.querySelector('p').textContent=account?user.email:check()?(reg?t('Yeni ünvan üçün kod 5 dəqiqə etibarlıdır. Hesabınız varsa, daxil olun.','Yeni adresinize gelen kod 5 dakika geçerli. Hesabınız varsa giriş yapın.','Your new account code is valid for 5 minutes. Already registered? Sign in.'):t('Hesab varsa, kod göndərildi. Kod 5 dəqiqə etibarlıdır.','Hesap varsa kod gönderildi. Kod 5 dakika geçerlidir.','If the account exists, we sent a code valid for 5 minutes.')):signup?t('Məlumatlarınızı yazın və ya Google ilə davam edin.','Bilgilerinizi girin veya Google ile devam edin.','Enter your details or continue with Google.'):login?t('Hesabınıza daxil olun.','Hesabınıza giriş yapın.','Sign in to your account.'):t('Təsdiq kodu üçün e-poçtunuzu yazın.','Doğrulama kodu için e-posta adresinizi girin.','Enter your email to receive a verification code.')
   fields.hidden=mailInput.disabled=account;mailInput.readOnly=check()
   nameRow.hidden=first.disabled=last.disabled=!signup
   passField.hidden=pass.disabled=!(login||signup||mode==='change')
@@ -270,15 +265,26 @@
  api().then(r=>{
   user=r.user
   if(user){
-   for(const btn of document.querySelectorAll('[data-access]'))btn.textContent=btn.dataset.access==='register'?'Terminal':t('Hesabım','Hesabım','Account')
+   for(const btn of document.querySelectorAll('header [data-access]')){
+    if(btn.classList.contains('mobileRegister')){btn.remove();continue}
+    const label=btn.dataset.access==='register'?'Terminal':t('Hesabım','Hesabım','Account')
+    const sizes=btn.querySelectorAll('.fullLabel,.shortLabel')
+    if(!sizes.length)btn.firstChild.textContent=label+' '
+    for(const text of sizes){
+     text.dataset.reserve=text.textContent
+     text.textContent=label
+    }
+   }
    if(user.admin){
     const admin=document.createElement('a');admin.href='/admin';admin.textContent='Admin panel'
     legal.append(document.createElement('br'),admin)
    }
    if(panel.open)show('account')
   }
- }).catch(()=>{})
- if(new URLSearchParams(location.search).get('account')==='login')document.querySelector('[data-access="login"]')?.click()
+ }).catch(()=>{}).finally(()=>{
+  ready()
+  if(new URLSearchParams(location.search).get('account')==='login')document.querySelector('[data-access="login"]')?.click()
+ })
  window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
 })()
 

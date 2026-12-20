@@ -119,8 +119,8 @@ function paintChart() {
   const count = N + Math.min(Math.floor((w - anchor) / size) + 1, offsetBars)
   const { bars, lines } = studySnapshot(assetId, first, count, warm, f, t, studies)
   const overlay = lines.filter(([k]) => ['EMA', 'SMA', 'BB'].includes(k))
-  const open = book.open.filter((p) => p.asset === assetId)
-  const done =
+  const open = walletMode==="real"?[]:book.open.filter((p) => p.asset === assetId)
+  const done = walletMode==="real"?null:
     review || (latestClosed && performance.now() - latestClosed.at < 4200 ? latestClosed.position : null)
   const guides = [...open, ...(done && done.asset === assetId ? [done] : [])].filter(
     (p) => p.started <= time(w) && p.expires >= time(0),

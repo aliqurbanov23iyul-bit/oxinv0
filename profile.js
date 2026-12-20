@@ -96,14 +96,14 @@ function profilePage() {
   const {done}=learningState()
   return profileCard()+
     (oxMember?.admin?link('settings','Admin panel','/admin'):'')+
-    link('wallet',U('real.account'),'realAccount',oxLabel('Müraciət · USD','Başvuru · USD','Application · USD'))+statusCard()+
+    link('wallet',oxLabel('USD hesabı','USD hesabı','USD account'),'realAccount',usdLabel())+statusCard()+
     `<button class="statTitle" data-panel="stats">${T('stats')}${icon('right')}</button>`+
     statsGrid([
       [T('openCount'),book.open.length],
       [T('closedCount'),book.closed.length],
-      [T('freeBalance'),displayBalance(engine.available(book))],
+      [T('missions'),done+'/6'],
       [U('last.duration'),book.closed.length?timerText(book.closed[0].ended-book.closed[0].started):'—'],
-    ],['swap','history','wallet','clock'])+
+    ],['swap','history','tasks','clock'])+
     `<div class="profileShortcuts">
       <button data-panel="tasks">${icon('tasks')}${T('missions')}<small>${done}/6</small></button>
       <button data-panel="funded">${icon('funded')}Funded${icon('right')}</button></div>`+

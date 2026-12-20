@@ -180,25 +180,66 @@ for (const b of all('[data-adjust],[data-amount],[data-seconds],[data-time]'))
 
 const balance = $('#balance'),
   accounts = $('#accounts')
-function displayBalance(value) {
-  return '$'+OX.num(value, Number.isInteger(value) ? 0 : 2)
+let walletMode='demo', walletReady=false, walletRefresh=0
+const realEntry=$('#realWallet')
+const usd=(value)=>'$'+OX.num(value,2)
+function usdLabel(){
+ const cents=oxMember?.balanceUsdCents
+ return Number.isSafeInteger(cents) ? usd(cents/100) : '—'
 }
-document.querySelector('.currencyField')?.remove()
-document.querySelector('.currencyHint')?.remove()
-const realEntry=accounts.querySelector('button:disabled')
-if(realEntry){
- realEntry.disabled=false;realEntry.dataset.panel='realAccount'
- realEntry.innerHTML='<span>'+U('real.account')+'<small>USD · '+oxLabel('Müraciət','Başvuru','Application')+'</small></span>'+icon('right')
+function renderWallet(){
+ const real=walletMode==='real'
+ const available=usd(engine.available(book))
+ $('#accountLabel').textContent=real?$('#realName').textContent:'Demo'
+ $('#cash').textContent=real?usdLabel():available
+ $('#demoValue').textContent=available
+ $('#usdAmount').textContent=!walletReady?'…':oxMember?usdLabel():oxLabel('Daxil ol','Giriş yap','Sign in')
+ $('#realTotal').textContent=usdLabel()
+ realEntry.disabled=!walletReady
+ realEntry.setAttribute('aria-pressed',String(real))
+ $('#virtual').setAttribute('aria-pressed',String(!real))
+ $('#walletView').hidden=!real
+ document.body.classList.toggle('view-real',real)
 }
+async function refreshWallet(){
+ if (!walletReady || !oxMember) return
+ const request=++walletRefresh
+ try{
+  const r=await fetch('/api/auth',{cache:'no-store'})
+  if(!r.ok) throw Error()
+  const {user}=await r.json()
+  if(request!==walletRefresh)return
+  if(!user || user.id!==oxMember.id){location.reload();return}
+  oxMember.balanceUsdCents=user.balanceUsdCents
+ }catch{
+  if(request!==walletRefresh)return
+  delete oxMember.balanceUsdCents
+ }
+ renderWallet()
+}
+document.addEventListener('visibilitychange',()=>{
+ if(!document.hidden&&walletMode==='real')refreshWallet()
+})
 function accountMenu(open) {
   accounts.hidden = !open
   balance.setAttribute('aria-expanded', open)
+  if(open){renderWallet();refreshWallet()}
 }
-balance.onclick = () => accountMenu(accounts.hidden)
-$('#virtual').onclick = () => {
-  accountMenu(false)
-  balance.focus()
+function switchWallet(mode){
+ if(mode==='real'&&!oxMember){
+   location.assign(OX.url('index')+'?account=login')
+   return
+ }
+ walletMode=mode
+ accountMenu(false)
+ balance.focus()
+ renderWallet()
+ $('#announcer').hidden=true
+ queueChart()
 }
+balance.onclick=()=>accountMenu(accounts.hidden)
+$('#virtual').onclick=$('#backToDemo').onclick=()=>switchWallet('demo')
+realEntry.onclick=()=>switchWallet('real')
 document.addEventListener('click', (e) => {
   if (!e.target.closest('.account')) accountMenu(false)
 })
@@ -223,10 +264,8 @@ function riskUnits(risk, amount) {
 }
 function renderBook() {
   refreshMissions()
-  const free = engine.available(book)
-  $('#cash').textContent = displayBalance(free)
+  renderWallet()
   $('#unitMark').textContent = '$'
-  balance.title = 'USD' + ' · ' + displayBalance(free)
   $('#held').textContent = OX.num(book.open.reduce((v, p) => v + p.amount, 0)) + ' USD'
   $('#total').textContent = book.open.length
   $('#liveDot').hidden = !book.open.length
@@ -291,7 +330,7 @@ function settle(closeId) {
   if (!results.length) return false
   for (const p of results) notifications.publish(p.reason, p.asset, p.ended, p.pnl)
   latestClosed = { position: results[0], at: performance.now() }
-  if (pref.showToast)
+  if (walletMode==='demo' && pref.showToast)
     notify(
       results
         .map((p) => repo.get(p.asset).symbol + ' · ' + reasonLabel(p.reason) + ' ' + sign(p.pnl))
@@ -305,6 +344,7 @@ function settle(closeId) {
   return true
 }
 function openPosition(side) {
+  if (walletMode!=='demo') return
   if (performance.now() < pendingClick) return
   pendingClick = performance.now() + 550
   const val = amount.valueAsNumber,
@@ -313,6 +353,7 @@ function openPosition(side) {
     id = pref.symbol,
     limits = riskUnits(pref.risk, val)
   transact(() => {
+    if(walletMode!=='demo')return false
     const changed = settle()
     try {
       const opened=now(), seconds=fixedEnd ? fixedEnd-opened : duration
@@ -448,15 +489,15 @@ document.addEventListener('keydown', (e) => {
 })
 ;(() => {
  const pick=(az,tr,en)=>({az,tr,en}[document.documentElement.lang]||en)
- fetch('/api/auth',{cache:'no-store'}).then(r=>r.json()).then(({user})=>{
+ fetch('/api/auth',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error();return r.json()}).then(({user})=>{
+  walletReady=true
+  oxMember=user||null
+  renderWallet()
   if(!user)return
-  oxMember=user
   pref.avatar=savedAvatar=read('avatar.'+user.id,'initial')
   renderAvatar()
   if(dialog.open&&['profile','personal','start','avatar','settings','realAccount'].includes(panel))redrawPanel()
-  const row=document.createElement('div'),label=document.createElement('small'),btn=document.createElement('button')
-  label.textContent=user.email
-  label.style.cssText='display:block;color:#a7b8af;overflow-wrap:anywhere;margin:12px'
+  const btn=document.createElement('button')
   btn.type='button';btn.textContent=pick('Çıxış','Çıkış','Sign out')
   btn.style.cssText='display:block;color:#73efa3;cursor:pointer;padding:10px 12px;width:100%;text-align:left'
   btn.onclick=async()=>{
@@ -467,8 +508,8 @@ document.addEventListener('keydown', (e) => {
     location.replace(OX.url('index'))
    }catch{btn.disabled=false;btn.textContent=pick('Yenidən sına','Tekrar dene','Try again')}
   }
-  row.append(label,btn);accounts.append(row)
- }).catch(()=>{})
+  accounts.append(btn)
+ }).catch(()=>{ $('#usdAmount').textContent=pick('Əlaqə yoxdur','Bağlantı yok','Unavailable') })
  window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
 })()
 
