@@ -144,17 +144,49 @@ const miniatures={
  platform:'public-tour-sm',terminal:'public-tour-sm',egitim:'reader-sm',demo:'lab-demo-sm',hakkinda:'public-manifest-sm',deneyim:'lab-journal-sm',topluluk:'mentor-sm',piyasalar:'public-cash-sm',doviz:'public-passport-sm',kripto:'public-coin-sm',hisse:'public-company-sm',emtia:'public-gold-sm',cuzdan:'public-wallet-sm',kampanyalar:'first-deposit-small',sure:'lab-timer-sm'
 }
 const menuCaptions=JSON.parse($('#sceneTitles')?.textContent || '{}')
+// Only the introductory left card uses motion. Per-link art and mobile menus stay independent.
+const coverNames={platform:'trading',piyasalar:'markets',egitim:'education',hakkinda:'about',kampanyalar:'promotions'}
+let openingMenu=false
+function stopCover(){
+ const video=preview.querySelector('video')
+ if(video){video.pause();video.remove()}
+}
+function syncCover(){
+ const poster=preview.querySelector('img[data-clip]')
+ const bounds=preview.getBoundingClientRect()
+ const visible=bounds.width>0&&bounds.bottom>0&&bounds.top<innerHeight
+ if(!poster||!visible||menu.hidden||document.hidden||narrow.matches||reduced.matches||active===4||active===6){
+  stopCover()
+  return
+ }
+ if(preview.querySelector('video'))return
+ const video=document.createElement('video')
+ video.muted=video.defaultMuted=video.loop=video.playsInline=true
+ video.disablePictureInPicture=true
+ video.tabIndex=-1
+ video.onplaying=()=>video.classList.add('playing')
+ video.onerror=()=>video.remove()
+ video.src=poster.dataset.clip
+ poster.after(video)
+ video.play().catch(()=>video.remove())
+}
+const coverObserver=new IntersectionObserver(syncCover)
+coverObserver.observe(preview)
+document.addEventListener('visibilitychange',syncCover)
+reduced.addEventListener('change',syncCover)
 function feature(index,item=null){
  const [, ,defaultTitle,root]=menus[index]
  const id=item?.dataset.id||root,key=id.split('#')[0],file=miniatures[key]
  const title=item?.firstChild?.nodeValue||defaultTitle
  const caption=menuCaptions[key]||item?.querySelector('small')?.textContent||defaultTitle
- const art=file?`<img class="cut" src="/assets/${file}.webp" alt="">`:`<img class="miniIcon" src="/assets/public-menu-${key}.svg" alt="">`
- return `<div class="previewArt" data-art="${key}" aria-hidden="true" data-visual lang="en" translate="no" dir="ltr">${art}</div><strong>${title}</strong><small class="menuCaption">${caption}</small><b>${id===root?previewCTAs[index]:OX.t('ui.learn.more')} ${icon('right')}</b>`
+ const cover=(!item&&!narrow.matches)?coverNames[root]:null
+ const art=cover?`<img alt="" src="/assets/menu-${cover}.webp" data-clip="/assets/menu-${cover}.mp4">`:file?`<img class="cut" src="/assets/${file}.webp" alt="">`:`<img class="miniIcon" src="/assets/public-menu-${key}.svg" alt="">`
+ return `<div class="previewArt${cover?' coverLoop':''}" data-art="${key}" aria-hidden="true" data-visual lang="en" translate="no" dir="ltr">${art}</div><strong>${title}</strong><small class="menuCaption">${caption}</small><b>${id===root?previewCTAs[index]:OX.t('ui.learn.more')} ${icon('right')}</b>`
 }
 function previewTopic(e){
  const link=e.target.closest('.links a')
- if(!link||narrow.matches||preview.dataset.selected===link.dataset.id)return
+ if(openingMenu||!link||narrow.matches||preview.dataset.selected===link.dataset.id)return
+ stopCover()
  preview.href=link.href
  preview.dataset.selected=link.dataset.id
  preview.innerHTML=feature(active===5?4:active,link)
@@ -164,6 +196,7 @@ $('.links').addEventListener('focusin',previewTopic)
 $('.links').addEventListener('pointerover',previewTopic)
 $('.links').addEventListener('pointerdown',previewTopic)
 function choose(index){
+  stopCover()
   campaignTab.setAttribute('aria-expanded',index===5)
   active=index
   ;[tabs,cats].forEach(list=>list.forEach((b,i)=>b.setAttribute('aria-expanded',i===index)))
@@ -190,6 +223,7 @@ function choose(index){
   preview.dataset.selected=""
   preview.href=OX.url(id)
   preview.innerHTML=feature(idx)
+  syncCover()
   appear($('.links'),true)
   if(!reduced.matches)preview.animate([{clipPath:'inset(0 15% 0 0 round 28px)',opacity:.45},{clipPath:'inset(0 round 28px)',opacity:1}],{duration:340,easing:'ease-out'})
 }
@@ -210,8 +244,14 @@ function setMenu(open,restore=true,index=0,source=toggle,hover=false){
     origin=source
     choose(narrow.matches?-1:index)
     menu.scrollTop=0
-    if(!hover&&index!==4&&index!==6)(narrow.matches?cats[0]:$('.links a')).focus({preventScroll:true})
+    if(!hover&&index!==4&&index!==6){
+      // Programmatic focus on open should not replace the introductory cover.
+      openingMenu=true
+      try{(narrow.matches?cats[0]:$('.links a')).focus({preventScroll:true})}
+      finally{openingMenu=false}
+    }
   }else{
+    stopCover()
     campaignTab.setAttribute('aria-expanded','false');active=-2;tabs.forEach(b=>b.setAttribute('aria-expanded',false))
     if(restore)(origin?.getClientRects().length?origin:toggle).focus({preventScroll:true})
   }
