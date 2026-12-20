@@ -625,3 +625,14 @@
 .main:has(.pm-admin) {
   transition: none;
 }
+.wallet-dir{scroll-margin-top:100px;min-width:0}
+.wallet-dir p,.wallet-dir small{color:var(--muted);line-height:1.5}
+.wallet-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(244px,100%),1fr));gap:9px}
+.wallet-dir .wallet-option{display:flex;gap:12px;justify-content:flex-start;align-items:center;border:1px solid var(--line);border-radius:13px;text-align:left;padding:14px;min-height:76px;background:var(--soft);transition:border-color .16s}
+.wallet-option span{flex:1;min-width:0;overflow-wrap:anywhere}
+.wallet-option small{display:block;margin-top:4px}
+.wallet-dir .wallet-option:is(:hover,[aria-pressed=true]){border-color:var(--green)}
+.wallet-form{padding:16px;border-radius:14px;border:1px solid var(--line);background:var(--soft)}
+.wallet-form label input:not([type=checkbox]){display:block;width:100%;margin-top:7px;font-family:monospace}
+.wallet-form input[type=checkbox]{width:20px;height:20px;accent-color:var(--green)}
+@media(prefers-reduced-motion:reduce){.wallet-dir .wallet-option{transition:none}}

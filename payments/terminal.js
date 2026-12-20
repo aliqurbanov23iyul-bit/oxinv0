@@ -1,7 +1,7 @@
 'use strict'
 const checkout = (() => {
   const { api, post, money, cents, logo, artwork, networkName } = OXPay
-  const keys = ['card', 'all']
+  const keys = ['all', 'crypto', 'card']
   const norm = (s) =>
     s.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replaceAll('ı', 'i').replace(/[-\s]/g, '')
   const final = (s) => ['approved', 'rejected', 'expired', 'cancelled'].includes(s)
@@ -25,7 +25,7 @@ const checkout = (() => {
     state = {
       view: key === 'history' ? 'history' : 'catalog',
       page: 0,
-      tab: 'card',
+      tab: 'all',
       q: '',
       sort: 'standard',
       data: null,
@@ -78,7 +78,7 @@ const checkout = (() => {
     state.view = 'catalog'
     state.record = null
     const { data, q, sort } = state
-    if(!data.configured || !data.methods.length) return surface(`<div class="op-bar">${nav()}</div><div class="op-empty" role="status">${w.offline}<button class="op-link" data-op="reload">${w.retry}</button></div>`)
+    if(!data.methods.length && !data.wallets?.length) return surface(`<div class="op-bar">${nav()}</div><div class="op-empty" role="status">${w.offline}<button class="op-link" data-op="reload">${w.retry}</button></div>`)
     surface(`<div class="op-bar">${nav()}</div>
    <div class="op-grid"><div class="op-rail"><div class="op-tabs" aria-label="${w.pick}">${keys
      .concat('saved')
@@ -118,7 +118,9 @@ const checkout = (() => {
       .querySelectorAll('.op-tabs button')
       .forEach((b) => b.setAttribute('aria-pressed', b.dataset.tab === tab))
     const target = root.querySelector('.op-matches')
-    target.innerHTML = rows.length
+    const wallets = ['all','crypto'].includes(tab) ? (state.data.wallets || []).filter(m=>
+      norm([m.asset,m.network,networkName[m.network]||'',w.crypto].join(' ')).includes(norm(q))) : []
+    target.innerHTML = rows.length || wallets.length
       ? rows
           .map((m) => {
             const saved = favorites.includes(m.id)
@@ -127,8 +129,8 @@ const checkout = (() => {
     <span>${w.min} · ${money(m.minimum)}</span></span></button>
     <button class="op-star" aria-label="${esc((saved ? w.unstar : w.star) + ' · ' + m.title[lang] + ' ' + m.network)}" aria-pressed="${saved}" data-star="${m.id}">${icon('star')}</button></div>`
           })
-          .join('')
-      : `<div class="op-empty">${tab === 'saved' && !favorites.length ? w.noStars : w.empty}<button class="op-link" data-op="all">${w.all}</button></div>`
+          .join('') + (wallets.length ? `<section class="op-wallet-list"><p>${oxLabel('Önizləmə · Kripto qəbulu bağlıdır','Önizleme · Kripto alımı kapalı','Preview · Crypto deposits unavailable')}</p>${wallets.map(m=>`<div class="op-wallet-item">${logo(m)}<span><strong>${esc(m.asset)}</strong> · ${esc(m.network)}</span><code>${esc(m.masked)}</code></div>`).join('')}</section>` : '')
+      : `<div class="op-empty">${tab==='card'&&!methods.length?w.offline:''}${tab === 'card'&&!methods.length?'':tab === 'saved' && !favorites.length ? w.noStars : w.empty}<button class="op-link" data-op="all">${w.all}</button></div>`
     target.scrollTop = 0
   }
   function top(title) {
@@ -265,8 +267,8 @@ const checkout = (() => {
             JSON.stringify(data.favorites) !== JSON.stringify(state.data.favorites))
         ) {
           state.data = data
-          if (!data.configured || !data.methods.length || !root.querySelector('.op-matches')) {
-            state.tab = data.methods.some(m => m.recommended) ? 'recommended' : 'all'
+          if ((!data.methods.length && !data.wallets?.length) || !root.querySelector('.op-matches')) {
+            state.tab = 'all'
             list()
           } else results()
         }

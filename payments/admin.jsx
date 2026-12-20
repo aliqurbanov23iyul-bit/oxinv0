@@ -16,6 +16,8 @@ const copy = {
   kind: 'Kateqoriya|Kategori|Category',
   upload: 'Loqo yüklə|Logo yükle|Upload logo',
   codeLabel: 'Qısa kod|Kısa kod|Short code',
+  addressError: 'Ünvanın formatını və şəbəkəni yoxlayın.|Adres biçimini ve ağı kontrol edin.|Check address format and network.',
+  memoError: 'Memo və ya tag yanlışdır.|Memo veya tag geçersiz.|Invalid memo or tag.',
   save: 'Yadda saxla|Kaydet|Save',
   savedOk: 'Saxlanıldı|Kaydedildi|Saved',
   recommendedFlag: 'Tövsiyə et|Öner|Recommend',
@@ -590,7 +592,7 @@ export function PaymentAdmin({ id, en, go, Dialog }) {
         </div>
       </div>
       <div className="pm-summary">
-        <span>{w.mode}</span>
+        <span>{view==="manage"?w.card:w.mode}</span>
         {view==='manage' && data ? (data.configured ? '•••• '+data.last4 : w.offline) : w.safe}
         {view === 'manage' && data && (
           <small>
@@ -606,6 +608,7 @@ export function PaymentAdmin({ id, en, go, Dialog }) {
         </div>
       )}
       {!data && !err && <div className="panel pad">{w.loading}</div>}
+      {view==='manage' && data?.wallets && <WalletDirectory {...{data,pick,busy,run,w}}/>}
       {['manage', 'records'].includes(view) && (
         <div className="panel pm-panel">
           <div className="pm-bar pm-tools">
@@ -812,4 +815,35 @@ export function PaymentAdmin({ id, en, go, Dialog }) {
       )}
     </div>
   )
+}
+
+function WalletDirectory({data,pick:t,busy,run,w}) {
+ const [q,Q]=useState(''),[item,I]=useState(null)
+ useEffect(()=>{I(null)},[data.revision])
+ const rows=data.wallets.filter(m=>(m.asset+' '+m.network+' '+(OXPay.networkName[m.network]||'')).toLowerCase().includes(q.trim().toLowerCase()))
+ const address=t('Açıq qəbul ünvanı','Açık alıcı adresi','Public receiving address')
+ const shown=t('Görünür','Görünür','Visible')
+ const edit=m=>{I({...m})}
+ const submit=e=>{
+   e.preventDefault()
+   const {asset,network,address,memo,visible}=item
+   run('wallet',{revision:data.revision,asset,network,address:address.trim(),memo:memo.trim(),visible})
+ }
+ return <section className="panel pad stack wallet-dir">
+ <div className="pm-bar"><h2>{w.crypto}</h2><span>{shown} · {data.wallets.filter(m=>m.visible).length} / {data.wallets.length}</span></div>
+ <p>{t('Seçdiyiniz şəbəkələr istifadəçiyə maskalı ünvanla görünür. Kripto qəbulu bağlıdır.','Seçilen ağlar maskeli adresle gösterilir. Kripto alımı kapalı.','Selected networks appear with masked addresses. Crypto deposits are unavailable.')}</p>
+ <input type="search" value={q} onChange={e=>Q(e.target.value)} placeholder={w.search} aria-label={w.search}/>
+ {item&&<form className="wallet-form stack" onSubmit={submit}>
+ <div className="pm-bar"><strong>{item.asset} · {item.network}</strong><button disabled={busy} type="button" className="outline" onClick={()=>I(null)}>{w.close}</button></div>
+ <label>{address}<input autoFocus required autoComplete="off" spellCheck="false" maxLength={100} value={item.address} onChange={e=>I({...item,address:e.target.value,visible:false})}/></label>
+ <small>{t('Yalnız açıq ünvan daxil edin. Şəxsi açar və bərpa sözlərini yazmayın.','Yalnızca açık adres girin. Özel anahtar veya kurtarma kelimeleri girmeyin.','Enter a public address only. Never paste private keys or recovery phrases.')}</small>
+ {['xrp','ton'].includes(item.format)&&<label>{item.format==='xrp'?'Destination tag':'Memo'}<input autoComplete="off" value={item.memo} maxLength={48} onChange={e=>I({...item,memo:e.target.value,visible:false})}/></label>}
+ <label className="row"><input type="checkbox" checked={item.visible} disabled={!item.address.trim()} onChange={e=>I({...item,visible:e.target.checked})}/>{t('İstifadəçi panelində göstər','Kullanıcı panelinde göster','Show in user panel')}</label>
+ <button disabled={busy} className="primary" type="submit">{w.save}</button>
+ </form>}
+ <div className="wallet-options">{rows.map(m=><button className="wallet-option" key={m.asset+m.network} type="button" disabled={busy} aria-pressed={item?.asset===m.asset&&item.network===m.network} onClick={e=>{edit(m);e.currentTarget.closest('.wallet-dir').scrollIntoView({block:'start'})}}>
+ <img width="32" height="32" src={OXPay.source(m.logo)} alt=""/><span><strong>{m.asset} · {m.network}</strong><small>{m.address?m.address.slice(0,6)+'…'+m.address.slice(-4):t('Ünvan əlavə et','Adres ekle','Add address')}</small></span>
+ {m.visible?<b className="green">{shown}</b>:<Next/>}</button>)}</div>
+ {!rows.length&&<p>{w.empty}</p>}
+ </section>
 }

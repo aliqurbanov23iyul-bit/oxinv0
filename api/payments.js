@@ -6,6 +6,7 @@ const requests = require('./_payments/requests')
 const {createHash}=require('node:crypto')
 const adminActions = new Set([
   'manage',
+  'wallet',
   'save',
   'reorder',
   'records',
@@ -70,6 +71,9 @@ module.exports = async (req, res) => {
           fail('invalid')
       }
     switch (action) {
+      case 'wallet':
+        await require('./_payments/wallets').saveWallet(b,require('./_payments/catalog').networks)
+        return reply(await catalog(pool,user,true))
       case 'save':
       case 'reorder':
         await change(b)

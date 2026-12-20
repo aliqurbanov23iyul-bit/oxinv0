@@ -879,3 +879,9 @@ dialog:has(#ox-pay) #details {
     padding-inline-start: 1px;
   }
 }
+.op-wallet-list p{font-size:13px;color:var(--muted,#aeb9b6);padding:12px 0}
+.op-wallet-item{display:flex;align-items:center;gap:12px;padding:15px 4px;border-bottom:1px solid #8883;font-size:14px}
+.op-wallet-item code{margin-left:auto;color:inherit;font-size:12px;opacity:.78}
+@media(max-width:420px){.op-wallet-item{display:grid;grid-template-columns:38px 1fr;gap:4px 10px}.op-wallet-item .op-logo{grid-row:span 2}.op-wallet-item code{margin-left:0}}
+.op-wallet-list{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:0 18px}
+.op-wallet-list p{grid-column:1/-1}

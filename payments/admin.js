@@ -16,6 +16,8 @@ const copy = {
   kind: "Kateqoriya|Kategori|Category",
   upload: "Loqo yüklə|Logo yükle|Upload logo",
   codeLabel: "Qısa kod|Kısa kod|Short code",
+  addressError: "Ünvanın formatını və şəbəkəni yoxlayın.|Adres biçimini ve ağı kontrol edin.|Check address format and network.",
+  memoError: "Memo və ya tag yanlışdır.|Memo veya tag geçersiz.|Invalid memo or tag.",
   save: "Yadda saxla|Kaydet|Save",
   savedOk: "Saxlanıldı|Kaydedildi|Saved",
   recommendedFlag: "Tövsiyə et|Öner|Recommend",
@@ -419,7 +421,7 @@ function PaymentAdmin({ id, en, go, Dialog }) {
     },
     "＋ ",
     w.add
-  ))), /* @__PURE__ */ React.createElement("div", { className: "pm-summary" }, /* @__PURE__ */ React.createElement("span", null, w.mode), view === "manage" && data ? data.configured ? "•••• " + data.last4 : w.offline : w.safe, view === "manage" && data && /* @__PURE__ */ React.createElement("small", null, list.filter((m) => m.enabled).length, " / ", list.length, " ", w.active, "　·", list.filter((m) => m.recommended && m.enabled).length, " ", w.featured)), !editor && !record && !preview && noticeBox, notice && /* @__PURE__ */ React.createElement("div", { role: "status", className: "pm-flash" }, notice), !data && !err && /* @__PURE__ */ React.createElement("div", { className: "panel pad" }, w.loading), ["manage", "records"].includes(view) && /* @__PURE__ */ React.createElement("div", { className: "panel pm-panel" }, /* @__PURE__ */ React.createElement("div", { className: "pm-bar pm-tools" }, /* @__PURE__ */ React.createElement("label", { className: "pm-search" }, /* @__PURE__ */ React.createElement(Search, null), /* @__PURE__ */ React.createElement(
+  ))), /* @__PURE__ */ React.createElement("div", { className: "pm-summary" }, /* @__PURE__ */ React.createElement("span", null, view === "manage" ? w.card : w.mode), view === "manage" && data ? data.configured ? "•••• " + data.last4 : w.offline : w.safe, view === "manage" && data && /* @__PURE__ */ React.createElement("small", null, list.filter((m) => m.enabled).length, " / ", list.length, " ", w.active, "　·", list.filter((m) => m.recommended && m.enabled).length, " ", w.featured)), !editor && !record && !preview && noticeBox, notice && /* @__PURE__ */ React.createElement("div", { role: "status", className: "pm-flash" }, notice), !data && !err && /* @__PURE__ */ React.createElement("div", { className: "panel pad" }, w.loading), view === "manage" && data?.wallets && /* @__PURE__ */ React.createElement(WalletDirectory, { ...{ data, pick, busy, run, w } }), ["manage", "records"].includes(view) && /* @__PURE__ */ React.createElement("div", { className: "panel pm-panel" }, /* @__PURE__ */ React.createElement("div", { className: "pm-bar pm-tools" }, /* @__PURE__ */ React.createElement("label", { className: "pm-search" }, /* @__PURE__ */ React.createElement(Search, null), /* @__PURE__ */ React.createElement(
     "input",
     {
       type: "search",
@@ -527,6 +529,27 @@ function PaymentAdmin({ id, en, go, Dialog }) {
       }
     )
   ));
+}
+function WalletDirectory({ data, pick: t, busy, run, w }) {
+  const [q, Q] = useState(""), [item, I] = useState(null);
+  useEffect(() => {
+    I(null);
+  }, [data.revision]);
+  const rows = data.wallets.filter((m) => (m.asset + " " + m.network + " " + (OXPay.networkName[m.network] || "")).toLowerCase().includes(q.trim().toLowerCase()));
+  const address = t("Açıq qəbul ünvanı", "Açık alıcı adresi", "Public receiving address");
+  const shown = t("Görünür", "Görünür", "Visible");
+  const edit = (m) => {
+    I({ ...m });
+  };
+  const submit = (e) => {
+    e.preventDefault();
+    const { asset, network, address: address2, memo, visible } = item;
+    run("wallet", { revision: data.revision, asset, network, address: address2.trim(), memo: memo.trim(), visible });
+  };
+  return /* @__PURE__ */ React.createElement("section", { className: "panel pad stack wallet-dir" }, /* @__PURE__ */ React.createElement("div", { className: "pm-bar" }, /* @__PURE__ */ React.createElement("h2", null, w.crypto), /* @__PURE__ */ React.createElement("span", null, shown, " · ", data.wallets.filter((m) => m.visible).length, " / ", data.wallets.length)), /* @__PURE__ */ React.createElement("p", null, t("Seçdiyiniz şəbəkələr istifadəçiyə maskalı ünvanla görünür. Kripto qəbulu bağlıdır.", "Seçilen ağlar maskeli adresle gösterilir. Kripto alımı kapalı.", "Selected networks appear with masked addresses. Crypto deposits are unavailable.")), /* @__PURE__ */ React.createElement("input", { type: "search", value: q, onChange: (e) => Q(e.target.value), placeholder: w.search, "aria-label": w.search }), item && /* @__PURE__ */ React.createElement("form", { className: "wallet-form stack", onSubmit: submit }, /* @__PURE__ */ React.createElement("div", { className: "pm-bar" }, /* @__PURE__ */ React.createElement("strong", null, item.asset, " · ", item.network), /* @__PURE__ */ React.createElement("button", { disabled: busy, type: "button", className: "outline", onClick: () => I(null) }, w.close)), /* @__PURE__ */ React.createElement("label", null, address, /* @__PURE__ */ React.createElement("input", { autoFocus: true, required: true, autoComplete: "off", spellCheck: "false", maxLength: 100, value: item.address, onChange: (e) => I({ ...item, address: e.target.value, visible: false }) })), /* @__PURE__ */ React.createElement("small", null, t("Yalnız açıq ünvan daxil edin. Şəxsi açar və bərpa sözlərini yazmayın.", "Yalnızca açık adres girin. Özel anahtar veya kurtarma kelimeleri girmeyin.", "Enter a public address only. Never paste private keys or recovery phrases.")), ["xrp", "ton"].includes(item.format) && /* @__PURE__ */ React.createElement("label", null, item.format === "xrp" ? "Destination tag" : "Memo", /* @__PURE__ */ React.createElement("input", { autoComplete: "off", value: item.memo, maxLength: 48, onChange: (e) => I({ ...item, memo: e.target.value, visible: false }) })), /* @__PURE__ */ React.createElement("label", { className: "row" }, /* @__PURE__ */ React.createElement("input", { type: "checkbox", checked: item.visible, disabled: !item.address.trim(), onChange: (e) => I({ ...item, visible: e.target.checked }) }), t("İstifadəçi panelində göstər", "Kullanıcı panelinde göster", "Show in user panel")), /* @__PURE__ */ React.createElement("button", { disabled: busy, className: "primary", type: "submit" }, w.save)), /* @__PURE__ */ React.createElement("div", { className: "wallet-options" }, rows.map((m) => /* @__PURE__ */ React.createElement("button", { className: "wallet-option", key: m.asset + m.network, type: "button", disabled: busy, "aria-pressed": item?.asset === m.asset && item.network === m.network, onClick: (e) => {
+    edit(m);
+    e.currentTarget.closest(".wallet-dir").scrollIntoView({ block: "start" });
+  } }, /* @__PURE__ */ React.createElement("img", { width: "32", height: "32", src: OXPay.source(m.logo), alt: "" }), /* @__PURE__ */ React.createElement("span", null, /* @__PURE__ */ React.createElement("strong", null, m.asset, " · ", m.network), /* @__PURE__ */ React.createElement("small", null, m.address ? m.address.slice(0, 6) + "…" + m.address.slice(-4) : t("Ünvan əlavə et", "Adres ekle", "Add address"))), m.visible ? /* @__PURE__ */ React.createElement("b", { className: "green" }, shown) : /* @__PURE__ */ React.createElement(Next, null)))), !rows.length && /* @__PURE__ */ React.createElement("p", null, w.empty));
 }
 export {
   PaymentAdmin

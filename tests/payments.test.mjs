@@ -7,6 +7,25 @@ test('AZN transfer requests', async t=>{
  const {api,post,pool}=l,u=l.customer.cookie,a=l.admin.cookie
  const cat=()=>api('catalog',u).then(r=>r.data)
  assert.equal((await cat()).methods.length,0)
+ await t.test('wallet directory permissions, filtering and optimistic edits', async()=>{
+   const initial=(await api('manage',a)).data
+   assert.equal(initial.wallets.length,18)
+   const body={asset:'USDT',network:'TRC20',address:'T'+'a'.repeat(33),memo:'',visible:true,revision:initial.revision}
+   assert.equal((await post('wallet',u,body)).status,401)
+   assert.equal((await post('wallet',a,{...body,address:'wrong'})).status,422)
+   assert.equal((await post('wallet',a,{...body,network:'BEP20'})).status,422)
+   assert.equal((await post('wallet',a,{...body,privateKey:'rejected'})).status,422)
+   const result=await post('wallet',a,body)
+   assert.equal(result.status,200)
+   assert.equal(result.data.wallets.find(x=>x.network==='TRC20').address,body.address)
+   assert.equal((await post('wallet',a,body)).status,409)
+   const visible=await cat()
+   assert.equal(visible.methods.length,0)
+   assert.deepEqual(visible.wallets,[{asset:'USDT',network:'TRC20',logo:'usdt',masked:'Taaaaa…aaaa'}])
+   assert.equal((await post('wallet',a,{...body,revision:visible.revision,visible:false})).status,200)
+   assert.deepEqual((await cat()).wallets,[])
+   assert.ok(!JSON.stringify((await api('audit',a)).data).includes(body.address))
+ })
  process.env.OX_RECEIVING_CARD='4242424242424242'
  process.env.OX_RECEIVING_NAME='TEST RECIPIENT'
  const c=await cat()

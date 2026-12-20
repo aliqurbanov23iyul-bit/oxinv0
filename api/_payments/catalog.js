@@ -4,9 +4,9 @@ const { PNG } = require('pngjs')
 const { fail, transaction } = require('./db')
 const networks = {
   USDT: ['TRC20', 'BEP20', 'ERC20', 'Solana', 'TON'],
-  USDC: ['Ethereum', 'Solana'],
+  USDC: ['Ethereum', 'Solana', 'Base'],
   BTC: ['Bitcoin'],
-  ETH: ['Ethereum'],
+  ETH: ['Ethereum', 'Base'],
   SOL: ['Solana'],
   BNB: ['BEP20'],
   LTC: ['Litecoin'],
@@ -58,12 +58,14 @@ async function catalog(pool, user, admin) {
   const data = (
     await pool.query(
       `SELECT revision,
+ COALESCE((SELECT jsonb_agg(w) FROM ox_wallet_directory w WHERE visible OR $1),'[]') AS wallets,
  COALESCE((SELECT jsonb_agg(m ORDER BY position,id) FROM ox_azn_methods m WHERE enabled OR $1),'[]') AS methods,
  COALESCE((SELECT jsonb_agg(method) FROM ox_azn_favorites WHERE uid=$2),'[]') AS favorites
  FROM ox_azn_config`,
       [admin, user?.id || null],
     )
   ).rows[0]
+  data.wallets = require('./wallets').present(data.wallets,networks,admin)
   const target = require('./recipient')()
   data.configured = !!target
   if(admin && target) data.last4 = target.number.slice(-4)
@@ -165,4 +167,4 @@ async function favorite(pool, user, b) {
   else await pool.query('DELETE FROM ox_azn_favorites WHERE uid=$1 AND method=$2', [user.id, method])
   return { ok: true }
 }
-module.exports = { catalog, change, favorite, fields, id, parse, logos }
+module.exports = { networks, catalog, change, favorite, fields, id, parse, logos }
