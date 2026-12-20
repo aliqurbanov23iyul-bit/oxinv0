@@ -1,4 +1,4 @@
-import { b as React, a9 as Activity, a7 as ArrowRight, ax as Bell, a4 as CalendarDays, C as ChartCandlestick, A as ChartNoAxesCombined, K as ChevronDown, _ as ChevronLeft, Z as ChevronRight, aX as ChevronsUpDown, aS as CloudOff, Q as Download, F as Files, H as Headset, ay as KeyRound, y as Languages, L as LayoutDashboard, M as Megaphone, aU as Menu, aV as Moon, aT as PanelLeft, x as PanelsTopLeft, aa as Radio, az as RefreshCw, J as SearchX, I as Search, z as Settings2, S as ShieldCheck, aW as Sun, a8 as UserPlus, U as Users, W as Wallet, X, af as Globe2 } from "./vendor-6f7zx9Bj.js";
+import { b as React, a9 as Activity, a7 as ArrowRight, ax as Bell, a4 as CalendarDays, C as ChartCandlestick, A as ChartNoAxesCombined, au as CheckCheck, K as ChevronDown, _ as ChevronLeft, Z as ChevronRight, aX as ChevronsUpDown, aK as Clock, aS as CloudOff, Q as Download, F as Files, aL as Globe, H as Headset, ai as History, ay as KeyRound, y as Languages, L as LayoutDashboard, M as Megaphone, aU as Menu, ab as Monitor, aV as Moon, aT as PanelLeft, x as PanelsTopLeft, aa as Radio, az as RefreshCw, J as SearchX, I as Search, z as Settings2, S as ShieldCheck, aW as Sun, a8 as UserPlus, U as Users, W as Wallet, X, af as Globe2 } from "./vendor-6f7zx9Bj.js";
 import { u as useLocation, a as useNavigate, H as HashRouter, c as ReactDOM } from "./react-core-3aRltbF2.js";
 import { R as ResponsiveContainer, C as ComposedChart, a as CartesianGrid, X as XAxis, Y as YAxis, T as Tooltip, A as Area, L as Line, P as PieChart, b as Pie, c as Cell } from "./charts-BLF_g75n.js";
 const { useEffect, useState, useRef, createContext, useContext } = React;
@@ -29,7 +29,7 @@ const menu = [
   [
     "Terminal",
     "assets:Demo aktivl\u0259r|Demo assets",
-    "charts:Qrafik ayarlar\u0131|Chart settings",
+    "charts:Qrafik parametrl\u0259ri|Chart parameters",
     "accounts:Demo hesablar|Demo accounts",
     "activity:Demo f\u0259aliyy\u0259ti|Demo activity",
     "sources:M\u0259lumat m\u0259nb\u0259l\u0259ri|Data sources"
@@ -57,9 +57,9 @@ const menu = [
   [
     "Dill\u0259r|Languages",
     "languages:Dil siyah\u0131s\u0131|Languages",
-    "translations:T\u0259rc\xFCm\u0259l\u0259r|Translation manager",
+    "translations:T\u0259rc\xFCm\u0259l\u0259r|Translations",
     "missing:\xC7at\u0131\u015Fmayan t\u0259rc\xFCm\u0259l\u0259r|Missing translations",
-    "import:\u0130dxal v\u0259 ixrac|Import and export"
+    "import:L\xFC\u011F\u0259t ixrac\u0131|Export dictionaries"
   ],
   [
     "D\u0259st\u0259k|Support",
@@ -75,7 +75,7 @@ const menu = [
     "roles:Rollar v\u0259 icaz\u0259l\u0259r|Roles and permissions",
     "twofactor:\u0130kim\u0259rh\u0259l\u0259li do\u011Frulama|Two-factor authentication",
     "logins:Giri\u015F tarix\xE7\u0259si|Login history",
-    "audit:Audit jurnal\u0131|Audit logs",
+    "audit:Sor\u011Fu tarix\xE7\u0259si|Request history",
     "alerts:T\u0259hl\xFCk\u0259sizlik siqnallar\u0131|Security alerts"
   ],
   [
@@ -229,10 +229,12 @@ function Shell({ initial }) {
         key: dest,
         title: t(label(dest)),
         className: id === dest ? "selected" : "",
+        disabled: unavailable.has(dest),
         onClick: () => go(dest)
       },
       Icon && /* @__PURE__ */ React.createElement(Icon, null),
-      /* @__PURE__ */ React.createElement("span", null, t(label(dest)))
+      /* @__PURE__ */ React.createElement("span", null, t(label(dest))),
+      unavailable.has(dest) && /* @__PURE__ */ React.createElement("small", null, t("Plan|Planned"))
     );
   };
   const side = /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("div", { className: "logoRow" }, /* @__PURE__ */ React.createElement("button", { onClick: () => go("dashboard"), "aria-label": "OXINVO" }, /* @__PURE__ */ React.createElement("span", { className: "logo" }), /* @__PURE__ */ React.createElement("img", { className: "mark", src: "/admin-v1/mark.svg", alt: "" })), /* @__PURE__ */ React.createElement("small", null, "ADMIN"), /* @__PURE__ */ React.createElement(
@@ -276,7 +278,7 @@ function Shell({ initial }) {
   ), /* @__PURE__ */ React.createElement("button", { title: t(label("api")), onClick: () => go("api") }, /* @__PURE__ */ React.createElement(Activity, null), /* @__PURE__ */ React.createElement("span", null, t("Sistem statusu|System status")), /* @__PURE__ */ React.createElement("i", { className: "dot" }))));
   const results = [
     ...routes.filter(
-      (r) => can("read", r.group) && (r.id !== "telegram" || roleID === "1")
+      (r) => !unavailable.has(r.id) && can("read", r.group) && (r.id !== "telegram" || roleID === "1")
     ).map((r) => [r.id, r.label, groups[r.group].title]),
     ...can("read", 1) ? db.users.map((u) => [
       "users?user=" + u.id,
@@ -425,8 +427,10 @@ function Workspace() {
   };
   if (["users", "profiles", "verification"].includes(id)) return /* @__PURE__ */ React.createElement(Members, { pending: id === "verification" });
   if (id === "settings" || id === "admins") return /* @__PURE__ */ React.createElement("section", { className: "panel stack pad" }, /* @__PURE__ */ React.createElement("h2", null, "admin"), /* @__PURE__ */ React.createElement("p", null, t("\u015Eifr\u0259ni yenil\u0259m\u0259k \xFC\xE7\xFCn \xE7\u0131x\u0131\u015F et v\u0259 giri\u015F s\u0259hif\u0259sind\u0259 e-po\xE7tla t\u0259sdiqi se\xE7.|To reset your password, sign out and choose email verification.")), /* @__PURE__ */ React.createElement("button", { className: "outline", onClick: logout }, t("\xC7\u0131x\u0131\u015F|Sign out")));
-  if (id === "api" || id === "database") return /* @__PURE__ */ React.createElement("section", { className: "panel stack pad" }, /* @__PURE__ */ React.createElement("h2", null, t("Hesab m\u0259lumatlar\u0131|Account data")), /* @__PURE__ */ React.createElement("p", null, t("Son u\u011Furlu sor\u011Fu|Last successful read"), " \xB7 ", db.time), /* @__PURE__ */ React.createElement("button", { className: "outline", onClick: () => location.reload() }, t("Yenil\u0259|Refresh")));
-  if (!["dashboard", "analytics", "reports", "sessions"].includes(id)) return /* @__PURE__ */ React.createElement("section", { className: "panel empty" }, /* @__PURE__ */ React.createElement(CloudOff, null), /* @__PURE__ */ React.createElement("h2", null, t(label(id))), /* @__PURE__ */ React.createElement("p", null, t("Bu b\xF6lm\u0259 \xFC\xE7\xFCn server ba\u011Flant\u0131s\u0131 h\u0259l\u0259 qurulmay\u0131b.|This section has no server integration yet.")), /* @__PURE__ */ React.createElement("button", { className: "outline", onClick: () => go("dashboard") }, t(label("dashboard"))));
+  if (["assets", "charts", "sources", "accounts", "activity"].includes(id)) return /* @__PURE__ */ React.createElement(TerminalData, null);
+  if (["finance", "sessions", "audit", "notifications"].includes(id)) return /* @__PURE__ */ React.createElement(ServerRecords, null);
+  if (publicViews.has(id)) return /* @__PURE__ */ React.createElement(PublicData, null);
+  if (!["dashboard", "analytics", "reports"].includes(id)) return /* @__PURE__ */ React.createElement(ServiceStatus, null);
   const series = db.daily.slice(-days).map((r, i) => ({ label: r.day.slice(5), current: Number(r.n), previous: Number(db.daily.at(i - 2 * days).n) }));
   return /* @__PURE__ */ React.createElement("div", { className: "stack dashboard" }, /* @__PURE__ */ React.createElement("div", { className: "between wrap" }, /* @__PURE__ */ React.createElement("div", { className: "row" }, /* @__PURE__ */ React.createElement(CalendarDays, null), t("Bak\u0131 vaxt\u0131|Baku time"), " \xB7 ", db.time), /* @__PURE__ */ React.createElement("div", { className: "row wrap" }, /* @__PURE__ */ React.createElement("select", { style: { width: "auto" }, value: days, "aria-label": t("D\xF6vr|Period"), onChange: (e) => setDays(+e.target.value) }, [7, 14, 30].map((n) => /* @__PURE__ */ React.createElement("option", { key: n, value: n }, n, " ", t("g\xFCn|days")))), /* @__PURE__ */ React.createElement("button", { className: "outline", onClick: () => location.reload() }, /* @__PURE__ */ React.createElement(RefreshCw, null), t("Yenil\u0259|Refresh")), /* @__PURE__ */ React.createElement("button", { className: "primary", onClick: exportStats }, /* @__PURE__ */ React.createElement(Download, null), "CSV"))), /* @__PURE__ */ React.createElement("div", { className: "grid4" }, [Users, UserPlus, Activity, Radio].map((Icon, i) => /* @__PURE__ */ React.createElement("button", { key: i, className: "panel kpi", onClick: () => go(["users", "analytics", "sessions", "verification"][i]) }, /* @__PURE__ */ React.createElement("div", { className: "row" }, /* @__PURE__ */ React.createElement("span", { className: "tile", style: { color: colors[i] } }, /* @__PURE__ */ React.createElement(Icon, null)), t(captions[i])), /* @__PURE__ */ React.createElement("div", { className: "between" }, /* @__PURE__ */ React.createElement("strong", null, fmt(nums[i])), /* @__PURE__ */ React.createElement(ChevronRight, { className: "muted" }))))), /* @__PURE__ */ React.createElement("div", { className: "split" }, /* @__PURE__ */ React.createElement("section", { className: "panel pad chart" }, /* @__PURE__ */ React.createElement("div", { className: "between wrap" }, /* @__PURE__ */ React.createElement("h2", null, t("Qeydiyyat dinamikas\u0131|Registration growth")), /* @__PURE__ */ React.createElement(ChartNoAxesCombined, null)), /* @__PURE__ */ React.createElement("div", { className: "legend row wrap" }, /* @__PURE__ */ React.createElement("span", { className: "row metricSelect" }, /* @__PURE__ */ React.createElement("i", { className: "dot" }), t("Qeydiyyatlar|Registrations")), /* @__PURE__ */ React.createElement("button", { "aria-pressed": compare, onClick: () => setCompare(!compare) }, /* @__PURE__ */ React.createElement("i", { className: "dash" }), t("\u018Fvv\u0259lki d\xF6vr|Previous period"))), /* @__PURE__ */ React.createElement("div", { className: "plot" }, /* @__PURE__ */ React.createElement(ResponsiveContainer, { width: "100%", height: "100%" }, /* @__PURE__ */ React.createElement(
     ComposedChart,
@@ -555,6 +559,276 @@ function mount(data) {
   data.users = data.members.map((u) => ({ id: u.number, name: [u.first, u.last].join(" ").trim() || u.username, username: u.username }));
   data.time = (/* @__PURE__ */ new Date()).toLocaleTimeString("az-AZ", { timeZone: "Asia/Baku" });
   ReactDOM.createRoot(document.getElementById("root")).render(/* @__PURE__ */ React.createElement(HashRouter, null, /* @__PURE__ */ React.createElement(Shell, { initial: data })));
+}
+function publishedMenus(OX) {
+  const menus = [
+    [OX.t("ui.trading"), "lab-demo-sm", OX.t("ui.discover.the.platform"), "platform", [
+      [OX.t("ui.markets"), [OX.t("ui.forex"), "doviz"], [OX.t("ui.crypto"), "kripto"], [OX.t("ui.stocks"), "hisse"], [OX.t("ui.commodities"), "emtia"], [OX.t("ui.watchlist"), "takip"]],
+      [OX.t("ui.platform"), [OX.t("ui.demo.terminal"), "terminal", OX.t("ui.10.000.virtual.units")], ["Fixed Time", "sure", OX.t("ui.duration.and.direction")], [OX.t("ui.platform.tour"), "platform"], [OX.t("ui.chart.tools"), "araclar"], [OX.t("ui.ready.made.strategies"), "stratejiler", OX.t("ui.planned.tools")]],
+      [OX.t("ui.conditions.and.risk"), [OX.t("ui.trading.experience"), "deneyim"], ["Stop Loss / Take Profit", "seviyeler"], [OX.t("ui.negative.balance"), "bakiye"], [OX.t("ui.fund.insurance"), "sigorta"], [OX.t("ui.payment.methods"), "odemeler"], [OX.t("ui.risk.disclosure"), "risk"]]
+    ]],
+    [OX.t("ui.markets"), "market", OX.t("ui.explore.markets.289"), "piyasalar", [
+      [OX.t("ui.currencies"), [OX.t("ui.forex"), "doviz", OX.t("ui.explore.currency.pairs")], [OX.t("ui.crypto"), "kripto", OX.t("ui.digital.assets")]],
+      [OX.t("ui.other.assets"), [OX.t("ui.stocks"), "hisse", OX.t("ui.shares.in.companies")], [OX.t("ui.commodities"), "emtia", OX.t("ui.gold.and.other.goods")]],
+      [OX.t("ui.tools"), [OX.t("ui.watchlist"), "takip"], [OX.t("ui.reading.charts"), "mumlar"]]
+    ]],
+    [OX.t("ui.learn.support"), "reader-sm", OX.t("ui.learn.together"), "egitim", [
+      [OX.t("ui.getting.started"), [OX.t("ui.all.lessons"), "egitim"], [OX.t("ui.demo.guide"), "demo", OX.t("ui.explore.your.virtual.balance")], [OX.t("ui.key.concepts"), "kavramlar"], [OX.t("ui.reading.charts"), "mumlar", OX.t("ui.identify.the.body.and.wicks")], [OX.t("ui.chart.example"), "ornek"]],
+      [OX.t("ui.practice"), [OX.t("ui.timeframes"), "zaman", OX.t("ui.combine.five.candles.into.one")], [OX.t("ui.practice.journal"), "gunluk"], [OX.t("ui.risk.exercise"), "alistirma"], [OX.t("ui.ready.made.strategies"), "stratejiler", OX.t("ui.planned.302")]],
+      [OX.t("ui.help"), [OX.t("ui.frequently.asked.questions"), "sss", OX.t("ui.search.eight.questions")], [OX.t("ui.language.support"), "destek", OX.t("ui.planned.302")], [OX.t("ui.community"), "topluluk", OX.t("ui.planned.302")]]
+    ]],
+    [OX.t("ui.about"), "mentor-sm", "OXINVO", "hakkinda", [
+      ["OXINVO", [OX.t("ui.about.us"), "hakkinda"], [OX.t("ui.community"), "topluluk"]],
+      [OX.t("ui.future.plans"), [OX.t("ui.trading.experience"), "deneyim"], [OX.t("ui.payments"), "odemeler"]],
+      [OX.t("ui.information"), [OX.t("ui.risk.disclosure"), "risk"], [OX.t("ui.platform.tour"), "platform"]]
+    ]]
+  ];
+  const trade = menus[0][4];
+  trade[1].splice(3, 1);
+  trade[1].splice(1, 0, [OX.t("ui.platform.tour"), "platform"]);
+  trade.unshift(trade.splice(1, 1)[0]);
+  menus[1][4][0].splice(1, 0, [OX.t("ui.markets"), "piyasalar"]);
+  menus[3][4][1].push(...["cuzdan", "aglar", "kartlar"].map((id) => [OX.titles[id], id]));
+  menus.push([OX.t("ui.promotions"), "first-deposit-small", OX.t("ui.first.deposit.bonus"), "kampanyalar", [
+    [OX.t("ui.announcements"), [OX.t("ui.all.promotions"), "kampanyalar", OX.t("ui.status.and.eligibility")]],
+    [OX.t("ui.preview"), [OX.t("ui.first.deposit.bonus"), "kampanyalar#ilk-yatirim", OX.t("ui.coming.soon.not.yet.started")]],
+    [OX.t("ui.information"), [OX.t("ui.risk.disclosure"), "risk"], [OX.t("ui.frequently.asked.questions"), "sss"]]
+  ]]);
+  return menus;
+}
+const unavailable = new Set("restrictions deposits withdrawals transactions reconciliation announcements chat tickets operators replies history logins alerts flags maintenance errors backup".split(" "));
+const publicViews = new Set("homepage categories pages lessons faq banners media seo footer languages translations missing import branding campaigns promotions".split(" "));
+const categoriesAZ = { fx: "Valyuta|Currencies", crypto: "Kripto|Crypto", metal: "\u018Fmt\u0259\u0259|Commodities", equity: "S\u0259hml\u0259r|Stocks", index: "\u0130ndeksl\u0259r|Indices", otc: "OTC" };
+const engineURL = "/engine.js";
+let engineLoad;
+function engineReady() {
+  if (!engineLoad) engineLoad = new Promise((resolve, reject) => {
+    const tag = document.createElement("script");
+    tag.onload = () => resolve(true);
+    tag.onerror = () => {
+      engineLoad = null;
+      reject(Error("engine"));
+    };
+    tag.src = engineURL;
+    document.head.appendChild(tag);
+  });
+  return engineLoad;
+}
+function FetchView({ loader, children, watch = "" }) {
+  const { t } = useApp();
+  const [value, V] = useState(null), [err, E] = useState(false), [revision, R] = useState(0);
+  useEffect(() => {
+    const ctrl = new AbortController();
+    V(null);
+    E(false);
+    Promise.resolve().then(() => loader(ctrl.signal)).then((v) => {
+      if (!ctrl.signal.aborted) V(v);
+    }).catch(() => {
+      if (!ctrl.signal.aborted) E(true);
+    });
+    return () => ctrl.abort();
+  }, [revision, watch]);
+  if (err) return /* @__PURE__ */ React.createElement("section", { className: "panel empty", role: "alert" }, /* @__PURE__ */ React.createElement(CloudOff, null), /* @__PURE__ */ React.createElement("p", null, t("M\u0259lumat al\u0131nmad\u0131. Ba\u011Flant\u0131n\u0131 yoxlay\u0131n.|Could not load data. Check the connection.")), /* @__PURE__ */ React.createElement("button", { className: "outline", onClick: () => R(revision + 1) }, /* @__PURE__ */ React.createElement(RefreshCw, null), t("Yenid\u0259n s\u0131na|Try again")));
+  if (!value) return /* @__PURE__ */ React.createElement("div", { className: "skeleton", role: "status" }, /* @__PURE__ */ React.createElement("div", null), /* @__PURE__ */ React.createElement("div", null), /* @__PURE__ */ React.createElement("div", null));
+  return children(value);
+}
+function InfoTiles({ items }) {
+  const { t } = useApp();
+  return /* @__PURE__ */ React.createElement("div", { className: "infoTiles" }, items.map(([name, value, Icon]) => /* @__PURE__ */ React.createElement("div", { className: "panel", key: name }, /* @__PURE__ */ React.createElement("span", { className: "row muted" }, /* @__PURE__ */ React.createElement(Icon, null), t(name)), /* @__PURE__ */ React.createElement("strong", null, value))));
+}
+function Pager({ page, set, more }) {
+  const { t } = useApp();
+  return /* @__PURE__ */ React.createElement("div", { className: "between" }, /* @__PURE__ */ React.createElement("button", { className: "outline", disabled: !page, onClick: () => set(page - 1) }, /* @__PURE__ */ React.createElement(ChevronLeft, null), t("\u018Fvv\u0259lki|Previous")), /* @__PURE__ */ React.createElement("strong", null, page + 1), /* @__PURE__ */ React.createElement("button", { className: "outline", disabled: !more, onClick: () => set(page + 1) }, t("N\xF6vb\u0259ti|Next"), /* @__PURE__ */ React.createElement(ChevronRight, null)));
+}
+function Rows({ headers, rows, empty }) {
+  const { t } = useApp();
+  if (!rows.length) return /* @__PURE__ */ React.createElement("div", { className: "empty" }, /* @__PURE__ */ React.createElement(SearchX, null), empty || t("N\u0259tic\u0259 tap\u0131lmad\u0131|No results"));
+  return /* @__PURE__ */ React.createElement("div", { className: "dataScroll" }, /* @__PURE__ */ React.createElement("table", { className: "resourceTable" }, /* @__PURE__ */ React.createElement("thead", null, /* @__PURE__ */ React.createElement("tr", null, headers.map((x) => /* @__PURE__ */ React.createElement("th", { key: x }, t(x))))), /* @__PURE__ */ React.createElement("tbody", null, rows.map((r, i) => /* @__PURE__ */ React.createElement("tr", { key: i }, r.map((cell, j) => /* @__PURE__ */ React.createElement("td", { key: j, "data-field": t(headers[j]) }, cell)))))));
+}
+function Explorer({ headers, items, note, empty }) {
+  const { t } = useApp();
+  const [q, Q] = useState(""), [page, P] = useState(0);
+  const results = items.filter((item) => item.join(" ").toLowerCase().includes(q.toLowerCase().trim()));
+  return /* @__PURE__ */ React.createElement("section", { className: "panel stack pad" }, /* @__PURE__ */ React.createElement("div", { className: "between wrap" }, /* @__PURE__ */ React.createElement(SearchBox, { q, set: (v) => {
+    Q(v);
+    P(0);
+  } }), /* @__PURE__ */ React.createElement("span", { className: "muted" }, results.length, " / ", items.length)), note && /* @__PURE__ */ React.createElement("p", null, note), /* @__PURE__ */ React.createElement(Rows, { headers, rows: results.slice(page * 15, page * 15 + 15), empty }), results.length > 15 && /* @__PURE__ */ React.createElement(Pager, { page, set: P, more: (page + 1) * 15 < results.length }));
+}
+function AssetMark({ a }) {
+  if (a.category === "fx") return /* @__PURE__ */ React.createElement("span", { className: "resourceFlags" }, a.icon.split(" ").map((x) => /* @__PURE__ */ React.createElement("img", { key: x, src: "/assets/flag-" + x + ".svg", alt: "" })));
+  if (a.category === "equity" || a.category === "otc" && a.icon !== "OX") return /* @__PURE__ */ React.createElement("span", { className: "stockMark" }, /* @__PURE__ */ React.createElement("img", { src: "/assets/stock-" + a.icon + ".png", alt: "" }));
+  return /* @__PURE__ */ React.createElement("span", { className: "assetMonogram " + a.category }, a.icon === "OX" ? "OX" : a.symbol.slice(0, 2));
+}
+function Assets() {
+  const { t, en } = useApp();
+  const [repo] = useState(() => new Instruments()), [feed] = useState(() => new SyntheticFeed(repo));
+  const [q, Q] = useState(""), [category, C] = useState("all"), [page, P] = useState(0), [order, O] = useState("catalog"), [detail, D] = useState(null);
+  const [now, N] = useState(() => Math.floor(Date.now() / 1e3));
+  useEffect(() => {
+    const h = setInterval(() => {
+      if (!document.hidden) N(Math.floor(Date.now() / 1e3));
+    }, 2e3);
+    return () => clearInterval(h);
+  }, []);
+  const groups2 = Object.keys(categoriesAZ);
+  const data = repo.list.filter((a) => (category === "all" || a.category === category) && a.keywords.toLowerCase().includes(q.trim().toLowerCase()));
+  if (order === "az") data.sort((a, b) => a.symbol.localeCompare(b.symbol));
+  if (order === "rate") data.sort((a, b) => demoRate(b.id) - demoRate(a.id));
+  const price = (a) => feed.price(a.id, now).toFixed(a.precision);
+  return /* @__PURE__ */ React.createElement("div", { className: "stack" }, /* @__PURE__ */ React.createElement(InfoTiles, { items: [[label("assets"), repo.list.length, LayersIcon], ["Kateqoriya|Categories", groups2.length, PanelsTopLeft], ["\u0130nterval|Intervals", timeframes.length, Clock], ["\u0130ndikator|Indicators", Object.keys(defaults).length, Activity]] }), /* @__PURE__ */ React.createElement("section", { className: "panel pad stack" }, /* @__PURE__ */ React.createElement("div", { className: "between wrap" }, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("h2", null, t("Terminal kataloqu|Terminal catalog")), /* @__PURE__ */ React.createElement("small", null, t("Sintetik qiym\u0259tl\u0259r \xB7 2 saniy\u0259d\u0259n bir yenil\u0259nir|Synthetic prices \xB7 Refreshes every 2 seconds"))), /* @__PURE__ */ React.createElement("span", { className: "row green" }, /* @__PURE__ */ React.createElement(Radio, null), new Date(now * 1e3).toLocaleTimeString(en ? "en-GB" : "az-AZ"))), /* @__PURE__ */ React.createElement("div", { className: "categoryList" }, ["all", ...groups2].map((k) => /* @__PURE__ */ React.createElement("button", { key: k, "aria-pressed": category === k, onClick: () => {
+    C(k);
+    P(0);
+  } }, t(categoriesAZ[k] || "Ham\u0131s\u0131|All"), " ", /* @__PURE__ */ React.createElement("span", null, k === "all" ? repo.list.length : repo.list.filter((a) => a.category === k).length)))), /* @__PURE__ */ React.createElement("div", { className: "row wrap" }, /* @__PURE__ */ React.createElement(SearchBox, { q, set: (v) => {
+    Q(v);
+    P(0);
+  }, hint: "Aktiv, simvol v\u0259 ya ad|Asset, symbol or name" }), /* @__PURE__ */ React.createElement("select", { "aria-label": t("S\u0131ralama|Sort"), style: { width: "auto" }, value: order, onChange: (e) => {
+    O(e.target.value);
+    P(0);
+  } }, /* @__PURE__ */ React.createElement("option", { value: "catalog" }, t("Terminal s\u0131ras\u0131|Terminal order")), /* @__PURE__ */ React.createElement("option", { value: "az" }, "A\u2013Z"), /* @__PURE__ */ React.createElement("option", { value: "rate" }, t("Faiz \xFCzr\u0259|By rate")))), /* @__PURE__ */ React.createElement(Rows, { headers: ["Aktiv|Asset", "Kateqoriya|Category", "Qiym\u0259t|Price", "1 d\u0259q.|1 min", "Demo %", "ID"], rows: data.slice(page * 12, page * 12 + 12).map((a) => {
+    const change = (feed.price(a.id, now) / feed.price(a.id, now - 60) - 1) * 100;
+    return [/* @__PURE__ */ React.createElement("button", { className: "assetOpen", onClick: () => D(a) }, /* @__PURE__ */ React.createElement(AssetMark, { a }), /* @__PURE__ */ React.createElement("strong", null, a.symbol)), t(categoriesAZ[a.category]), /* @__PURE__ */ React.createElement("b", null, price(a)), /* @__PURE__ */ React.createElement("span", { style: { color: change < 0 ? "var(--err)" : "var(--green)" } }, change > 0 ? "+" : "", change.toFixed(3), "%"), demoRate(a.id) + "%", /* @__PURE__ */ React.createElement("button", { onClick: () => D(a) }, a.id, /* @__PURE__ */ React.createElement(ChevronRight, null))];
+  }) }), /* @__PURE__ */ React.createElement("div", { className: "between wrap" }, /* @__PURE__ */ React.createElement("small", null, data.length ? t("G\xF6st\u0259rilir|Showing") + " " + (page * 12 + 1) + "\u2013" + Math.min(page * 12 + 12, data.length) + " / " + data.length : "0"), /* @__PURE__ */ React.createElement(Pager, { page, set: P, more: (page + 1) * 12 < data.length }))), detail && /* @__PURE__ */ React.createElement(Dialog, { title: detail.symbol, close: () => D(null) }, /* @__PURE__ */ React.createElement("div", { className: "row" }, /* @__PURE__ */ React.createElement(AssetMark, { a: detail }), /* @__PURE__ */ React.createElement("strong", null, detail.name)), /* @__PURE__ */ React.createElement("div", { className: "assetPlot" }, /* @__PURE__ */ React.createElement(ResponsiveContainer, { width: "100%", height: "100%" }, /* @__PURE__ */ React.createElement(ComposedChart, { data: Array.from({ length: 61 }, (_, i) => ({ value: feed.price(detail.id, now - 300 + i * 5), time: new Date((now - 300 + i * 5) * 1e3).toLocaleTimeString() })) }, /* @__PURE__ */ React.createElement(XAxis, { dataKey: "time", hide: true }), /* @__PURE__ */ React.createElement(YAxis, { hide: true, domain: ["dataMin", "dataMax"] }), /* @__PURE__ */ React.createElement(Tooltip, { contentStyle: { background: "var(--panel)", border: "1px solid var(--line)" } }), /* @__PURE__ */ React.createElement(Area, { dataKey: "value", name: t("Qiym\u0259t|Price"), stroke: "var(--green)", fill: "var(--green)", fillOpacity: 0.12, isAnimationActive: false })))), /* @__PURE__ */ React.createElement("small", null, t("Son 5 d\u0259qiq\u0259 \xB7 Sintetik qiym\u0259tl\u0259r|Last 5 minutes \xB7 Synthetic prices")), [[t("Qiym\u0259t|Price"), price(detail)], ["ID", detail.id], [t("D\u0259qiqlik|Precision"), detail.precision], [t("M\u0259nb\u0259|Source"), detail.source], [t("Sessiya|Session"), detail.session]].map(([k, v]) => /* @__PURE__ */ React.createElement("div", { key: k, className: "between line" }, /* @__PURE__ */ React.createElement("span", null, k), /* @__PURE__ */ React.createElement("b", null, v)))));
+}
+const LayersIcon = ChartCandlestick;
+function TerminalData() {
+  const { id } = useApp();
+  return /* @__PURE__ */ React.createElement(FetchView, { loader: engineReady }, () => id === "assets" ? /* @__PURE__ */ React.createElement(Assets, null) : /* @__PURE__ */ React.createElement(TerminalInfo, null));
+}
+function TerminalInfo() {
+  const { t, id, go, en } = useApp();
+  const [revision, R] = useState(0);
+  useEffect(() => {
+    const update = () => R((x) => x + 1);
+    window.addEventListener("storage", update);
+    return () => window.removeEventListener("storage", update);
+  }, []);
+  const read = (k) => {
+    try {
+      return JSON.parse(localStorage.getItem("oxinvo.terminal.v2." + k));
+    } catch {
+      return null;
+    }
+  };
+  const prefs = read("preferences") || {}, book = read("ledger"), symbols = new Instruments();
+  const description = t("Yaln\u0131z bu brauzerd\u0259 saxlanan demo m\u0259lumatlar\u0131 g\xF6st\u0259rilir. Dig\u0259r cihazlar\u0131n tarix\xE7\u0259si server\u0259 \xF6t\xFCr\xFClm\xFCr.|Only demo records stored in this browser are shown. Other device histories are not sent to the server.");
+  const local = book && Array.isArray(book.open) && Array.isArray(book.closed) && [...book.open, ...book.closed].every((p) => p && typeof p.asset === "string" && Number.isFinite(p.started) && Number.isFinite(p.amount) && (!p.ended || Number.isFinite(p.pnl)));
+  const rows = local ? [...book.open, ...book.closed] : [];
+  if (id === "charts") return /* @__PURE__ */ React.createElement("div", { className: "stack" }, /* @__PURE__ */ React.createElement(InfoTiles, { items: [[t("Qrafik intervallar\u0131|Chart intervals"), timeframes.length, ChartCandlestick], [t("M\xFCdd\u0259tl\u0259r|Durations"), durations.length, Clock], [t("\u0130ndikatorlar|Indicators"), Object.keys(defaults).length, Activity]] }), /* @__PURE__ */ React.createElement("div", { className: "panel pad stack" }, /* @__PURE__ */ React.createElement("h2", null, t("\u0130ntervallar \xB7 saniy\u0259|Intervals \xB7 seconds")), /* @__PURE__ */ React.createElement("p", null, timeframes.join("  \xB7  ")), /* @__PURE__ */ React.createElement("h2", null, t("M\xFCdd\u0259tl\u0259r \xB7 saniy\u0259|Durations \xB7 seconds")), /* @__PURE__ */ React.createElement("p", null, durations.join("  \xB7  "))), /* @__PURE__ */ React.createElement(Explorer, { headers: ["\u0130ndikator|Indicator", "Standart parametrl\u0259r|Default parameters", "Bu brauzerd\u0259|This browser"], items: Object.entries(defaults).map(([k, v]) => [k, v.params.join(", "), t(prefs.studies?.[k]?.enabled ? "Aktiv|On" : "S\xF6n\xFCl\xFC|Off")]) }));
+  if (id === "sources") return /* @__PURE__ */ React.createElement(Explorer, { headers: ["Kateqoriya|Category", "Aktivl\u0259r|Assets", "M\u0259nb\u0259|Source", "Sessiya|Session"], note: t("Qiym\u0259tl\u0259r terminal\u0131n \xF6z alqoritmi il\u0259 hesablan\u0131r.|Prices are calculated by the terminal engine."), items: Object.keys(categoriesAZ).map((k) => {
+    const a = symbols.list.filter((x) => x.category === k);
+    return [t(categoriesAZ[k]), a.length, a[0]?.source || "\u2014", a[0]?.session || "\u2014"];
+  }) });
+  if (id === "accounts") return /* @__PURE__ */ React.createElement("div", { className: "stack" }, /* @__PURE__ */ React.createElement("section", { className: "panel pad stack" }, /* @__PURE__ */ React.createElement("h2", null, t("Bu brauzerin demo hesab\u0131|Demo account in this browser")), /* @__PURE__ */ React.createElement("p", null, description), /* @__PURE__ */ React.createElement("button", { className: "outline", onClick: () => go("activity") }, t(label("activity")), /* @__PURE__ */ React.createElement(ArrowRight, null))), /* @__PURE__ */ React.createElement(InfoTiles, { items: [[t("M\xF6vcud m\u0259bl\u0259\u011F|Available"), local ? "$" + new PracticeEngine(new SyntheticFeed(symbols)).available(book).toFixed(2) : "\u2014", Wallet], ["A\xE7\u0131q|Open", local ? book.open.length : "\u2014", Activity], ["Ba\u011Fl\u0131|Closed", local ? book.closed.length : "\u2014", History]] }));
+  return /* @__PURE__ */ React.createElement(Explorer, { headers: ["Aktiv|Asset", "\u0130stiqam\u0259t|Direction", "USD", "Tarix|Date", "N\u0259tic\u0259|Result"], note: description, empty: t("Bu brauzerd\u0259 \u0259m\u0259liyyat yoxdur.|No trades in this browser."), items: rows.map((p) => [String(p.asset), t(p.side === "up" ? "Yuxar\u0131|Up" : "A\u015Fa\u011F\u0131|Down"), Number(p.amount), new Date(p.started * 1e3).toLocaleString(en ? "en-GB" : "az-AZ"), p.ended ? Number(p.pnl) : t("A\xE7\u0131q|Open")]) });
+}
+function ServerRecords() {
+  const { id, t, en, go } = useApp();
+  const [q, Q] = useState(""), [page, P] = useState(0), [filter, F] = useState(""), [refresh, R] = useState(0);
+  useEffect(() => {
+    const h = setTimeout(() => F(q), 250);
+    return () => clearTimeout(h);
+  }, [q]);
+  const scope = id === "notifications" || id === "audit" ? "requests" : id;
+  const query = new URLSearchParams({ action: "admin", page: String(page), search: filter.trim().replace(/^@/, ""), scope, pending: id === "notifications" ? "1" : "0" });
+  const date = (v) => v ? new Date(v).toLocaleString(en ? "en-GB" : "az-AZ", { timeZone: "Asia/Baku" }) : "\u2014";
+  const money = (v) => {
+    const s = String(v ?? "").padStart(3, "0");
+    return v == null ? "\u2014" : "$" + s.slice(0, -2) + "." + s.slice(-2);
+  };
+  const load = async (signal) => {
+    const res = await fetch("/api/auth?" + query, { signal, cache: "no-store" });
+    if (res.status === 401 || res.status === 403) return location.reload();
+    if (!res.ok) throw Error();
+    return res.json();
+  };
+  return /* @__PURE__ */ React.createElement("div", { className: "stack" }, /* @__PURE__ */ React.createElement("div", { className: "between wrap" }, /* @__PURE__ */ React.createElement(SearchBox, { q, set: (v) => {
+    Q(v.slice(0, 60));
+    P(0);
+  }, hint: "Ad, istifad\u0259\xE7i ad\u0131 v\u0259 ya ID|Name, username or ID" }), /* @__PURE__ */ React.createElement("button", { className: "outline", onClick: () => R(refresh + 1) }, /* @__PURE__ */ React.createElement(RefreshCw, null), t("Yenil\u0259|Refresh"))), /* @__PURE__ */ React.createElement(FetchView, { key: query.toString() + ":" + refresh, loader: load }, ({ members, stats, more }) => {
+    const sessions = scope === "sessions", finance = scope === "finance";
+    const tiles = sessions ? [["Aktiv sessiyalar|Active sessions", stats.sessions, Monitor], ["Giri\u015F etmi\u015F hesablar|Signed-in accounts", stats.active, Users]] : finance ? [["C\u0259mi balans|Total balance", money(stats.usd_total), Wallet], ["M\xFCsb\u0259t balansl\u0131 hesablar|Positive balances", stats.funded_count, Users]] : [["G\xF6zl\u0259yir|Pending", stats.waiting, Clock], ["Bax\u0131l\u0131b|Reviewed", stats.reviewed, CheckCheck]];
+    const head = sessions ? ["Sessiyalar|Sessions", "Son bitm\u0259 vaxt\u0131 \xB7 Bak\u0131|Latest expiry \xB7 Baku"] : finance ? ["Qeydiyyat \xB7 Bak\u0131|Registered \xB7 Baku", "Balans|Balance"] : ["M\xFCraci\u0259t \xB7 Bak\u0131|Requested \xB7 Baku", "Bax\u0131l\u0131b \xB7 Bak\u0131|Reviewed \xB7 Baku"];
+    return /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement(InfoTiles, { items: tiles }), /* @__PURE__ */ React.createElement("section", { className: "panel stack pad" }, /* @__PURE__ */ React.createElement("h2", null, t(sessions ? "Aktiv sessiyalar, hesab \xFCzr\u0259|Active sessions by account" : finance ? "Hesab qal\u0131qlar\u0131 \xB7 USD|Account balances \xB7 USD" : id === "notifications" ? "G\xF6zl\u0259y\u0259n hesab sor\u011Fular\u0131|Pending account requests" : "Hesab sor\u011Fular\u0131n\u0131n tarix\xE7\u0259si|Account request history")), /* @__PURE__ */ React.createElement(Rows, { headers: ["ID", "\u0130stifad\u0259\xE7i|User", ...head], rows: members.map((u) => [u.number, /* @__PURE__ */ React.createElement("button", { className: "assetOpen", onClick: () => go("profiles?user=" + u.number) }, /* @__PURE__ */ React.createElement(Avatar, { name: u.first || u.username }), "@", u.username), ...sessions ? [u.sessions, date(u.expires)] : finance ? [date(u.created), money(u.balance)] : [date(u.requested_at), u.reviewed_at ? date(u.reviewed_at) : t("G\xF6zl\u0259yir|Pending")]]) }), /* @__PURE__ */ React.createElement(Pager, { page, set: P, more })));
+  }));
+}
+async function published(path, signal) {
+  const url = new URL(path, location.origin);
+  if (url.origin !== location.origin) throw Error();
+  const res = await fetch(url, { signal });
+  if (!res.ok) throw Error();
+  const body = document.createElement("template");
+  body.innerHTML = await res.text();
+  return body.content;
+}
+function PublicData() {
+  const { id, t, en } = useApp();
+  const [lang, L] = useState(en ? "en" : "az");
+  const multi = ["languages", "translations", "missing", "import"].includes(id);
+  const load = async (signal) => Promise.all((multi ? ["az", "tr", "en"] : [lang]).map(async (code) => {
+    const doc = await published("/" + code + "/", signal);
+    const config = JSON.parse(doc.querySelector("#localeData").textContent).config[code];
+    const extra = id === "faq" ? "sss" : ["campaigns", "promotions"].includes(id) ? "kampanyalar" : null;
+    return { code, config, doc: extra ? await published(config.urls[extra], signal) : doc };
+  }));
+  return /* @__PURE__ */ React.createElement("div", { className: "stack" }, /* @__PURE__ */ React.createElement("div", { className: "between wrap" }, /* @__PURE__ */ React.createElement("span", { className: "row muted" }, /* @__PURE__ */ React.createElement(Globe, null), t("Saytda yay\u0131mlanan m\u0259zmun \xB7 yaln\u0131z bax\u0131\u015F|Published content \xB7 read only")), !multi && /* @__PURE__ */ React.createElement("div", { className: "categoryList" }, ["az", "tr", "en"].map((x) => /* @__PURE__ */ React.createElement("button", { key: x, "aria-pressed": x === lang, onClick: () => L(x) }, x.toUpperCase())))), /* @__PURE__ */ React.createElement(FetchView, { loader: load, key: lang }, (data) => {
+    const { config: c, doc } = data[0], text = (n) => n?.textContent.replace(/\s+/g, " ").trim() || "", all = (s) => Array.from(doc.querySelectorAll(s));
+    const link = (href) => href?.startsWith("/") && !href.startsWith("//") ? /* @__PURE__ */ React.createElement("a", { href, target: "_blank", rel: "noopener" }, href) : href;
+    if (multi) {
+      const keys = [...new Set(data.flatMap((a) => Object.keys(a.config.words)))];
+      const items = keys.map((k) => [k, ...data.map((a) => a.config.words[k] || "\u2014")]);
+      const missing = items.filter((row) => row.includes("\u2014"));
+      const download = () => {
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(new Blob([JSON.stringify(Object.fromEntries(data.map((a2) => [a2.code, a2.config.words])), null, 2)], { type: "application/json" }));
+        a.download = "oxinvo-locales.json";
+        a.click();
+        URL.revokeObjectURL(a.href);
+      };
+      return /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement(InfoTiles, { items: data.map((a) => [a.config.native, Object.keys(a.config.words).length, Languages]) }), id === "import" && /* @__PURE__ */ React.createElement("div", { className: "panel pad stack" }, /* @__PURE__ */ React.createElement("p", null, t("\u0130xrac \xFC\xE7\xFCn yay\u0131mlanm\u0131\u015F l\xFC\u011F\u0259tl\u0259r m\xF6vcuddur. \u0130dxal qo\u015Fulmay\u0131b.|Published dictionaries can be exported. Import is unavailable.")), /* @__PURE__ */ React.createElement("button", { className: "outline", onClick: download }, /* @__PURE__ */ React.createElement(Download, null), "JSON")), id === "languages" ? /* @__PURE__ */ React.createElement(Explorer, { headers: ["Dil|Language", "Kod|Code", "S\u0259hif\u0259l\u0259r|Pages", "M\u0259tn a\xE7arlar\u0131|Text keys"], items: data.map((a) => [a.config.native, a.code, Object.keys(a.config.urls).length, Object.keys(a.config.words).length]) }) : /* @__PURE__ */ React.createElement(Explorer, { headers: ["A\xE7ar|Key", "AZ", "TR", "EN"], items: id === "missing" ? missing : items, empty: id === "missing" && !missing.length ? t("B\xFCt\xFCn a\xE7arlar \xFC\xE7 dild\u0259 m\xF6vcuddur.|All keys exist in all three languages.") : null }));
+    }
+    if (id === "faq") return /* @__PURE__ */ React.createElement(Explorer, { headers: ["Sual|Question", "Cavab|Answer"], items: all("details").map((d) => [text(d.querySelector("summary")), text(d).slice(text(d.querySelector("summary")).length).trim()]) });
+    if (id === "campaigns" || id === "promotions") return /* @__PURE__ */ React.createElement(Explorer, { headers: ["T\u0259klif|Offer", "Status", "S\u0259hif\u0259|Page"], items: all("article.offer").map((a) => [text(a.querySelector("h2")), a.dataset.state === "upcoming" ? t("Planla\u015Fd\u0131r\u0131l\u0131r|Upcoming") : a.dataset.state, link(c.urls.kampanyalar + "#" + a.id)]) });
+    if (id === "categories") {
+      const sections = publishedMenus({ t: (key) => c.words[key] || key, titles: c.titles });
+      return /* @__PURE__ */ React.createElement(Explorer, { headers: ["Menyu|Menu", "B\xF6lm\u0259|Section", "Ba\u015Fl\u0131q|Title", "URL"], items: sections.flatMap(([name, , , , groups2]) => groups2.flatMap(([section, ...items]) => items.map(([item, key]) => {
+        const [code, anchor] = key.split("#");
+        return [name, section, item, link(c.urls[code] + (anchor ? "#" + anchor : ""))];
+      }))) });
+    }
+    if (id === "seo") return /* @__PURE__ */ React.createElement(SeoInfo, { config: c });
+    if (id === "footer") return /* @__PURE__ */ React.createElement(Explorer, { headers: ["B\xF6lm\u0259|Section", "Ba\u015Fl\u0131q|Title", "URL"], items: all("footer nav").flatMap((n) => [...n.querySelectorAll("a")].map((a) => [text(n.querySelector("b")), text(a), link(a.getAttribute("href"))])) });
+    if (id === "homepage" || id === "banners") return /* @__PURE__ */ React.createElement(Explorer, { headers: ["#", "Ba\u015Fl\u0131q|Title"], items: all(id === "homepage" ? "h1,h2" : "article h2,article h3").map(text).filter(Boolean).map((x, i) => [i + 1, x]) });
+    if (id === "media" || id === "branding") {
+      const files = new Map(all("img[src]").map((a) => [a.getAttribute("src"), a.alt]));
+      return /* @__PURE__ */ React.createElement(Explorer, { headers: ["Fayl|File", "Alt", "URL"], items: [...files].filter(([src]) => id === "media" || /wordmark|emblem|logo/.test(src)).map(([src, alt]) => [src.split("/").pop(), alt || "\u2014", link(src)]) });
+    }
+    return /* @__PURE__ */ React.createElement(Explorer, { headers: ["ID", "Ba\u015Fl\u0131q|Title", "URL"], items: Object.entries(c.urls).filter(([k]) => id !== "lessons" || k in c.titles).map(([k, url]) => [k, c.titles[k] || k, link(url)]) });
+  }));
+}
+function ServiceStatus() {
+  const { db, t, id, go } = useApp();
+  const configured = (v) => t(v ? "Konfiqurasiya edilib|Configured" : "Qo\u015Fulmay\u0131b|Not connected");
+  const entries = {
+    api: [["GET /api/auth \xB7 admin", t("Cavab al\u0131nd\u0131|Response received")], ["HTTP", "200"], [t("Son sor\u011Fu \xB7 Bak\u0131|Last request \xB7 Baku"), db.time]],
+    database: [["PostgreSQL", t("Sor\u011Fu u\u011Furludur|Query successful")], [t("Hesablar|Accounts"), db.stats.members], [t("Aktiv sessiyalar|Active sessions"), db.stats.sessions]],
+    roles: [["admin", t("\u0130dar\u0259 panelin\u0259 giri\u015F v\u0259 sor\u011Fulara bax\u0131\u015F|Dashboard access and request review")], [t("\u0130stifad\u0259\xE7i|Member"), t("\u015E\u0259xsi hesab|Own account")]],
+    twofactor: [[t("Admin giri\u015Fi|Admin login"), t("\u0130stifad\u0259\xE7i ad\u0131 v\u0259 \u015Fifr\u0259|Username and password")], [t("\u015Eifr\u0259 b\u0259rpas\u0131|Password recovery"), t("E-po\xE7t kodu|Email code")], ["2FA", configured(false)]],
+    integrations: [["Google", configured(db.services?.google)], ["Resend", configured(db.services?.mail)], ["Telegram", configured(false)]],
+    mail: [["Resend", configured(db.services?.mail)], [t("\u0130stifad\u0259|Usage"), t("Qeydiyyat v\u0259 \u015Fifr\u0259nin b\u0259rpas\u0131|Registration and password reset")]],
+    emails: [["AZ \xB7 TR \xB7 EN", t("Qeydiyyat kodu|Registration code")], ["AZ \xB7 TR \xB7 EN", t("\u015Eifr\u0259 b\u0259rpas\u0131|Password reset")], ["AZ", t("Admin \u015Fifr\u0259si|Admin password")]],
+    methods: [["Binance Pay", configured(false)], ["Google Pay", configured(false)]],
+    telegram: [["Telegram Bot", configured(false)], [t("G\xF6zl\u0259y\u0259n m\xFCraci\u0259tl\u0259r|Pending requests"), db.stats.waiting]]
+  };
+  const next = id === "telegram" ? "notifications" : id === "methods" ? "finance" : "dashboard";
+  return /* @__PURE__ */ React.createElement("section", { className: "panel pad stack" }, /* @__PURE__ */ React.createElement("h2", null, t(label(id))), entries[id] ? /* @__PURE__ */ React.createElement(Rows, { headers: ["B\xF6lm\u0259|Section", "M\u0259lumat|Details"], rows: entries[id] }) : /* @__PURE__ */ React.createElement("p", null, t("Bu modul planla\u015Fd\u0131r\u0131l\u0131r.|This module is planned.")), /* @__PURE__ */ React.createElement("button", { className: "outline", onClick: () => go(next) }, t(label(next)), /* @__PURE__ */ React.createElement(ArrowRight, null)));
+}
+function SeoInfo({ config: c }) {
+  const { t } = useApp();
+  const [key, K] = useState("index");
+  return /* @__PURE__ */ React.createElement("div", { className: "panel pad stack" }, /* @__PURE__ */ React.createElement("select", { "aria-label": t("S\u0259hif\u0259|Page"), value: key, onChange: (e) => K(e.target.value) }, Object.entries(c.urls).filter(([id]) => !["404", "500"].includes(id)).map(([id, url]) => /* @__PURE__ */ React.createElement("option", { key: id, value: id }, url))), /* @__PURE__ */ React.createElement(FetchView, { key, loader: (signal) => published(c.urls[key], signal) }, (doc) => {
+    const meta = (s) => doc.querySelector('meta[name="' + s + '"]')?.content || "\u2014";
+    return /* @__PURE__ */ React.createElement(Rows, { headers: ["Sah\u0259|Field", "D\u0259y\u0259r|Value"], rows: [[t("Ba\u015Fl\u0131q|Title"), doc.querySelector("title")?.textContent || "\u2014"], [t("T\u0259svir|Description"), meta("description")], ["Canonical", doc.querySelector("link[rel=canonical]")?.getAttribute("href") || "\u2014"], ["Robots", meta("robots")], ["H1", doc.querySelector("h1")?.textContent || "\u2014"]] });
+  }));
 }
 export {
   AppContext,

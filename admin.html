@@ -10,7 +10,7 @@ body{min-height:100vh;background:radial-gradient(ellipse at 50% 0,#123122 0,tran
 #signin input,#signin button{width:100%;padding:13px}#signin input{margin-top:6px;background:#090d0b;font-size:16px;outline-color:#56ea98}
 #signin button:not(.cta){border:0;background:none;color:#87edae;font-size:13px;padding:14px 0 0}
 #msg{display:block;color:#ffd495;font-size:13px;margin-bottom:12px}#msg:empty{display:none}
-</style></head>
+</style><link rel="stylesheet" href="/admin-v1/resources.css?v=1"></head>
 <body><header id="loginHeader"><a href="/az/"><img src="/assets/wordmark.webp" alt="OXINVO"></a><span>İdarəetmə</span><button type="button" id="logout" hidden>Çıxış</button></header>
 <main id="loginMain"><section id="gate"><img src="/assets/emblem.webp" alt=""><h2 id="title">Giriş yoxlanılır…</h2><p id="hint" role="status"></p><form id="signin" hidden>
 <label>İstifadəçi adı<input id="username" autocomplete="username" value="admin" required maxlength="32"></label>
@@ -73,7 +73,7 @@ async function load(){
   if(r.status===403){el('title').textContent='Giriş məhduddur';el('hint').textContent='Bu hesabın admin hüququ yoxdur.';return}
   if(!r.ok)throw Error()
   const data=await r.json()
-  const panel=await import('/admin-v1/app.js')
+  const panel=await import('/admin-v1/app.js?v=resources1')
   el('loginHeader').hidden=el('loginMain').hidden=true
   el('loginCSS').disabled=true
   el('panelCSS').media='all'

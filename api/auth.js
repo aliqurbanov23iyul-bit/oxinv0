@@ -179,7 +179,12 @@ async function dashboard(req){
  const search=clean(req.query.search).trim().slice(0,60).toLowerCase()
  const page=Math.max(0,Math.min(100000,parseInt(req.query.page,10)||0))
  const pending=req.query.pending==='1'
+ const scope=['sessions','finance','requests'].includes(req.query.scope)?req.query.scope:''
  const stats=(await pool.query(`SELECT count(*) AS members,
+ count(*) FILTER(WHERE usd_balance_cents>0) AS funded_count,
+ coalesce(sum(usd_balance_cents),0)::text AS usd_total,
+ (SELECT count(*) FROM ox_login_sessions WHERE expires>now()) AS sessions,
+ (SELECT count(*) FROM ox_account_requests WHERE state='reviewed') AS reviewed,
  count(*) FILTER(WHERE google_sub IS NOT NULL AND password_hash IS NULL) AS "googleOnly",
  count(*) FILTER(WHERE google_sub IS NULL AND password_hash IS NOT NULL) AS "emailOnly",
  count(*) FILTER(WHERE google_sub IS NOT NULL AND password_hash IS NOT NULL) AS "both",
@@ -188,11 +193,19 @@ async function dashboard(req){
  (SELECT count(DISTINCT uid) FROM ox_login_sessions WHERE expires>now()) AS active
  FROM ox_login_users`)).rows[0]
  const members=(await pool.query(`SELECT u.member_no AS number, u.first_name AS first, u.last_name AS last,
- COALESCE(u.username,'ox_'||u.member_no::text) AS username, u.created_at AS created, r.state,
+ COALESCE(u.username,'ox_'||u.member_no::text) AS username, u.created_at AS created, r.state,r.requested_at,r.reviewed_at,
+ CASE WHEN $4='finance' THEN u.usd_balance_cents END AS balance,
+ CASE WHEN $4='sessions' THEN active.n END AS sessions,
+ CASE WHEN $4='sessions' THEN active.last_expiry END AS expires,
  u.google_sub IS NOT NULL AS google,u.password_hash IS NOT NULL AS password
  FROM ox_login_users u LEFT JOIN ox_account_requests r ON r.uid=u.id
- WHERE (NOT $1::boolean OR r.state='pending') AND ($2='' OR strpos(lower(concat_ws(' ',u.member_no::text,u.first_name,u.last_name,COALESCE(u.username,'ox_'||u.member_no::text))),$2)>0)
- ORDER BY u.member_no DESC LIMIT 21 OFFSET $3`,[pending,search,page*20])).rows
+ LEFT JOIN (SELECT uid, count(*) AS n, max(expires) AS last_expiry FROM ox_login_sessions
+   WHERE expires>now() AND $4='sessions' GROUP BY uid) active ON active.uid=u.id
+ WHERE ($4<>'sessions' OR active.n>0) AND ($4<>'requests' OR r.uid IS NOT NULL)
+ AND (NOT $1::boolean OR r.state='pending') AND ($2='' OR strpos(lower(concat_ws(' ',u.member_no::text,u.first_name,u.last_name,COALESCE(u.username,'ox_'||u.member_no::text))),$2)>0)
+ ORDER BY CASE WHEN $4='requests' THEN r.requested_at END DESC,
+ CASE WHEN $4='finance' THEN u.usd_balance_cents END DESC,
+ u.member_no DESC LIMIT 21 OFFSET $3`,[pending,search,page*20,scope])).rows
  const daily=req.query.overview==='1'?(await pool.query(`
  WITH counts AS (
    SELECT (created_at AT TIME ZONE 'Asia/Baku')::date AS d, count(*)::int AS n
@@ -202,7 +215,7 @@ async function dashboard(req){
  )
  SELECT to_char(days.d,'YYYY-MM-DD') AS day, coalesce(counts.n,0) AS n
  FROM days LEFT JOIN counts USING(d) ORDER BY days.d`)).rows:undefined
- return {stats,daily,more:members.length>20,members:members.slice(0,20)}
+ return {stats,daily,services:{google:!!env.GOOGLE_CLIENT_ID,mail:!!env.RESEND_API_KEY},more:members.length>20,members:members.slice(0,20)}
 }
 module.exports=async(req,res)=>{
  res.setHeader('Cache-Control','private, no-store')
