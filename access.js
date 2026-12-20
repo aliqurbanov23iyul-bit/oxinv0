@@ -1,6 +1,7 @@
 ;(()=>{
  const panel=document.querySelector('#access')
- if(!panel)return
+ const ready=()=>document.documentElement.classList.remove('auth-pending')
+ if(!panel)return ready()
  const lang=document.documentElement.lang.split('-')[0],index=({az:0,tr:1})[lang]??2
  const t=(a,b,c)=>[a,b,c][index]
  const q=s=>panel.querySelector(s)
@@ -20,12 +21,6 @@
  rate:t('Cəhd limiti dolub. Daha sonra sınayın.','İstek sınırına ulaşıldı. Daha sonra deneyin.','Too many requests. Try again later.'),
  google:t('Google girişi alınmadı. Yenidən sınayın.','Google ile giriş başarısız. Tekrar deneyin.','Google sign-in failed. Try again.'),
  service:t('Bağlantı alınmadı. Yenidən sınayın.','Bağlanılamadı. Tekrar deneyin.','Connection failed. Please try again.')
- }
- for(const btn of document.querySelectorAll('[data-access="register"]')){
-  const full=btn.querySelector('.fullLabel')
-  if(full)full.textContent=signUp.textContent
-  const short=btn.querySelector('.shortLabel')
-  if(short)short.textContent=signUp.textContent
  }
  const style=document.createElement('style')
  style.textContent=`
@@ -270,15 +265,26 @@
  api().then(r=>{
   user=r.user
   if(user){
-   for(const btn of document.querySelectorAll('[data-access]'))btn.textContent=btn.dataset.access==='register'?'Terminal':t('Hesabım','Hesabım','Account')
+   for(const btn of document.querySelectorAll('header [data-access]')){
+    if(btn.classList.contains('mobileRegister')){btn.remove();continue}
+    const label=btn.dataset.access==='register'?'Terminal':t('Hesabım','Hesabım','Account')
+    const sizes=btn.querySelectorAll('.fullLabel,.shortLabel')
+    if(!sizes.length)btn.firstChild.textContent=label+' '
+    for(const text of sizes){
+     text.dataset.reserve=text.textContent
+     text.textContent=label
+    }
+   }
    if(user.admin){
     const admin=document.createElement('a');admin.href='/admin';admin.textContent='Admin panel'
     legal.append(document.createElement('br'),admin)
    }
    if(panel.open)show('account')
   }
- }).catch(()=>{})
- if(new URLSearchParams(location.search).get('account')==='login')document.querySelector('[data-access="login"]')?.click()
+ }).catch(()=>{}).finally(()=>{
+  ready()
+  if(new URLSearchParams(location.search).get('account')==='login')document.querySelector('[data-access="login"]')?.click()
+ })
  window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
 })()
 
