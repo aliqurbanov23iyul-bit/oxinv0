@@ -53,10 +53,17 @@ const menus=[
     [OX.t('ui.information'),[OX.t('ui.risk.disclosure'),'risk'],[OX.t('ui.platform.tour'),'platform']]
   ]]
 ]
+// Keep each category overview accessible even while the preview follows a link.
+const trade=menus[0][4]
+trade[1].splice(3,1)
+trade[1].splice(1,0,[OX.t('ui.platform.tour'),'platform'])
+trade.unshift(trade.splice(1,1)[0])
+menus[1][4][0].splice(1,0,[OX.t('ui.markets'),'piyasalar'])
+menus[3][4][1].push(...['cuzdan','aglar','kartlar'].map(id=>[OX.titles[id],id]))
 const header=$('header'),toggle=$('#toggle'),menu=$('#menu'),preview=$('.preview'),query=$('#query')
 let active=-2,closeTimer,hovered=false,origin
 function linkMarkup([label,id,description]){
-  return `<a href="${OX.url(id)}">${label}${description?'<small>'+description+'</small>':''}</a>`
+  return `<a data-id="${id}" href="${OX.url(id)}">${label}${description?'<small>'+description+'</small>':''}</a>`
 }
 function column([label,...items]){
   return '<div><span>'+label+'</span>'+items.map(linkMarkup).join('')+'</div>'
@@ -100,6 +107,7 @@ const searchIndex=topics.map(item=>[item,fold([item[0],item[2]||'',OX.titles[ite
 const desktopLocale=$('#desktopLocale')
 const languages=$('#languages'),languageList=$('#languageList')
 function setLanguages(open){
+  if(open)for(const flag of languageList.querySelectorAll("img"))flag.loading="eager"
   menu.classList.toggle('languageMode',open)
   languages.setAttribute('aria-expanded',open)
   languageList.hidden=!open
@@ -132,17 +140,29 @@ query.onkeydown=e=>{
   }
 }
 const previewCTAs=[OX.t('ui.start.tour'),OX.t('ui.view.markets'),OX.t('ui.view.lessons'),OX.t('ui.about.us.323'),OX.t('ui.view.details')]
-function feature(index){
-  const [,img,title,id]=menus[index]
-  const line=(i=0)=>`<svg viewBox="0 0 130 42" fill="none"><path pathLength="1" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round" d="${['M1 34l14-12 10 6 12-18 11 5 9-6 15 14 8-4 10 7 8-14 7 5 14-13 10 5','M1 12l12-8 10 7 17-2 8 12 11-7 13 14 14-9 10 9 8-7 12 16 13-5','M1 28l16 6 7-12 18 7 11-16 8 9 8-8 10 6 9-12 14 10 14-13 12 4'][i]}"/></svg>`
-  const mock=[
-    '<span class="miniChart">DEMO · OX-01'+line()+'</span>',
-    ['EUR / USD','Bitcoin','Gold'].map((v,i)=>'<span class="quote">'+v+line(i)+'</span>').join(''),
-    '<span class="miniLearn">Lesson 02 <b>Reading charts</b><i></i></span>',
-    '<img class="ghostMark" alt="" src="/assets/emblem.webp">',''
-  ]
-  return `<div class="previewArt" data-art="${id}" aria-hidden="true" data-visual lang="en" translate="no" dir="ltr">${index!==1?'<img class="cut" src="/assets/'+img+'.webp" alt="">':''}${mock[index]}</div><strong>${title}</strong><b>${previewCTAs[index]} ${icon('right')}</b>`
+const miniatures={
+ platform:'public-tour-sm',terminal:'public-tour-sm',egitim:'reader-sm',demo:'lab-demo-sm',hakkinda:'public-manifest-sm',deneyim:'lab-journal-sm',topluluk:'mentor-sm',piyasalar:'public-cash-sm',doviz:'public-passport-sm',kripto:'public-coin-sm',hisse:'public-company-sm',emtia:'public-gold-sm',cuzdan:'public-wallet-sm',kampanyalar:'first-deposit-small',sure:'lab-timer-sm'
 }
+const menuCaptions=JSON.parse($('#sceneTitles')?.textContent || '{}')
+function feature(index,item=null){
+ const [, ,defaultTitle,root]=menus[index]
+ const id=item?.dataset.id||root,key=id.split('#')[0],file=miniatures[key]
+ const title=item?.firstChild?.nodeValue||defaultTitle
+ const caption=menuCaptions[key]||item?.querySelector('small')?.textContent||defaultTitle
+ const art=file?`<img class="cut" src="/assets/${file}.webp" alt="">`:`<img class="miniIcon" src="/assets/public-menu-${key}.svg" alt="">`
+ return `<div class="previewArt" data-art="${key}" aria-hidden="true" data-visual lang="en" translate="no" dir="ltr">${art}</div><strong>${title}</strong><small class="menuCaption">${caption}</small><b>${id===root?previewCTAs[index]:OX.t('ui.learn.more')} ${icon('right')}</b>`
+}
+function previewTopic(e){
+ const link=e.target.closest('.links a')
+ if(!link||narrow.matches||preview.dataset.selected===link.dataset.id)return
+ preview.href=link.href
+ preview.dataset.selected=link.dataset.id
+ preview.innerHTML=feature(active===5?4:active,link)
+ for(const el of all('.links a'))el.classList.toggle('featured',el===link)
+}
+$('.links').addEventListener('focusin',previewTopic)
+$('.links').addEventListener('pointerover',previewTopic)
+$('.links').addEventListener('pointerdown',previewTopic)
 function choose(index){
   campaignTab.setAttribute('aria-expanded',index===5)
   active=index
@@ -167,6 +187,7 @@ function choose(index){
   const idx=index===5?4:index
   const [,,,id,groups]=menus[idx]
   $('.links').innerHTML=groups.map(column).join('')
+  preview.dataset.selected=""
   preview.href=OX.url(id)
   preview.innerHTML=feature(idx)
   appear($('.links'),true)
@@ -258,7 +279,10 @@ document.addEventListener('keydown',e=>{
     setMenu(true,false,n===4?5:n,n===4?campaignTab:tabs[n])
     return
   }
-  if(e.key==='Tab'&&hovered){setMenu(false,false);return}
+  if(e.key==='Tab'&&hovered){
+    if(e.target.closest('#menu'))hovered=false
+    else{setMenu(false,false);return}
+  }
   if(e.key==='Tab'){
     const items=all('header a,header button,header input').filter(el=>el.getClientRects().length)
     const last=items.at(-1),first=items[0]
