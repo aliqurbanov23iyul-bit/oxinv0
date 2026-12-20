@@ -30,7 +30,7 @@ const choice = (id, items, value) =>
 const methods = () => [['Binance Pay',2,'bnb'],['Google Pay',3,'google']]
 function realAccountPage(){
  const state=oxMember?.requestState
- const heading=state==='pending'?oxLabel('Müraciət qeydə alındı','Başvuru alındı','Application received'):state==='reviewed'?oxLabel('Müraciətə baxılıb','Başvuru incelendi','Application reviewed'):oxLabel('Real hesab üçün müraciət','Gerçek hesap başvurusu','Real account application')
+ const heading=state==='pending'?oxLabel('Müraciət qeydə alındı','Başvuru alındı','Application received'):state==='reviewed'?oxLabel('Müraciətə baxılıb','Başvuru incelendi','Application reviewed'):oxLabel('USD hesabı üçün müraciət','USD hesabı başvurusu','USD account application')
  let out=intro('wallet',heading,oxLabel('Hesab valyutası USD olacaq. Hazırda yalnız müraciətlər qəbul olunur. Real ödənişlər və ticarət bağlıdır.','Hesap para birimi USD olacak. Şu an yalnızca başvuru alınır. Gerçek ödemeler ve işlemler kapalıdır.','Account currency will be USD. Applications only. Real payments and trading are unavailable.'))
  if(!oxMember)return out+link('person',oxLabel('Daxil ol','Giriş yap','Sign in'),OX.url('index')+'?account=login')
  if(!oxMember.firstName||!oxMember.lastName)return out+link('person',U('personal.details'),'personal')
@@ -287,7 +287,7 @@ function panelPages() {
     funded: ['Funded', fundedPage],
     endTrial: ['Funded', trialConfirmation],
     profile: [U('profile'), profilePage],
-    realAccount: [U('real.account'),realAccountPage],
+    realAccount: [oxLabel('USD hesabı','USD hesabı','USD account'),realAccountPage],
     avatar: [T('avatar'), avatarPage],
     status: [T('levels'), levelPage],
     stats: [T('stats'), () => filterControls() + '<div id="analytics">' + analytics() + '</div>'],
@@ -456,7 +456,7 @@ function openPanel(key, push = true, opener = document.activeElement) {
   dialog.dataset.page = key
   if (key === 'assets') positionPicker(push ? opener : null)
   if (key === 'assets' || from === 'assets') setPickerExpanded(key === 'assets')
-  $('#drawerTitle').textContent = title
+  $('#drawerTitle').textContent = walletMode==='real' && ['trades','stats','journal','funded'].includes(key) ? 'Demo · '+title : title
   $('#back').hidden = !stack.length
   body.innerHTML = render()
   if (from && key!==from && !reduced()) {
@@ -671,7 +671,7 @@ document.addEventListener('click', (e) => {
     all('[data-method]').forEach((el) => el.setAttribute('aria-expanded', expanded && el === b))
     const note = $('#methodNote')
     b.after(note)
-    note.innerHTML=expanded?(d.method==='1'?info(oxLabel('Tezliklə aktiv olacaq','Yakında aktif olacak','Coming soon')):info(oxLabel('Binance Pay hələ qoşulmayıb. Vəsait göndərməyin.','Binance Pay henüz bağlı değil. Para göndermeyin.','Binance Pay is not connected. Do not send funds.'))+link('wallet',U('real.account'),'realAccount')):''
+    note.innerHTML=expanded?(d.method==='1'?info(oxLabel('Tezliklə aktiv olacaq','Yakında aktif olacak','Coming soon')):info(oxLabel('Binance Pay hələ qoşulmayıb. Vəsait göndərməyin.','Binance Pay henüz bağlı değil. Para göndermeyin.','Binance Pay is not connected. Do not send funds.'))+link('wallet',oxLabel('USD hesabı','USD hesabı','USD account'),'realAccount')):''
     if(expanded)note.scrollIntoView({block:'nearest'})
   }
   if (d.choice) {
