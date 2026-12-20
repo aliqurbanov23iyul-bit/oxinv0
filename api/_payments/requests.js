@@ -102,7 +102,7 @@ async function detail(pool, request, member) {
   await expire(pool, request)
   const row = (
     await pool.query(
-      `SELECT ${columns},recipient_hash,(SELECT jsonb_agg(jsonb_build_object('status',event,'at',at,'actor',actor) ORDER BY seq)
+      `SELECT ${columns},recipient_hash,(SELECT COALESCE(sum(cents),0)::text FROM ox_azn_credits c WHERE c.uid=r.uid) AS "balanceAznCents",EXISTS(SELECT 1 FROM ox_azn_credits WHERE request=r.id) AS credited,(SELECT jsonb_agg(jsonb_build_object('status',event,'at',at,'actor',actor) ORDER BY seq)
   FROM ox_azn_events WHERE request=r.id) AS events FROM ox_azn_requests r WHERE id=$1 AND ($2::uuid IS NULL OR uid=$2)`,
       [request, member?.id || null],
     )
@@ -127,7 +127,7 @@ async function history(pool, member, query) {
     .toLowerCase()
   const rows = (
     await pool.query(
-      `SELECT ${columns} FROM ox_azn_requests
+      `SELECT ${columns},EXISTS(SELECT 1 FROM ox_azn_credits WHERE request=r.id) AS credited FROM ox_azn_requests r
   WHERE ($1::uuid IS NULL OR uid=$1) AND ($2='' OR status=$2)
    AND ($3='' OR strpos(lower(concat_ws(' ',id::text,member_no::text,snapshot->>'title',snapshot->>'asset',snapshot->>'network')),$3)>0)
   ORDER BY created DESC,id DESC LIMIT 21 OFFSET $4`,

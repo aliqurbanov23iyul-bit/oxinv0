@@ -35,6 +35,9 @@ test('AZN transfer requests', async t=>{
  const decide=(id,reference)=>post('decide',a,{id,status:'approved',reference})
  const pending=id=>post('update',u,{id,status:'pending'})
  const balance=async()=> (await pool.query('select id,usd_balance_cents from ox_login_users order by id')).rows
+ const azn=async()=>Number((await api('balance',u)).data.cents)
+ assert.equal(await azn(),0)
+ assert.equal((await api('balance','')).status,401)
  const before=await balance()
  const key=crypto.randomUUID(),r=await create(key),id=r.data.id
  assert.equal(r.status,200)
@@ -54,5 +57,10 @@ test('AZN transfer requests', async t=>{
  await pending(next)
  assert.equal((await decide(next,both[0].status===200?'bank001':'bank002')).status,409)
  assert.equal((await post('decide',a,{id:next,status:'rejected'})).status,200)
+ assert.equal(await azn(),2500)
+ assert.equal((await api('inspect',a,{id})).data.balanceAznCents,'2500')
+ assert.equal((await api('history',u)).data.items.find(item=>item.id===id).credited,true)
+ assert.equal((await api('request',u,{id})).data.credited,true)
+ assert.equal((await api('request',u,{id:next})).data.credited,false)
  assert.deepEqual(await balance(),before)
 })

@@ -45,6 +45,10 @@ module.exports = async (req, res) => {
         case 'catalog':
         case 'manage':
           return reply(await catalog(pool, user, admin))
+        case 'balance': {
+          const result=await pool.query('SELECT COALESCE(sum(cents),0)::text AS cents FROM ox_azn_credits WHERE uid=$1',[user.id])
+          return reply({currency:'AZN',cents:result.rows[0].cents})
+        }
         case 'history':
         case 'records':
           return reply(await requests.history(pool, admin ? null : user, b))

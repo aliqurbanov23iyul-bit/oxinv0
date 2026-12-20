@@ -39,7 +39,7 @@ const copy = {
   approve: 'Təsdiqlə|Onayla|Approve',
   reject: 'Rədd et|Reddet|Reject',
   decision:
-    'Əvvəlcə bank çıxarışını yoxlayın. Qərar yekundur. Balansa təsir etmir.|Önce banka hesap hareketlerini kontrol edin. Karar kesindir. Bakiyeyi etkilemez.|Check your bank statement first. The decision is final. No balance changes.',
+    'Bank çıxarışındakı məbləği və göndərəni tutuşdurun. Təsdiq AZN balansını artırır və qərar yekundur.|Dekonttaki tutarı ve göndereni doğrulayın. Onay AZN bakiyesini artırır ve karar kesindir.|Match the sender and amount against your statement. Approval credits the AZN balance and is final.',
   settings: 'Sorğu bildirişləri|İstek bildirimleri|Request notifications',
   config: 'Serverdə konfiqurasiya edilib|Sunucuda yapılandırıldı|Configured on server',
   setup:
@@ -64,7 +64,7 @@ const copy = {
   applied: 'Qərar qeydə alındı|Karar kaydedildi|Decision recorded',
   reorderHint:
     'Sıralamaq üçün filtri təmizləyin.|Sıralamak için filtreyi temizleyin.|Clear filters to reorder.',
-  safe: 'Balans dəyişmir|Bakiye değişmez|Balance unchanged',
+  safe: 'Təsdiq → AZN balansı|Onay → AZN bakiyesi|Approval → AZN balance',
 }
 const langs = ['az', 'tr', 'en']
 const statusNames = ['created', 'pending', 'under_review', 'approved', 'rejected', 'expired', 'cancelled']
@@ -349,13 +349,14 @@ function Record({ r, w, lang, decide, busy }) {
             {r.method.asset} {r.method.network}
           </small>
         </div>
-        <Status name={r.status} w={w} />
+        <Status name={r.status} w={w} />{r.credited && <small>{w.credited}</small>}
       </div>
       <h2>{OXPay.money(r.cents)}</h2>
       <small>{w.code}</small>
       <code>{r.id}</code>
       <small>{w.member}</small>
       <strong>{r.publicId}</strong>
+      {r.balanceAznCents!=null && <small>{lang==='az'?'AZN balansı':lang==='tr'?'AZN bakiyesi':'AZN balance'} · {OXPay.money(Number(r.balanceAznCents))}</small>}
       <div className="pm-trace">
         {r.events.map((e) => (
           <div key={e.status}>
@@ -733,7 +734,7 @@ export function PaymentAdmin({ id, en, go, Dialog }) {
                   </span>
                   <span>ID {r.publicId}</span>
                   <strong>{OXPay.money(r.cents)}</strong>
-                  <Status name={r.status} w={w} />
+                  <Status name={r.status} w={w} />{r.credited && <small>{w.credited}</small>}
                   <Next />
                 </button>
               ))}

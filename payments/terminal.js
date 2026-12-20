@@ -229,6 +229,7 @@ const checkout = (() => {
     state.record = r
     const done = final(r.status),
       good = r.status === 'approved'
+    if(good && r.credited)refreshAZN()
     const title = r.status === 'created' ? w.confirmTitle : w[r.status]
     const content =
       r.status === 'created'
@@ -236,7 +237,7 @@ const checkout = (() => {
         : `<div class="op-proof"><section class="op-result ${done ? 'is-final' : ''}">
     <div class="op-orb op-${r.status}">${done ? icon(good ? 'check' : r.status === 'expired' ? 'clock' : 'close') : '<i></i>'}</div>
     <strong>${money(r.cents)}</strong><span>${esc(r.method.title[lang])} ${esc(r.method.network)}</span>
-    <p>${good ? w.receipt : done ? w.closed : w.wait}</p></section>
+    <p>${good ? (r.credited ? w.credited : w.receipt) : done ? w.closed : w.wait}</p></section>
     <section><strong>${w.timeline}</strong><ol class="op-steps">${r.events.map((ev) => `<li><span>${w[ev.status]}</span><small>${date(ev.at)}</small></li>`).join('')}</ol>
     ${done ? `<button class="op-main" data-op="again">${w.again}</button>` : `<button class="op-main" data-tab="history">${w.history}</button>`}</section></div>`
     surface(

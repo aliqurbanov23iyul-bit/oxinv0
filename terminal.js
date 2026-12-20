@@ -187,22 +187,42 @@ function usdLabel(){
  const cents=oxMember?.balanceUsdCents
  return Number.isSafeInteger(cents) ? usd(cents/100) : '—'
 }
+let aznAmount='—',aznSeq=0
+async function refreshAZN(){
+ if(!oxMember)return
+ const seq=++aznSeq
+ try{
+  const res=await fetch('/api/payments?action=balance',{cache:'no-store'})
+  if(!res.ok)throw Error()
+  const data=await res.json()
+  if(seq!==aznSeq)return
+  if(data.currency!=='AZN'||!/^\d+$/.test(data.cents)||!Number.isSafeInteger(Number(data.cents)))throw Error()
+  aznAmount=OX.num(Number(data.cents)/100,2)+' ₼'
+ }catch{if(seq!==aznSeq)return;aznAmount='—'}
+ renderWallet()
+}
 function renderWallet(){
- const real=walletMode==='real'
+ const real=walletMode!=='demo',azn=walletMode==='azn',quotes=walletMode==='quotes'
  const available=usd(engine.available(book))
- $('#accountLabel').textContent=real?$('#realName').textContent:'Demo'
- $('#cash').textContent=real?usdLabel():available
+ const login=oxLabel('Daxil ol','Giriş yap','Sign in')
+ const quoteName=oxLabel('Bazar','Piyasa','Market')
+ $('#accountLabel').textContent=quotes?'OXINVO':azn?'AZN':real?'USD':'Demo'
+ $('#cash').textContent=quotes?quoteName:azn?aznAmount:real?usdLabel():available
  $('#demoValue').textContent=available
- $('#usdAmount').textContent=!walletReady?'…':oxMember?usdLabel():oxLabel('Daxil ol','Giriş yap','Sign in')
- $('#realTotal').textContent=usdLabel()
- realEntry.disabled=!walletReady
- realEntry.setAttribute('aria-pressed',String(real))
- $('#virtual').setAttribute('aria-pressed',String(!real))
+ $('#realName').textContent='USD'
+ $('#usdAmount').textContent=!walletReady?'…':oxMember?usdLabel():login
+ $('#aznAmount').textContent=!walletReady?'…':oxMember?aznAmount:login
+ $('#realTotal').textContent=quotes?quoteName:azn?aznAmount:usdLabel()
+ $('#walletView div span').textContent=quotes?oxLabel('Baxış','İzleme','View only'):azn?'AZN':'USD'
+ $('#walletView p').textContent=oxLabel('Yalnız qiymət izləmə','Yalnızca fiyat takibi','Market data only')
+ realEntry.disabled=$('#aznWallet').disabled=!walletReady
+ for(const [id,mode] of [['realWallet','real'],['aznWallet','azn'],['virtual','demo'],['quoteWallet','quotes']]) $('#'+id).setAttribute('aria-pressed',String(walletMode===mode))
  $('#walletView').hidden=!real
  document.body.classList.toggle('view-real',real)
 }
 async function refreshWallet(){
  if (!walletReady || !oxMember) return
+ refreshAZN()
  const request=++walletRefresh
  try{
   const r=await fetch('/api/auth',{cache:'no-store'})
@@ -218,7 +238,7 @@ async function refreshWallet(){
  renderWallet()
 }
 document.addEventListener('visibilitychange',()=>{
- if(!document.hidden&&walletMode==='real')refreshWallet()
+ if(!document.hidden&&walletMode!=='demo')refreshWallet()
 })
 function accountMenu(open) {
   accounts.hidden = !open
@@ -226,13 +246,15 @@ function accountMenu(open) {
   if(open){renderWallet();refreshWallet()}
 }
 function switchWallet(mode){
- if(mode==='real'&&!oxMember){
+ if((mode==='real'||mode==='azn')&&!oxMember){
    location.assign(OX.url('index')+'?account=login')
    return
  }
  walletMode=mode
+ if(mode==='azn')refreshAZN()
  accountMenu(false)
  balance.focus()
+ window.showMarket?.(mode!=='demo')
  renderWallet()
  $('#announcer').hidden=true
  queueChart()
@@ -240,6 +262,9 @@ function switchWallet(mode){
 balance.onclick=()=>accountMenu(accounts.hidden)
 $('#virtual').onclick=$('#backToDemo').onclick=()=>switchWallet('demo')
 realEntry.onclick=()=>switchWallet('real')
+$('#aznWallet').onclick=()=>switchWallet('azn')
+$('#quoteWallet').onclick=()=>switchWallet('quotes')
+setInterval(()=>{if(walletMode==='azn'&&!document.hidden)refreshAZN()},15000)
 document.addEventListener('click', (e) => {
   if (!e.target.closest('.account')) accountMenu(false)
 })
@@ -492,6 +517,7 @@ document.addEventListener('keydown', (e) => {
  fetch('/api/auth',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error();return r.json()}).then(({user})=>{
   walletReady=true
   oxMember=user||null
+  refreshAZN()
   renderWallet()
   if(!user)return
   pref.avatar=savedAvatar=read('avatar.'+user.id,'initial')
