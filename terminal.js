@@ -202,21 +202,21 @@ async function refreshAZN(){
  renderWallet()
 }
 function renderWallet(){
- const real=walletMode!=='demo',azn=walletMode==='azn',quotes=walletMode==='quotes'
+ const real=walletMode!=='demo',azn=walletMode==='azn'
  const available=usd(engine.available(book))
  const login=oxLabel('Daxil ol','Giriş yap','Sign in')
- const quoteName=oxLabel('Bazar','Piyasa','Market')
- $('#accountLabel').textContent=quotes?'OXINVO':azn?'AZN':real?'USD':'Demo'
- $('#cash').textContent=quotes?quoteName:azn?aznAmount:real?usdLabel():available
+ $('#accountLabel').textContent=azn?'AZN':real?'USD':'Demo'
+ $('#cash').textContent=azn?aznAmount:real?usdLabel():available
  $('#demoValue').textContent=available
  $('#realName').textContent='USD'
  $('#usdAmount').textContent=!walletReady?'…':oxMember?usdLabel():login
  $('#aznAmount').textContent=!walletReady?'…':oxMember?aznAmount:login
- $('#realTotal').textContent=quotes?quoteName:azn?aznAmount:usdLabel()
- $('#walletView div span').textContent=quotes?oxLabel('Baxış','İzleme','View only'):azn?'AZN':'USD'
- $('#walletView p').textContent=oxLabel('Yalnız qiymət izləmə','Yalnızca fiyat takibi','Market data only')
+ $('#realTotal').textContent=azn?aznAmount:usdLabel()
+ $('#walletView div span').textContent=azn?'AZN':'USD'
+ $('#walletView p').textContent=oxLabel('Sintetik qrafik · Yalnız baxış','Sentetik grafik · Yalnızca izleme','Synthetic chart · View only')
+ $('#fundAZN').hidden=!azn
  realEntry.disabled=$('#aznWallet').disabled=!walletReady
- for(const [id,mode] of [['realWallet','real'],['aznWallet','azn'],['virtual','demo'],['quoteWallet','quotes']]) $('#'+id).setAttribute('aria-pressed',String(walletMode===mode))
+ for(const [id,mode] of [['realWallet','real'],['aznWallet','azn'],['virtual','demo']]) $('#'+id).setAttribute('aria-pressed',String(walletMode===mode))
  $('#walletView').hidden=!real
  document.body.classList.toggle('view-real',real)
 }
@@ -254,7 +254,6 @@ function switchWallet(mode){
  if(mode==='azn')refreshAZN()
  accountMenu(false)
  balance.focus()
- window.showMarket?.(mode!=='demo')
  renderWallet()
  $('#announcer').hidden=true
  queueChart()
@@ -262,8 +261,10 @@ function switchWallet(mode){
 balance.onclick=()=>accountMenu(accounts.hidden)
 $('#virtual').onclick=$('#backToDemo').onclick=()=>switchWallet('demo')
 realEntry.onclick=()=>switchWallet('real')
+$('#fundAZN').onclick=()=>{
+ if(walletMode==='azn' && oxMember)openPanel('deposit')
+}
 $('#aznWallet').onclick=()=>switchWallet('azn')
-$('#quoteWallet').onclick=()=>switchWallet('quotes')
 setInterval(()=>{if(walletMode==='azn'&&!document.hidden)refreshAZN()},15000)
 document.addEventListener('click', (e) => {
   if (!e.target.closest('.account')) accountMenu(false)
