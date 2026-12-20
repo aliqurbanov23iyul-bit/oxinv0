@@ -95,7 +95,7 @@ function profilePage() {
     statsGrid([
       [T('openCount'),book.open.length],
       [T('closedCount'),book.closed.length],
-      [T('freeBalance'),OX.num(engine.available(book),2)],
+      [T('freeBalance'),displayBalance(engine.available(book))],
       [U('last.duration'),book.closed.length?timerText(book.closed[0].ended-book.closed[0].started):'—'],
     ],['swap','history','wallet','clock'])+
     `<div class="profileShortcuts">

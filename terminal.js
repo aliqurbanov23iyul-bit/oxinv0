@@ -174,6 +174,22 @@ for (const b of all('[data-adjust],[data-amount],[data-seconds],[data-time]'))
 
 const balance = $('#balance'),
   accounts = $('#accounts')
+const units = {USD:'$', AZN:'₼', EUR:'€', TRY:'₺', GBP:'£', RUB:'₽', JPY:'¥', INR:'₹', UAH:'₴', CAD:'C$', AUD:'A$', CHF:'CHF', AED:'AED'}
+const unitChoice = $('#unitChoice')
+const chosenUnit = read('displayUnit', 'USD')
+unitChoice.value = ''
+for (const [code, mark] of Object.entries(units)) {
+  unitChoice.add(new Option(code === mark ? code : code + '  ·  ' + mark, code))
+}
+if (Object.hasOwn(units, chosenUnit)) unitChoice.value = chosenUnit
+function displayBalance(value) {
+  const mark = units[unitChoice.value]
+  return mark + (mark.length > 1 ? ' ' : '') + OX.num(value, Number.isInteger(value) ? 0 : 2)
+}
+unitChoice.onchange = () => {
+  save('displayUnit', unitChoice.value)
+  renderBook()
+}
 function accountMenu(open) {
   accounts.hidden = !open
   balance.setAttribute('aria-expanded', open)
@@ -208,7 +224,9 @@ function riskUnits(risk, amount) {
 function renderBook() {
   refreshMissions()
   const free = engine.available(book)
-  $('#cash').textContent = OX.num(free, Number.isInteger(free) ? 0 : 2)
+  $('#cash').textContent = displayBalance(free)
+  $('#unitMark').textContent = units[unitChoice.value]
+  balance.title = unitChoice.value + ' · ' + displayBalance(free)
   $('#held').textContent = OX.num(book.open.reduce((v, p) => v + p.amount, 0)) + ' ' + U('units')
   $('#total').textContent = book.open.length
   $('#liveDot').hidden = !book.open.length
