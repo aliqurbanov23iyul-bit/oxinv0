@@ -446,3 +446,24 @@ document.addEventListener('keydown', (e) => {
   }
   if (e.key === 'Home') followPrice()
 })
+;(() => {
+ const pick=(az,tr,en)=>({az,tr,en}[document.documentElement.lang]||en)
+ fetch('/api/auth',{cache:'no-store'}).then(r=>r.json()).then(({user})=>{
+  if(!user)return
+  const row=document.createElement('div'),label=document.createElement('small'),btn=document.createElement('button')
+  label.textContent=user.email
+  label.style.cssText='display:block;color:#a7b8af;overflow-wrap:anywhere;margin:12px'
+  btn.type='button';btn.textContent=pick('Çıxış','Çıkış','Sign out')
+  btn.style.cssText='display:block;color:#73efa3;cursor:pointer;padding:10px 12px;width:100%;text-align:left'
+  btn.onclick=async()=>{
+   btn.disabled=true
+   try{
+    const r=await fetch('/api/auth',{method:'POST',headers:{'Content-Type':'application/json','X-OX':'1'},body:JSON.stringify({action:'logout'})})
+    if(!r.ok)throw Error()
+    location.replace(OX.url('index'))
+   }catch{btn.disabled=false;btn.textContent=pick('Yenidən sına','Tekrar dene','Try again')}
+  }
+  row.append(label,btn);accounts.append(row)
+ }).catch(()=>{})
+ window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
+})()
