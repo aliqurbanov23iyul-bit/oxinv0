@@ -1,0 +1,189 @@
+const {Pool}=require('pg')
+const {OAuth2Client}=require('google-auth-library')
+const {randomBytes,randomInt,scrypt,createHash,timingSafeEqual}=require('node:crypto')
+const {promisify}=require('node:util')
+const {readFileSync}=require('node:fs')
+const derive=promisify(scrypt)
+const google=new OAuth2Client()
+const env=process.env
+const random=()=>randomBytes(32).toString('hex')
+const hash=x=>createHash('sha256').update(x).digest('hex')
+const cookieName='__Host-oxsession'
+const passwordKey=(password,salt)=>derive(password,salt,64,{N:131072,r:8,p:1,maxmem:192*1024*1024})
+const same=(x,y)=>timingSafeEqual(Buffer.from(hash(x)),Buffer.from(hash(y)))
+const clean=s=>typeof s==='string'?s:''
+const emailOf=x=>clean(x).trim().toLowerCase()
+const valid=email=>email.length<=254 && /^[a-z0-9_+.'%-]{1,64}@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/.test(email)&&!email.includes('..')
+const fail=(code,status=400)=>{throw Object.assign(new Error('auth'),{reason:code,http:status})}
+let pool,ready
+const schema=`
+CREATE TABLE IF NOT EXISTS ox_login_users(
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(), email text NOT NULL UNIQUE,
+ password_hash text, google_sub text UNIQUE, created_at timestamptz NOT NULL DEFAULT now(),
+ CHECK (password_hash IS NOT NULL OR google_sub IS NOT NULL));
+CREATE TABLE IF NOT EXISTS ox_login_codes(
+ email text PRIMARY KEY, purpose text NOT NULL, digest text NOT NULL, tries int NOT NULL DEFAULT 0,
+ issued timestamptz NOT NULL DEFAULT now());
+CREATE TABLE IF NOT EXISTS ox_login_sessions(
+ digest text PRIMARY KEY, uid uuid NOT NULL REFERENCES ox_login_users(id) ON DELETE CASCADE,
+ expires timestamptz NOT NULL);
+CREATE INDEX IF NOT EXISTS ox_login_sessions_uid ON ox_login_sessions(uid);
+CREATE TABLE IF NOT EXISTS ox_login_limits(
+ k text PRIMARY KEY, n int NOT NULL, expires timestamptz NOT NULL);`
+async function transaction(work){
+ const c=await pool.connect()
+ try{await c.query('BEGIN');const value=await work(c);await c.query('COMMIT');return value}
+ catch(e){await c.query('ROLLBACK');throw e}finally{c.release()}
+}
+async function init(){
+ if(!pool){
+  const url=new URL(env.DATABASE_URL_DATABASE_URL||env.DATABASE_URL)
+  for(const p of ['sslmode','channel_binding','sslrootcert','sslcert','sslkey'])url.searchParams.delete(p)
+  pool=new Pool({connectionString:url.href,ssl:{rejectUnauthorized:true},max:4,connectionTimeoutMillis:8000,idleTimeoutMillis:10000,allowExitOnIdle:true})
+  pool.on('error',()=>console.error('auth: pool disconnected'))
+ }
+ if(!ready) ready=transaction(async c=>{
+  await c.query("SELECT pg_advisory_xact_lock(859024105)")
+  await c.query(schema)
+ }).catch(e=>{ready=null;throw e})
+ await ready
+}
+async function limit(key,max,seconds){
+ const r=await pool.query(`INSERT INTO ox_login_limits(k,n,expires) VALUES($1,1,now()+$2*interval '1 second')
+ ON CONFLICT(k) DO UPDATE SET n=CASE WHEN ox_login_limits.expires<=now() THEN 1 ELSE ox_login_limits.n+1 END,
+ expires=CASE WHEN ox_login_limits.expires<=now() THEN excluded.expires ELSE ox_login_limits.expires END RETURNING n`,[hash(key),seconds])
+ if(r.rows[0].n>max)fail('rate',429)
+}
+const templates={
+ az:['OXINVO qeydiyyat kodunuz','OXINVO şifrə bərpa kodunuz','Təsdiq kodunuz','OXINVO-da qeydiyyatı tamamlamaq üçün','Şifrənizi yeniləmək üçün','bu kodu daxil edin.','Kod 5 dəqiqə ərzində etibarlıdır.','Kodu heç kimlə paylaşmayın.','Bu kodu siz istəməmisinizsə,','məktubu nəzərə almayın.','Məxfilik siyasəti'],
+ tr:['OXINVO kayıt kodunuz','OXINVO şifre sıfırlama kodunuz','Doğrulama kodunuz','OXINVO kaydınızı tamamlamak için','Şifrenizi yenilemek için','bu kodu girin.','Kod 5 dakika geçerlidir.','Kodu kimseyle paylaşmayın.','Bu kodu siz istemediyseniz','bu e-postayı dikkate almayın.','Gizlilik politikası'],
+ en:['Your OXINVO registration code','Your OXINVO password reset code','Your verification code','To complete your OXINVO registration,','To reset your password,','enter this code.','This code expires in 5 minutes.','Never share this code.','If you did not request this code,','ignore this email.','Privacy policy']
+}
+async function send(email,code,lang,reset){
+ const t=templates[lang],subject=t[reset?1:0],lines=[t[2],t[reset?4:3],t[5],code,...t.slice(6,10),'© 2026 OXINVO',t[10]]
+ let html=readFileSync(process.cwd()+'/mail/verify.html','utf8')
+ html=html.replace('{{lang}}',lang).replaceAll('{{subject}}',subject).replace(/{{row(\d+)}}/g,(_,n)=>lines[n])
+ const body={from:'OXINVO <noreply@oxinvo.com>',to:[email],subject,html,text:lines.slice(0,8).join('\n'),
+ attachments:[{filename:'logo.png',content:readFileSync(process.cwd()+'/mail/logo.base64','utf8').trim(),content_id:'oxinvo-logo',content_type:'image/png'}]}
+ const r=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+env.RESEND_API_KEY,'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(12000)})
+ if(!r.ok){console.error('auth: mail provider',r.status);fail('delivery',502)}
+}
+async function start(email,purpose,lang,ip){
+ await limit('sendip'+ip,12,3600)
+ await limit('sendto'+email,6,3600)
+ await limit('mail-total',85,86400)
+ const ticket=random(),code=String(randomInt(1000000)).padStart(6,'0'),digest=hash(ticket+code)
+ const r=await pool.query(`INSERT INTO ox_login_codes(email,purpose,digest) VALUES($1,$2,$3)
+ ON CONFLICT(email) DO UPDATE SET digest=excluded.digest,purpose=excluded.purpose,issued=now(),tries=0
+ WHERE ox_login_codes.issued<=now()-interval '60 seconds' RETURNING email`,[email,purpose,digest])
+ if(!r.rowCount)fail('wait',429)
+ const exists=(await pool.query('SELECT 1 FROM ox_login_users WHERE email=$1',[email])).rowCount
+ if(Boolean(exists)===(purpose==='reset')){
+  try{await send(email,code,lang,purpose==='reset')}
+  catch(e){await pool.query('DELETE FROM ox_login_codes WHERE email=$1 AND digest=$2',[email,digest]);fail('delivery',502)}
+ }
+ return {ticket}
+}
+async function finish(email,purpose,b){
+ if(!/^\d{6}$/.test(clean(b.code))||!/^\w{64}$/.test(clean(b.ticket)))fail('badcode')
+ const pw=clean(b.password)
+ if(pw.length<12||pw.length>128||!pw.trim())fail('weak')
+ const digest=hash(b.ticket+b.code)
+ const hit=await pool.query(`UPDATE ox_login_codes SET tries=tries+1 WHERE email=$1 AND purpose=$2 AND tries<5
+ AND issued>now()-interval '5 minutes' RETURNING digest`,[email,purpose])
+ if(!hit.rowCount||!same(hit.rows[0].digest,digest))fail('badcode')
+ const salt=random(),stored=salt+':'+(await passwordKey(pw,salt)).toString('hex')
+ return transaction(async c=>{
+  const used=await c.query("DELETE FROM ox_login_codes WHERE email=$1 AND purpose=$2 AND digest=$3 AND issued>now()-interval '5 minutes' RETURNING email",[email,purpose,digest])
+  if(!used.rowCount)fail('badcode')
+  const q=purpose==='reset'?'UPDATE ox_login_users SET password_hash=$2 WHERE email=$1 RETURNING id':'INSERT INTO ox_login_users(email,password_hash) VALUES($1,$2) ON CONFLICT DO NOTHING RETURNING id'
+  const u=(await c.query(q,[email,stored])).rows[0]
+  if(!u)fail('badcode')
+  if(purpose==='reset')await c.query('DELETE FROM ox_login_sessions WHERE uid=$1',[u.id])
+  return u.id
+ })
+}
+async function passwordLogin(email,pw){
+ await limit('pwd'+email,10,900)
+ if(!pw||pw.length>128)fail('login',401)
+ const [salt,digest]=((await pool.query('SELECT password_hash FROM ox_login_users WHERE email=$1',[email])).rows[0]?.password_hash||random()+':').split(':')
+ const candidate=(await passwordKey(pw,salt)).toString('hex')
+ if(!digest||!same(candidate,digest))fail('login',401)
+ return {email,stored:salt+':'+digest}
+}
+async function googleLogin(b,cookies){
+ const client=env.GOOGLE_CLIENT_ID
+ if(!client||!clean(b.credential)||b.credential.length>8192)fail('google')
+ let p
+ try{p=(await google.verifyIdToken({idToken:b.credential,audience:client})).getPayload()}catch{fail('google',401)}
+ const email=emailOf(p.email)
+ if(!p.sub||p.email_verified!==true||!valid(email)||!p.nonce||p.nonce!==cookies['__Host-oxnonce'])fail('google',401)
+ const u=await pool.query('SELECT id FROM ox_login_users WHERE google_sub=$1',[p.sub])
+ if(u.rowCount)return u.rows[0].id
+ const created=await pool.query('INSERT INTO ox_login_users(email,google_sub) VALUES($1,$2) ON CONFLICT DO NOTHING RETURNING id',[email,p.sub])
+ if(!created.rowCount)fail('conflict',409)
+ return created.rows[0].id
+}
+module.exports=async(req,res)=>{
+ res.setHeader('Cache-Control','private, no-store')
+ res.setHeader('X-Content-Type-Options','nosniff')
+ const reply=(obj,status=200)=>res.status(status).json(obj)
+ const cookies=Object.fromEntries((req.headers.cookie||'').split(/; */).map(s=>s.split('=')))
+ const old=hash(cookies[cookieName]||'')
+ const cookie=(name,value,ttl)=>name+'='+value+'; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age='+ttl
+ try{
+  if(req.method==='GET'){
+   if(req.query.action==='google'){
+    const nonce=random()
+    res.setHeader('Set-Cookie',cookie('__Host-oxnonce',nonce,900))
+    return reply({client:env.GOOGLE_CLIENT_ID||'',nonce})
+   }
+   await init()
+   const u=(await pool.query('SELECT u.email,u.id FROM ox_login_users u JOIN ox_login_sessions s ON u.id=s.uid WHERE s.digest=$1 AND s.expires>now()',[old])).rows[0]
+   return reply({user:u||null,mail:!!env.RESEND_API_KEY,google:!!env.GOOGLE_CLIENT_ID})
+  }
+  if(req.method!=='POST'||!['https://www.oxinvo.com','https://oxinvo.com'].includes(req.headers.origin)||req.headers['x-ox']!=='1'||!req.headers['content-type']?.startsWith('application/json'))return reply({error:'denied'},403)
+  const b=req.body
+  if(!b||JSON.stringify(b).length>12000)fail('invalid')
+  await init()
+  const ip=(req.headers['x-vercel-forwarded-for']||req.headers['x-real-ip']||'unknown').split(',')[0]
+  await limit('ip'+ip,50,600)
+  if(randomInt(10)===0)await pool.query("DELETE FROM ox_login_limits WHERE expires<now();DELETE FROM ox_login_codes WHERE issued<now()-interval '5 minutes';DELETE FROM ox_login_sessions WHERE expires<now()")
+  const {action,purpose}=b
+  if(action==='logout'||action==='delete'){
+   if(action==='delete'){
+    if(b.confirm!=='delete')fail('invalid')
+    await pool.query('DELETE FROM ox_login_users WHERE id=(SELECT uid FROM ox_login_sessions WHERE digest=$1 AND expires>now())',[old])
+   }else await pool.query('DELETE FROM ox_login_sessions WHERE digest=$1',[old])
+   res.setHeader('Set-Cookie',cookie(cookieName,'',0))
+   return reply({ok:true})
+  }
+  const email=emailOf(b.email)
+  if(action!=='google'&&!valid(email))fail('email')
+  if(action==='send'||action==='verify'){
+   if(!['signup','reset'].includes(purpose))fail('invalid')
+   if(action==='send')return reply(await start(email,purpose,['az','tr'].includes(b.lang)?b.lang:'en',ip))
+   const id=await finish(email,purpose,b)
+   if(purpose==='reset')return reply({reset:true})
+   return await login(id)
+  }
+  if(action==='google')return await login(await googleLogin(b,cookies))
+  if(action!=='login')fail('invalid')
+  const checked=await passwordLogin(email,clean(b.password))
+  return await login(null,checked)
+  async function login(id,checked){
+   const token=random(),ttl=b.remember===true?2592000:86400
+   await transaction(async c=>{
+    if(checked)id=(await c.query('SELECT id FROM ox_login_users WHERE email=$1 AND password_hash=$2 FOR UPDATE',[checked.email,checked.stored])).rows[0]?.id
+    if(!id)fail('login',401)
+    await c.query('DELETE FROM ox_login_sessions WHERE digest=$1',[old])
+    await c.query("INSERT INTO ox_login_sessions VALUES($1,$2,now()+$3*interval '1 second')",[hash(token),id,ttl])
+   })
+   res.setHeader('Set-Cookie',[cookie(cookieName,token,ttl),cookie('__Host-oxnonce','',0)])
+   return reply({ok:true})
+  }
+ }catch(e){
+  if(!e.reason)console.error('auth: unavailable',String(e.code||e.name).slice(0,32))
+  return reply({error:e.reason||'service'},e.http||503)
+ }
+}

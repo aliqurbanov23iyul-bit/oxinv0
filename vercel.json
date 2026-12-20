@@ -1,7 +1,1 @@
-{
-  "cleanUrls": true,
-  "framework": null,
-  "buildCommand": null,
-  "outputDirectory": ".",
-  "rewrites": []
-}
+{"cleanUrls":true,"framework":null,"buildCommand":null,"outputDirectory":".","rewrites":[],"functions":{"api/auth.js":{"includeFiles":"mail/**","maxDuration":30}}}
