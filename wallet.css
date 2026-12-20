@@ -51,3 +51,14 @@ body.view-real :is(.symbolRate,.marketRate,#liveDot){display:none!important}
 #fundAZN[hidden]{display:none}
 #fundAZN:not([hidden])+#backToDemo{background:transparent;color:var(--accent);border:1px solid var(--line)}
 @media(max-width:900px){#fundAZN:not([hidden]){font-size:13px}#fundAZN:not([hidden])~#backToDemo{grid-column:1/-1}}
+
+header button.deposit{display:flex;align-items:center;justify-content:center;white-space:nowrap;min-height:42px;padding:0 12px;color:#052318;background:var(--accent);border-radius:12px;font-weight:650}
+header button.deposit span{display:inline}
+header button.deposit b{display:none}
+@media(max-width:1100px){
+ header button.deposit{font-size:13px;margin:0;padding:0 8px}
+ header button.deposit span{display:none}
+ header button.deposit b{display:inline}
+}
+.op-funds{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;margin:16px 0;padding:16px;background:var(--tile);border-radius:14px;font-weight:600}.op-funds strong{color:var(--accent)}
+@media(max-width:409px){header a.logo{display:none}}

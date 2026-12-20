@@ -46,6 +46,10 @@ const checkout = (() => {
       const data = await api('catalog')
       if (seq !== generation) return
       state.data = data
+      if(data.signed)refreshAZN().then(()=>{
+        const amount=root?.querySelector('.op-funds strong')
+        if(amount && state.data===data)amount.textContent=aznAmount
+      })
       if (!data.methods.some((m) => m.recommended)) state.tab = 'all'
       if (state.view === 'history') return historyPage(0)
       list()
@@ -78,8 +82,9 @@ const checkout = (() => {
     state.view = 'catalog'
     state.record = null
     const { data, q, sort } = state
-    if(!data.methods.length && !data.wallets?.length) return surface(`<div class="op-bar">${nav()}</div><div class="op-empty" role="status">${w.offline}<button class="op-link" data-op="reload">${w.retry}</button></div>`)
-    surface(`<div class="op-bar">${nav()}</div>
+    const summary = `<div class="op-bar">${nav()}</div><div class="op-funds"><span>${oxLabel('Balansı artır','Bakiye yükle','Add funds')} · AZN</span><strong>${data.signed ? esc(aznAmount) : ''}</strong></div>`
+    if(!data.methods.length && !data.wallets?.length) return surface(`${summary}<div class="op-empty" role="status">${oxLabel('Hazırda aktiv ödəniş üsulu yoxdur.','Şu anda etkin ödeme yöntemi yok.','No payment methods are currently available.')}<button class="op-link" data-op="reload">${w.retry}</button></div>`)
+    surface(`${summary}
    <div class="op-grid"><div class="op-rail"><div class="op-tabs" aria-label="${w.pick}">${keys
      .concat('saved')
      .map((k) => tab(k, (k === 'saved' ? icon('star') : '') + w[k], state.tab === k))
@@ -162,7 +167,7 @@ const checkout = (() => {
    <small id="op-min">${w.min} · ${money(m.minimum)}</small>
    <div class="op-presets">${[...new Set([m.minimum, 1000, 2500, 5000, 10000].filter((n) => n >= m.minimum))]
      .slice(0, 4)
-     .map((n) => `<button aria-pressed="${value === n / 100}" data-sum="${n}">$${n / 100}</button>`)
+     .map((n) => `<button aria-pressed="${value === n / 100}" data-sum="${n}">${n / 100} ₼</button>`)
      .join('')}</div>
    <p class="op-balance-note">${w.balanceNote}</p>
    ${error()}${signed ? `<button class="op-main" data-op="create">${w.next}${icon('right')}</button>` : signIn()}</section></div>`,
