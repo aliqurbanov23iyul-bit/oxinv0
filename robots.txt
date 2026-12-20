@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://oxinvo.com/sitemap.xml

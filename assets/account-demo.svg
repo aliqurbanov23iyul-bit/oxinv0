@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">
+<defs><linearGradient id="gold" x2=".4" y2="1"><stop stop-color="#ffcc45"/><stop offset="1" stop-color="#ed8900"/></linearGradient></defs>
+<circle cx="20" cy="20" r="19" fill="url(#gold)" stroke="#ffda76"/>
+<path d="M15 11h5a9 9 0 0 1 0 18h-5zM11 20h10" fill="none" stroke="white" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/></svg>

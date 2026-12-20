@@ -1,0 +1,430 @@
+'use strict'
+const T = (k) => OX.t('v.' + k),
+  U = (k) => OX.t('ui.' + k)
+const esc = (value) =>
+  String(value)
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;')
+const now = () => Math.floor(Date.now() / 1000)
+const stamp = (t) => new Date(t * 1000).toLocaleString(OX.format, { dateStyle: 'short', timeStyle: 'medium' })
+const timerText = (s) => OX.pad(Math.floor(s / 60)) + ':' + OX.pad(Math.max(0, s % 60))
+const frameLabel = (s) =>
+  OX.num(s >= 86400 ? s / 86400 : s >= 3600 ? s / 3600 : s >= 60 ? s / 60 : s) +
+  ' ' +
+  T(s >= 86400 ? 'day' : s >= 3600 ? 'hour' : s >= 60 ? 'min' : 'sec')
+const sideLabel = (s) => U(s)
+const reasonLabel = (r) => (r === 'manual' ? U('closed.manually') : r === 'expired' ? U('time.expired') : T(r))
+const sign = (n, d = 2) => (Math.abs(n) < 0.5 / 10 ** d ? OX.num(0, d) : (n > 0 ? '+' : '') + OX.num(n, d))
+const tone = (n) => (n > 0 ? 'pos' : n < 0 ? 'neg' : '')
+const button = (sym, title, attr) =>
+  `<button aria-label="${esc(title)}" title="${esc(title)}" ${attr}>${icon(sym)}</button>`
+let toastTimer,
+  storageFailed = false
+function notify(message) {
+  const n = $('#announcer')
+  ;(dialog.open ? dialog : document.body).append(n)
+  n.textContent = message
+  n.hidden = false
+  clearTimeout(toastTimer)
+  toastTimer = setTimeout(() => (n.hidden = true), 3400)
+}
+const prefix = 'oxinvo.terminal.v2.'
+function read(key, fallback) {
+  try {
+    return JSON.parse(localStorage.getItem(prefix + key)) ?? fallback
+  } catch {
+    storageFailed = true
+    return fallback
+  }
+}
+function save(key, data) {
+  try {
+    localStorage.setItem(prefix + key, JSON.stringify(data))
+    return true
+  } catch {
+    storageFailed = true
+    notify(T('storage'))
+    return false
+  }
+}
+const fresh = () => ({ open: [], closed: [] })
+/** @type {VirtualPositionRepository} */
+const positionRepo = { load: () => read('ledger', fresh()), save: (book) => save('ledger', book) }
+let book = positionRepo.load()
+const palette = [
+  ['#23c575', '#ff5568'],
+  ['#51c9ee', '#fa9664'],
+  ['#b6a1ff', '#ff85b1'],
+]
+const appearanceDefaults = () => ({
+  theme: 0,
+  background: 0,
+  opacity: 18,
+  colors: [...palette[0]],
+  grid: true,
+  gridColor: '#2a2b2b',
+  priceLine: '#e5f3f1',
+  inspect: true,
+  showMarker: true,
+  reducedMotion: false,
+  sound: 'off',
+  volume: 40,
+  mute: false,
+})
+const pref = Object.assign(
+  {
+    symbol: 'EUR-USD',
+    frame: 5,
+    style: 'candle',
+    size: 8,
+    seconds: 5,
+    deadline: 0,
+    amount: 100,
+    recent: [],
+    tabs: ['BTC-USD', 'XAU-USD', 'OX-01'],
+    favorites: [],
+    watch: [],
+    studies: structuredClone(defaults),
+    risk: { unit: 'percent', stop: 0, take: 0 },
+    avatar: 'jade',
+    showToast: true,
+    alertToast: true,
+    shortcuts: true,
+  },
+  appearanceDefaults(),
+  read('preferences', {}),
+)
+const persist = () => save('preferences', {...pref, avatar:savedAvatar})
+const repo = new Instruments((id) => pref.favorites.includes(id)),
+  feed = new SyntheticFeed(repo),
+  engine = new PracticeEngine(feed)
+const asset = () => repo.get(pref.symbol),
+  price = (v, id = pref.symbol) => OX.num(v, repo.get(id).precision)
+const current = (id = pref.symbol, t = now()) => feed.price(id, t)
+const motion = matchMedia('(prefers-reduced-motion: reduce)')
+const reduced = () => pref.reducedMotion || motion.matches
+const plot = $('#plot'),
+  amount = $('#amount'),
+  dialog = $('dialog'),
+  body = $('#details')
+let panel = '',
+  stack = [],
+  historyTab = 'open',
+  sideTab = 'open',
+  paymentCategory = 0
+/** @type {NotificationProvider} */
+const notifications = {
+  publish(code, asset, time, value) {
+    const rows = read('notifications', [])
+    rows.unshift({ code, asset, time, value })
+    save('notifications', rows.slice(0, 150))
+    save('unread', true)
+    $('#bell').classList.add('unread')
+  },
+}
+let audio
+function chime() {
+  if (pref.mute || pref.sound === 'off' || !window.AudioContext) return
+  try {
+    audio ??= new AudioContext()
+    if (audio.state === 'suspended') audio.resume().catch(() => {})
+    const osc = audio.createOscillator(),
+      g = audio.createGain()
+    osc.frequency.value = { calm: 440, crystal: 720, short: 550 }[pref.sound]
+    osc.connect(g)
+    g.connect(audio.destination)
+    g.gain.setValueAtTime(Math.max(0.0001, pref.volume * 0.0012), audio.currentTime)
+    g.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + (pref.sound === 'short' ? 0.1 : 0.32))
+    osc.start()
+    osc.stop(audio.currentTime + 0.35)
+  } catch {}
+}
+function scenario() {
+  renderDuration()
+  const val = amount.valueAsNumber
+  if (Number.isInteger(val) && val > 0 && val <= 10000) pref.amount = val
+  for (const b of all('[data-amount]')) b.setAttribute('aria-pressed', Number(b.dataset.amount) === val)
+  for (const b of all('[data-seconds]'))
+    b.setAttribute('aria-pressed', !pref.deadline && Number(b.dataset.seconds) === pref.seconds)
+  for (const b of all('[data-time]'))
+    b.disabled = !nextDuration(+b.dataset.time)
+  $('#stopValue').textContent = T(pref.risk.stop || pref.risk.take ? 'on' : 'off')
+  $('#stopValue').classList.toggle('pos', !!(pref.risk.stop || pref.risk.take))
+  persist()
+}
+amount.value = pref.amount
+amount.onchange = scenario
+amount.oninput = () => updateEstimate()
+for (const b of all('[data-adjust],[data-amount],[data-seconds],[data-time]'))
+  b.onclick = () => {
+    const d = b.dataset
+    if (d.adjust) amount.value = clamp(Math.round(Number(amount.value)) + Number(d.adjust), 1, 10000)
+    if (d.amount) amount.value = d.amount
+    if (d.seconds || d.time) {
+      const stepped=nextDuration(+d.time)
+      if(d.time && pref.deadline && !stepped) return
+      pref.seconds=Number(d.seconds)||stepped||pref.seconds
+      pref.deadline=0
+    }
+    scenario()
+  }
+
+const balance = $('#balance'),
+  accounts = $('#accounts')
+function accountMenu(open) {
+  accounts.hidden = !open
+  balance.setAttribute('aria-expanded', open)
+}
+balance.onclick = () => accountMenu(accounts.hidden)
+$('#virtual').onclick = () => {
+  accountMenu(false)
+  balance.focus()
+}
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('.account')) accountMenu(false)
+})
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !accounts.hidden) {
+    accountMenu(false)
+    balance.focus()
+  }
+})
+$('.account').onfocusout = (e) => {
+  if (!$('.account').contains(e.relatedTarget)) accountMenu(false)
+}
+
+function riskUnits(risk, amount) {
+  return ['stop', 'take'].map((k) =>
+    risk.unit === 'percent'
+      ? risk[k] && Math.round(risk[k] * amount) < 1
+        ? NaN
+        : Math.round(risk[k] * amount) / 100
+      : risk[k],
+  )
+}
+function renderBook() {
+  refreshMissions()
+  const free = engine.available(book)
+  $('#cash').textContent = OX.num(free, Number.isInteger(free) ? 0 : 2)
+  $('#held').textContent = OX.num(book.open.reduce((v, p) => v + p.amount, 0)) + ' ' + U('units')
+  $('#total').textContent = book.open.length
+  $('#liveDot').hidden = !book.open.length
+  $('#liveDot').textContent = book.open.length
+  $('#currentTab').setAttribute('aria-pressed', sideTab === 'open')
+  $('#pastTab').setAttribute('aria-pressed', sideTab === 'closed')
+  $('#positions').innerHTML =
+    book[sideTab]
+      .slice(0, 8)
+      .map((p) => positionRow(p))
+      .join('') || emptyState(sideTab)
+  if (dialog.open) {
+    if (panel === 'trades') renderTrades()
+    if (['profile', 'start', 'stats', 'status','funded','tasks'].includes(panel)) redrawPanel()
+  }
+  updateClock()
+}
+function emptyState(tab) {
+  return `<div class="empty">${icon(tab === 'open' ? 'layers' : 'history')}<b>${T(tab === 'open' ? 'empty' : 'noData')}</b><small>${T(tab === 'open' ? 'emptyHint' : 'nothing')}</small></div>`
+}
+function positionRow(p) {
+  const active = !p.reason
+  return `<div class="position" data-id="${p.id}">
+ <button data-review="${p.id}">${assetIcon(repo.get(p.asset))}<span><b>${repo.get(p.asset).symbol}</b><small>${sideLabel(p.side)} · ${OX.num(p.amount)}</small></span>
+ <span><b data-gain class="${tone(p.pnl)}">${active ? '' : sign(p.pnl)}</b><small data-left>${active ? '' : OX.time(p.ended * 1000)}</small></span></button>
+ ${active ? button('close', T('close'), 'data-exit="' + p.id + '"') : ''}</div>`
+}
+function updateClock() {
+  tickDuration()
+  $('#clock').textContent = OX.time(Date.now())
+  for (const node of all('[data-id]')) {
+    const p = book.open.find((p) => p.id === node.dataset.id)
+    if (!p) continue
+    const n = gain(p, current(p.asset)),
+      el = node.querySelector('[data-gain]')
+    el.textContent = sign(n)
+    el.className = tone(n)
+    node.querySelector('[data-left]').textContent = timerText(Math.max(0, p.expires - now()))
+  }
+}
+$('#currentTab').onclick = () => {
+  sideTab = 'open'
+  renderBook()
+}
+$('#pastTab').onclick = () => {
+  sideTab = 'closed'
+  renderBook()
+}
+let pendingClick = 0,
+  latestClosed = null,
+  opening = null
+function transact(operation) {
+  const commit = () => {
+    if (!storageFailed) book = positionRepo.load()
+    if (operation()) positionRepo.save(book)
+  }
+  if (navigator.locks) return navigator.locks.request(prefix + 'ledger', commit)
+  commit()
+}
+function settle(closeId) {
+  const results = engine.settle(book, now(), closeId)
+  if (!results.length) return false
+  for (const p of results) notifications.publish(p.reason, p.asset, p.ended, p.pnl)
+  latestClosed = { position: results[0], at: performance.now() }
+  if (pref.showToast)
+    notify(
+      results
+        .map((p) => repo.get(p.asset).symbol + ' · ' + reasonLabel(p.reason) + ' ' + sign(p.pnl))
+        .join(' / '),
+    )
+  if (panel === 'trades') historyTab = 'closed'
+  chime()
+  milestones('practice')
+  renderBook()
+  queueChart()
+  return true
+}
+function openPosition(side) {
+  if (performance.now() < pendingClick) return
+  pendingClick = performance.now() + 550
+  const val = amount.valueAsNumber,
+    fixedEnd = pref.deadline,
+    duration = pref.seconds,
+    id = pref.symbol,
+    limits = riskUnits(pref.risk, val)
+  transact(() => {
+    const changed = settle()
+    try {
+      const opened=now(), seconds=fixedEnd ? fixedEnd-opened : duration
+      if(fixedEnd && (seconds<5 || seconds>3600)) throw Error('timeExpired')
+      const p = engine.open(book, id, side, val, seconds, opened, ...limits, crypto.randomUUID())
+      recordTrialEntry(p)
+      sideTab = 'open'
+      if(!reduced()) $('[data-direction="'+side+'"]').animate(
+        [{boxShadow:'inset 0 0 0 2px #fff9',transform:'scale(.965)'},{boxShadow:'inset 0 0 0 1px #fff0',transform:'scale(1)'}],
+        {duration:270,easing:'ease-out'})
+      opening = { id: p.id, at: performance.now() }
+      followPrice()
+      chime()
+      renderBook()
+      return true
+    } catch (e) {
+      notify(T(e.message))
+      return changed
+    }
+  })
+}
+for (const b of all('[data-direction]')) b.onclick = () => openPosition(b.dataset.direction)
+$('#terminalTab').onclick = () => {
+  accountMenu(false)
+  followPrice()
+  plot.focus()
+}
+$('#full').onclick = async () => {
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen()
+    else await document.documentElement.requestFullscreen()
+  } catch {
+    document.body.classList.toggle('expanded')
+    queueChart()
+  }
+}
+function appearance() {
+  const root = document.documentElement,
+    s = $('.canvas').style
+  root.dataset.theme = pref.theme
+  root.classList.toggle('reduced', reduced())
+  s.setProperty('--wall', wall(pref.background))
+  s.setProperty('--place', wallPosition(pref.background))
+  s.setProperty('--opacity', pref.opacity / 100)
+  s.setProperty('--scale', pref.background > 9 ? 'cover' : '305% 305%')
+  $('#range').textContent = frameLabel(pref.frame)
+  $('#type').innerHTML = icon(pref.style)
+  $('#bell').classList.toggle('unread', read('unread', false))
+  renderAvatar()
+  refreshMissions()
+  queueChart()
+}
+motion.addEventListener('change', appearance)
+let pulseTimer
+function pulse() {
+  clearTimeout(pulseTimer)
+  if (document.hidden) return
+  if (book.open.length) transact(() => settle())
+  updateClock()
+  updateQuotes()
+  checkAlerts()
+  queueChart()
+  pulseTimer = setTimeout(pulse, 1010 - (Date.now() % 1000))
+}
+addEventListener('storage', (e) => {
+  if (e.key === prefix + 'ledger') {
+    book = positionRepo.load()
+    renderBook()
+    queueChart()
+  }
+  if (e.key === prefix + 'progress') {
+    refreshMissions()
+    if(dialog.open && ['profile','start','tasks','status','stats'].includes(panel))redrawPanel()
+  }
+  if (e.key===prefix+'preferences' && panel!=='avatar') {
+    const next=read('preferences',{}).avatar
+    if(typeof next==='string' && next!==savedAvatar) {
+      pref.avatar=savedAvatar=next
+      renderAvatar()
+    }
+  }
+  if (e.key === prefix + 'alerts') reloadAlerts()
+})
+addEventListener('pagehide', () => {
+  clearTimeout(pulseTimer)
+  cancelAnimationFrame(chartTask)
+  chartTask = 0
+  audio?.close()
+  audio = null
+})
+addEventListener('pageshow', pulse)
+document.addEventListener('visibilitychange', pulse)
+document.addEventListener('resume', () => {
+  if (book.open.length) transact(() => settle())
+  pulse()
+})
+addEventListener('focus', pulse)
+document.addEventListener('oxinvo:language', () => {
+  $('#announcer').hidden = true
+  renderTabs()
+  scenario()
+  renderBook()
+  appearance()
+  updateQuotes()
+  if (dialog.open) {
+    redrawPanel()
+    if (panel === 'language') body.querySelector('[aria-current=page]')?.focus()
+  }
+})
+document.addEventListener('keydown', (e) => {
+  if (dialog.open || e.target.closest('input,select,textarea') || e.altKey) return
+  if (e.key === 'Escape') {
+    cancelTool()
+    return
+  }
+  if (!pref.shortcuts) return
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+    e.preventDefault()
+    drawingHistory(e.shiftKey ? 'redo' : 'undo')
+    return
+  }
+  if (e.ctrlKey || e.metaKey) return
+  if (e.key === 'Delete' && selectedShape) {
+    deleteShape()
+    return
+  }
+  const page = { '/': 'assets', i: 'studies', d: 'drawings', '?': 'help', j: 'trades' }[e.key]
+  if (page) {
+    e.preventDefault()
+    openPanel(page)
+  }
+  if (e.key === 'Home') followPrice()
+})
