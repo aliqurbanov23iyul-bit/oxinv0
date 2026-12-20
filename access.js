@@ -36,13 +36,16 @@
  #access input.oxIn:-webkit-autofill{-webkit-text-fill-color:white;box-shadow:0 0 0 50px #1d201e inset}
  #access .accessMain:disabled,#access .forgot:disabled{opacity:.65;cursor:wait}
  #access .oxNames{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
- #access .oxNames label{display:block;min-width:0;padding:10px 14px;cursor:text}
+ #access .oxNames label{display:flex;min-width:0;padding:10px 14px;cursor:text;gap:10px}
+ #access .oxNames label:focus-within{color:var(--green)}
+ #access .oxNames label svg{opacity:.88}
+ @media(max-width:380px){#access .oxNames label svg{display:none}}
  #access .sampleField span{color:#b4bdb7}
  #access .sampleField:focus-within span{color:#6bf99d}
  #access .oxIn::placeholder{color:#8b978f;font-size:14px}
  #access .providers{display:flex;justify-content:center;align-items:flex-start;gap:32px}
  #access .oxProvider{display:grid;justify-items:center;gap:7px;font-size:13px;font-weight:550;width:96px;color:#ebeeec}
- #access .oxGoogle{min-height:40px;min-width:40px;display:grid;place-items:center;border-radius:50%;background:#222522}
+ #access .oxGoogle{width:40px;height:40px;overflow:hidden;display:grid;place-items:center;border-radius:50%;color-scheme:light;background:#fff}
  #access .oxGoogle:focus-within,#access .oxGoogle:hover{box-shadow:0 0 0 3px #4dff942e}
  #access .oxProvider button:disabled{border-radius:50%;height:40px;width:40px;padding:0;background:#202421;border:1px solid #343934;cursor:not-allowed}
  #access .oxFacebook{color:#9ca69f}
@@ -90,8 +93,10 @@
  function nameInput(title,auto,name){
   const label=document.createElement('label'),span=document.createElement('span'),input=document.createElement('input')
   label.className='sampleField';span.textContent=title
-  Object.assign(input,{name,autocomplete:auto,required:true,maxLength:60,className:'oxIn',placeholder:title,autocapitalize:'words'})
-  label.append(span,input);nameRow.append(label);return input
+  Object.assign(input,{name,autocomplete:auto,required:true,maxLength:60,className:'oxIn',placeholder:auto==='given-name'?t('Adınız','Adınız','Given name'):t('Soyadınız','Soyadınız','Family name'),autocapitalize:'words'})
+  const wrap=document.createElement('div');wrap.append(span,input)
+  label.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2"/></svg>'
+  label.append(wrap);nameRow.append(label);return input
  }
  const first=nameInput(t('Ad','Ad','First name'),'given-name','firstName')
  const last=nameInput(t('Soyad','Soyad','Last name'),'family-name','lastName')
@@ -229,7 +234,7 @@
     perform(async()=>{await api({action:'google',credential:r.credential});gotoTerminal()})
    }})
    gslot.replaceChildren()
-   google.accounts.id.renderButton(gslot,{type:'icon',theme:'outline',size:'large',shape:'circle',text:'continue_with',locale:lang})
+   google.accounts.id.renderButton(gslot,{type:'icon',theme:'filled_black',size:'large',shape:'circle',text:'continue_with',locale:lang})
    nonceTime=Date.now()
   }catch{gis=null;gslot.textContent='—';if(!providers.hidden)message(words.google)}
   finally{delete providers.dataset.loading}
