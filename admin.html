@@ -3,9 +3,23 @@
 <title>İdarəetmə · OXINVO</title><link rel="icon" href="/assets/emblem.webp">
 <style>
 @font-face{font-family:Inter;src:url(/assets/inter.woff2);font-weight:100 900}*{box-sizing:border-box}body{margin:0;background:#080b0a;color:#f4faf7;font:14px/1.5 Inter,Arial,sans-serif;color-scheme:dark}header,main{max-width:1190px;margin:auto;padding:0 5%}header,.line,nav,.tools,footer{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{padding-block:24px;border-bottom:1px solid #242d29}header img{width:136px}header a,footer span{margin-right:auto}a{color:#7bfda7;text-decoration:none}h1{font-size:clamp(26px,4vw,42px);letter-spacing:-.044em;margin:0}h2{margin:0;font-size:19px;letter-spacing:-.025em}.line{justify-content:space-between;margin:45px 0 24px}small,p,footer,span{color:#abb9b1}small{font-size:12px;display:block}button,input,.cta{background:#191f1c;border:1px solid #303b35;border-radius:11px;color:white;padding:10px 15px;font:inherit}button,.cta{cursor:pointer;font-weight:550}button:disabled{opacity:.38;cursor:default}button:hover:not(:disabled),input:focus{border-color:#55de96}button[aria-pressed=true],.cta{color:#032611;background:#60f299;border-color:transparent}.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:36px}.metrics div,section{border-radius:18px;border:1px solid #25302b;background:#111613;padding:20px}.metrics b{display:block;font-size:30px;margin-top:16px;font-variant-numeric:tabular-nums}.metrics div:last-child b{color:#7cfca7}#gate{max-width:480px;margin:14vh auto;padding:36px;background:linear-gradient(145deg,#112b1c,#111613 65%)}#gate p{margin:12px 0 28px}.tools{justify-content:space-between;margin:18px 0}.tools button{padding:8px 12px}#search{width:min(100%,310px)}table{width:100%;border-collapse:collapse;text-align:left;font-size:13px}td,th{padding:16px 10px;border-bottom:1px solid #28312d}td{overflow-wrap:anywhere;max-width:220px}th{font-size:12px;color:#9cafa4;font-weight:500}td button{padding:7px 10px;font-size:12px;color:#70f39e}.scroll{overflow:auto}footer{margin-top:20px}#error{color:#ffb892}#status{padding:8px 0 22px}#gate[hidden], [hidden]{display:none!important}@media(max-width:720px){.metrics{grid-template-columns:1fr 1fr;gap:8px}.metrics div,section{padding:14px}.metrics b{font-size:24px}table{min-width:670px}.line{margin-top:24px}header img{width:105px}header{gap:8px;font-size:12px}}
+body{min-height:100vh;background:radial-gradient(ellipse at 50% 0,#123122 0,transparent 56%),#080b0a}
+#gate{max-width:420px;margin:clamp(28px,9vh,100px) auto;background:#101612;border-color:#2a4134;box-shadow:0 28px 90px #0006;padding:clamp(22px,5vw,36px)}
+#gate img{width:46px;height:46px;border-radius:14px;margin-bottom:18px}#title{font-size:26px}#gate p{margin:6px 0 20px;line-height:1.6;font-size:13px}
+#signin label{display:block;font-size:13px;color:#cbd6cd;margin-bottom:16px}
+#signin input,#signin button{width:100%;padding:13px}#signin input{margin-top:6px;background:#090d0b;font-size:16px;outline-color:#56ea98}
+#signin button:not(.cta){border:0;background:none;color:#87edae;font-size:13px;padding:14px 0 0}
+#msg{display:block;color:#ffd495;font-size:13px;margin-bottom:12px}#msg:empty{display:none}
 </style></head>
 <body><header><a href="/az/"><img src="/assets/wordmark.webp" alt="OXINVO"></a><span>İdarəetmə</span><button type="button" id="logout" hidden>Çıxış</button></header>
-<main><section id="gate"><h2 id="title">Giriş yoxlanılır…</h2><p id="hint" role="status"></p><a class="cta" id="signin" hidden href="/az/?account=login&amp;next=admin">Daxil ol</a></section>
+<main><section id="gate"><img src="/assets/emblem.webp" alt=""><h2 id="title">Giriş yoxlanılır…</h2><p id="hint" role="status"></p><form id="signin" hidden>
+<label>İstifadəçi adı<input id="username" autocomplete="username" value="admin" required maxlength="32"></label>
+<label id="otpLabel" hidden>E-poçta gələn kod<input id="otp" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" disabled required></label>
+<label><span id="pwLabel">Şifrə</span><input id="pw" type="password" required maxlength="128" autocomplete="current-password"></label>
+<div role="alert" id="msg"></div>
+<button class="cta" id="submitBtn">Daxil ol</button>
+<button type="button" id="setup">İlk giriş və ya şifrəni unutmuşam</button>
+<button type="button" id="back" hidden>Girişə qayıt</button></form></section>
 <div hidden id="dash"><div class="line"><h1>İstifadəçilər</h1><button id="reload">Yenilə ↻</button></div>
 <div class="metrics"><div><span>Bütün hesablar</span><b id="members">—</b></div><div><span>Son 24 saatda yeni</span><b id="recent">—</b></div><div><span>Açıq sessiyalı hesablar</span><b id="active">—</b></div><div><span>Yeni müraciətlər</span><b id="waiting">—</b></div></div>
 <section><h2>Hesablar və müraciətlər</h2><div class="tools"><nav><button aria-pressed="true" id="all">Hamısı</button><button aria-pressed="false" id="pending">Gözləyənlər</button></nav><input type="search" maxlength="60" id="search" placeholder="Ad, istifadəçi adı və ya ID" aria-label="Axtarış"></div>
@@ -16,6 +30,44 @@
 const el=id=>document.getElementById(id)
 let page=0, pending=false, seq=0, timer
 const post=data=>fetch('/api/auth',{method:'POST',headers:{'Content-Type':'application/json','X-OX':'1'},body:JSON.stringify(data)})
+let ticket='',busy=false
+function mode(value){
+ ticket=value
+ const setup=!!value
+ el('otpLabel').hidden=el('otp').disabled=!setup
+ el('back').hidden=!setup
+ el('pwLabel').textContent=setup?'Yeni şifrə (ən azı 12 simvol)':'Şifrə'
+ el('pw').autocomplete=setup?'new-password':'current-password'
+ el('pw').minLength=setup?12:1
+ el('pw').value=el('otp').value=el('msg').textContent=''
+ el('submitBtn').textContent=setup?'Şifrəni yadda saxla':'Daxil ol'
+ el('setup').textContent=setup?'Kodu yenidən göndər':'İlk giriş və ya şifrəni unutmuşam'
+ el('title').textContent=setup?'Admin şifrəsini təyin et':'Admin girişi'
+ el('hint').textContent=setup?'Admin e-poçtuna göndərilən 6 rəqəmli kodu 5 dəqiqə ərzində daxil et.':'OXINVO idarəetmə paneli'
+}
+async function submitAdmin(action){
+ if(busy)return
+ busy=true
+ for(const b of el('signin').querySelectorAll('button'))b.disabled=true
+ el('msg').textContent=action==='adminSend'?'Kod göndərilir…':'Yoxlanılır…'
+ try{
+  const data={action,username:el('username').value.trim()}
+  if(action!=='adminSend')data.password=el('pw').value
+  if(action==='adminSet')Object.assign(data,{ticket,code:el('otp').value})
+  const r=await post(data),v=await r.json()
+  if(!r.ok){
+   el('msg').textContent=({login:'İstifadəçi adı və ya şifrə yanlışdır. İlk giriş üçün aşağıdakı düymə ilə şifrə yarat.',badcode:'Kod səhvdir və ya vaxtı bitib.',weak:'Ən azı 12 simvolluq admin şifrəsi seç.',wait:'Yeni kod üçün 60 saniyə gözlə.',delivery:'Kod göndərilmədi. E-poçt xidmətini yoxla.'})[v.error]||(r.status===429?'Çox cəhd olunub. Bir qədər sonra yenidən sına.':'Xidmətə qoşulmaq alınmadı.')
+   return
+  }
+  if(action==='adminSend'){mode(v.ticket);el('otp').focus()}
+  else if(action==='adminSet'){mode('');el('hint').textContent='Şifrə saxlanıldı. Yeni şifrə ilə daxil ol.';el('pw').focus()}
+  else{mode('');await load()}
+ }catch{el('msg').textContent='Bağlantını yoxlayıb yenidən sına.'}
+ finally{busy=false;for(const b of el('signin').querySelectorAll('button'))b.disabled=false}
+}
+el('setup').onclick=()=>submitAdmin('adminSend')
+el('back').onclick=()=>mode('')
+el('signin').onsubmit=e=>{e.preventDefault();submitAdmin(ticket?'adminSet':'adminLogin')}
 function cell(row,text){
  const node=row.insertCell()
  node.textContent=text
@@ -33,7 +85,7 @@ async function load(){
   const r=await fetch('/api/auth?'+query,{cache:'no-store'})
   if(id!==seq)return
   el('logout').hidden=r.status===401
-  if(r.status===401)return gate('Admin girişi','Davam etmək üçün OXINVO hesabınıza daxil olun.',true)
+  if(r.status===401)return gate('Admin girişi','OXINVO idarəetmə paneli',true)
   if(r.status===403)return gate('Giriş məhduddur','Bu hesabın admin hüququ yoxdur. Başqa hesabla daxil olmaq üçün çıxış edin.',false)
   if(!r.ok)throw Error()
   const {stats,members,more}=await r.json()
@@ -74,8 +126,8 @@ el('search').oninput=()=>{clearTimeout(timer);timer=setTimeout(()=>filter(pendin
 el('all').onclick=()=>filter(false);el('pending').onclick=()=>filter(true)
 el('prev').onclick=()=>{if(page)page--;load()};el('next').onclick=()=>{page++;load()}
 el('reload').onclick=load
-el('logout').onclick=async()=>{try{if((await post({action:'logout'})).ok)location.replace('/admin');else throw Error()}catch{alert('Çıxış alınmadı. Yenidən sınayın.')}}
+el('logout').onclick=async()=>{try{if((await post({action:'adminLogout'})).ok)location.replace('/admin');else throw Error()}catch{alert('Çıxış alınmadı. Yenidən sınayın.')}}
 addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
-document.addEventListener('visibilitychange',()=>{if(document.hidden){seq++;gate('Giriş yoxlanılır…','',false)}else load()})
+document.addEventListener('visibilitychange',()=>{if(!el('signin').hidden)return;if(document.hidden){seq++;gate('Giriş yoxlanılır…','',false)}else load()})
 load()
 </script></body></html>

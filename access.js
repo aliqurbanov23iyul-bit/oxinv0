@@ -11,7 +11,7 @@
  names:t('Ad və soyadınızı hərflərlə yazın.','Ad ve soyadınızı harflerle yazın.','Enter your first and last name using letters.'),
  external:t('Bu ünvanla e-poçt formasından istifadə edin.','Bu adresle e-posta formunu kullanın.','Use the email form for this address.'),
  email:t('E-poçt ünvanını yoxlayın.','E-posta adresini kontrol edin.','Check your email address.'),
- weak:t('Şifrə 12–128 simvoldan ibarət olmalıdır.','Şifre 12–128 karakter olmalı.','Use 12–128 characters for your password.'),
+ weak:t('Şifrə 8–128 simvoldan ibarət olmalıdır.','Şifre 8–128 karakter olmalı.','Use 8–128 characters for your password.'),
  badcode:t('Kod səhvdir və ya vaxtı bitib.','Kod hatalı veya süresi dolmuş.','Invalid or expired code.'),
  login:t('E-poçt və ya şifrə yanlışdır.','E-posta veya şifre hatalı.','Incorrect email or password.'),
  wait:t('Yeni kod üçün 60 saniyə gözləyin.','Yeni kod için 60 saniye bekleyin.','Wait 60 seconds before requesting a new code.'),
@@ -163,8 +163,8 @@
   if(check()&&reg)info.querySelector('p').textContent=t('Kodu 5 dəqiqə ərzində daxil edin. Hesabınız varsa, daxil olun.','Kodu 5 dakika içinde girin. Hesabınız varsa giriş yapın.','Enter the code within 5 minutes. Already registered? Sign in.')
   if(mode==='change')passField.querySelector('span').textContent=t('Yeni şifrə','Yeni şifre','New password')
   else passField.querySelector('span').textContent=pass.getAttribute('aria-label')
-  pass.autocomplete=login?'current-password':'new-password';pass.minLength=login?1:12
-  pass.placeholder=login?'••••••••':t('Ən azı 12 simvol','En az 12 karakter','12 characters or more')
+  pass.autocomplete=login?'current-password':'new-password';pass.minLength=login?1:8
+  pass.placeholder=login?'••••••••':t('Ən azı 8 simvol','En az 8 karakter','8 characters or more')
   codeField.hidden=code.disabled=!check();remember.hidden=!login
   main.textContent=account?start:login?loginText:check()?(reg?OX.t('ui.sign.up.339'):t('Şifrəni yenilə','Şifreyi yenile','Update password')):sendCode
   forgot.hidden=signup||mode==='reset';forgot.textContent=account?logout:forgotText
@@ -200,7 +200,7 @@
    if(mode==='signup'){
     const invalid=[first,last].find(el=>!/^\p{L}[\p{L}\p{M} .’'‐-]{0,59}$/u.test(el.value.normalize('NFC').trim()))
     if(invalid){invalid.focus();return message(words.names)}
-    if(!pass.value.trim()||pass.value.length<12){pass.focus();return message(words.weak)}
+    if(!pass.value.trim()||Array.from(pass.value).length<8){pass.focus();return message(words.weak)}
    }
    if(mode==='signup'||mode==='reset')return send(v)
    const result=await api({action:check()?'verify':'login',email:mailInput.value,password:pass.value,firstName:first.value.trim(),lastName:last.value.trim(),remember:mode==='login'&&remember.querySelector('input').checked,purpose:reset()?'reset':'signup',ticket,code:code.value})

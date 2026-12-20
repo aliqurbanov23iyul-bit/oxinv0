@@ -32,6 +32,8 @@ CREATE TABLE IF NOT EXISTS ox_account_requests(
  uid uuid PRIMARY KEY REFERENCES ox_login_users(id) ON DELETE CASCADE,
  state text NOT NULL DEFAULT 'pending' CHECK (state IN ('pending','reviewed')),
  requested_at timestamptz NOT NULL DEFAULT now(), reviewed_at timestamptz);
+CREATE TABLE IF NOT EXISTS ox_admin_access(
+ owner_key text PRIMARY KEY, password_hash text NOT NULL, session_digest text, expires timestamptz);
 CREATE TABLE IF NOT EXISTS ox_login_codes(
  email text PRIMARY KEY, purpose text NOT NULL, digest text NOT NULL, tries int NOT NULL DEFAULT 0,
  issued timestamptz NOT NULL DEFAULT now());
@@ -71,7 +73,8 @@ const templates={
  en:['Your OXINVO registration code','Your OXINVO password reset code','Your verification code','To complete your OXINVO registration,','To reset your password,','enter this code.','This code expires in 5 minutes.','Never share this code.','If you did not request this code,','ignore this email.','Privacy policy']
 }
 async function send(email,code,lang,reset){
- const t=templates[lang],subject=t[reset?1:0],lines=[t[2],t[reset?4:3],t[5],code,...t.slice(6,10),'© 2026 OXINVO',t[10]]
+ const t=templates[lang],subject=reset==='admin'?'OXINVO · Admin şifrəsi':t[reset?1:0],lines=[t[2],t[reset?4:3],t[5],code,...t.slice(6,10),'© 2026 OXINVO',t[10]]
+ if(reset==='admin')lines[1]='Admin panelinin şifrəsini təyin etmək üçün'
  let html=readFileSync(process.cwd()+'/mail/verify.html','utf8')
  html=html.replace('{{lang}}',lang).replaceAll('{{subject}}',subject).replace(/{{row(\d+)}}/g,(_,n)=>lines[n])
  const body={from:'OXINVO <noreply@oxinvo.com>',to:[email],subject,html,text:lines.slice(0,8).join('\n'),
@@ -80,6 +83,8 @@ async function send(email,code,lang,reset){
  if(!r.ok){console.error('auth: mail provider',r.status);fail('delivery',502)}
 }
 async function start(email,purpose,lang,ip){
+ const target=email
+ if(purpose==='admin')email='admin:'+hash(target)
  await limit('sendip'+ip,12,3600)
  await limit('sendto'+email,6,3600)
  await limit('mail-total',85,86400)
@@ -89,8 +94,8 @@ async function start(email,purpose,lang,ip){
  WHERE ox_login_codes.issued<=now()-interval '60 seconds' RETURNING email`,[email,purpose,digest])
  if(!r.rowCount)fail('wait',429)
  const exists=(await pool.query('SELECT 1 FROM ox_login_users WHERE email=$1',[email])).rowCount
- if(Boolean(exists)===(purpose==='reset')){
-  try{await send(email,code,lang,purpose==='reset')}
+ if(purpose==='admin'||Boolean(exists)===(purpose==='reset')){
+  try{await send(target,code,lang,purpose==='admin'?'admin':purpose==='reset')}
   catch(e){await pool.query('DELETE FROM ox_login_codes WHERE email=$1 AND digest=$2',[email,digest]);fail('delivery',502)}
  }
  return {ticket}
@@ -107,7 +112,7 @@ async function finish(email,purpose,b){
  if(!/^\d{6}$/.test(clean(b.code))||!/^\w{64}$/.test(clean(b.ticket)))fail('badcode')
  const pair=purpose==='signup'?names(b):[]
  const pw=clean(b.password)
- if(pw.length<12||pw.length>128||!pw.trim())fail('weak')
+ if(Array.from(pw).length<8||pw.length>128||!pw.trim())fail('weak')
  const digest=hash(b.ticket+b.code)
  const hit=await pool.query(`UPDATE ox_login_codes SET tries=tries+1 WHERE email=$1 AND purpose=$2 AND tries<5
  AND issued>now()-interval '5 minutes' RETURNING digest`,[email,purpose])
@@ -190,6 +195,13 @@ module.exports=async(req,res)=>{
  const reply=(obj,status=200)=>res.status(status).json(obj)
  const cookies=Object.fromEntries((req.headers.cookie||'').split(/; */).map(s=>s.split('=')))
  const old=hash(cookies[cookieName]||'')
+ const owner=emailOf(env.OX_ADMIN_EMAIL)
+ const enabled=valid(owner)&&env.VERCEL_ENV==='production'
+ const adminKey='admin:'+hash(owner),adminCookie='__Host-oxadmin'
+ const adminToken=hash(cookies[adminCookie]||'')
+ const authorize=async()=>{
+  if(!enabled||!cookies[adminCookie]||!(await pool.query('SELECT 1 FROM ox_admin_access WHERE owner_key=$1 AND session_digest=$2 AND expires>now()',[adminKey,adminToken])).rowCount)fail('denied',401)
+ }
  const cookie=(name,value,ttl)=>name+'='+value+'; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age='+ttl
  try{
   if(req.method==='GET'){
@@ -199,11 +211,11 @@ module.exports=async(req,res)=>{
     return reply({client:env.GOOGLE_CLIENT_ID||'',nonce})
    }
    await init()
-   const u=await current(old)
    if(req.query.action==='admin'){
-    if(!u?.admin)fail('denied',u?403:401)
+    await authorize()
     return reply(await dashboard(req))
    }
+   const u=await current(old)
    return reply({user:u||null,mail:!!env.RESEND_API_KEY,google:!!env.GOOGLE_CLIENT_ID})
   }
   if(req.method!=='POST'||!['https://www.oxinvo.com','https://oxinvo.com'].includes(req.headers.origin)||req.headers['x-ox']!=='1'||!req.headers['content-type']?.startsWith('application/json'))return reply({error:'denied'},403)
@@ -214,6 +226,43 @@ module.exports=async(req,res)=>{
   await limit('ip'+ip,50,600)
   if(randomInt(10)===0)await pool.query("DELETE FROM ox_login_limits WHERE expires<now();DELETE FROM ox_login_codes WHERE issued<now()-interval '5 minutes';DELETE FROM ox_login_sessions WHERE expires<now()")
   const {action,purpose}=b
+  if(action==='adminLogout'){
+   await pool.query('UPDATE ox_admin_access SET session_digest=NULL,expires=NULL WHERE owner_key=$1 AND session_digest=$2',[adminKey,adminToken])
+   res.setHeader('Set-Cookie',cookie(adminCookie,'',0))
+   return reply({ok:true})
+  }
+  if(['adminSend','adminSet','adminLogin'].includes(action)){
+   if(!enabled)fail('service',503)
+   if(b.username!=='admin')fail('login',401)
+   if(action==='adminSend')return reply(await start(owner,'admin','az',ip))
+   const pw=clean(b.password)
+   if(action==='adminSet'){
+    if(Array.from(pw.trim()).length<12||pw.length>128)fail('weak')
+    if(!/^[0-9]{6}$/.test(clean(b.code))||!/^[a-f0-9]{64}$/.test(clean(b.ticket)))fail('badcode')
+    const digest=hash(b.ticket+b.code)
+    const hit=await pool.query("UPDATE ox_login_codes SET tries=tries+1 WHERE email=$1 AND purpose='admin' AND tries<5 AND issued>now()-interval '5 minutes' RETURNING digest",[adminKey])
+    if(!hit.rowCount||!same(hit.rows[0].digest,digest))fail('badcode')
+    const salt=random(),stored=salt+':'+(await passwordKey(pw,salt)).toString('hex')
+    await transaction(async c=>{
+     const used=await c.query("DELETE FROM ox_login_codes WHERE email=$1 AND purpose='admin' AND digest=$2 AND issued>now()-interval '5 minutes' RETURNING email",[adminKey,digest])
+     if(!used.rowCount)fail('badcode')
+     await c.query('INSERT INTO ox_admin_access(owner_key,password_hash) VALUES($1,$2) ON CONFLICT(owner_key) DO UPDATE SET password_hash=excluded.password_hash,session_digest=NULL,expires=NULL',[adminKey,stored])
+    })
+    return reply({ok:true})
+   }
+   await limit('adminLogin'+ip,6,900)
+   await limit('adminAll',60,900)
+   if(!pw||pw.length>128)fail('login',401)
+   const stored=(await pool.query('SELECT password_hash FROM ox_admin_access WHERE owner_key=$1',[adminKey])).rows[0]?.password_hash
+   const [salt,digest]=(stored||random()+':').split(':')
+   const candidate=(await passwordKey(pw,salt)).toString('hex')
+   if(!digest||!same(digest,candidate))fail('login',401)
+   const token=random(),ttl=14400
+   const ok=await pool.query("UPDATE ox_admin_access SET session_digest=$1,expires=now()+$2*interval '1 second' WHERE owner_key=$3 AND password_hash=$4 RETURNING owner_key",[hash(token),ttl,adminKey,stored])
+   if(!ok.rowCount)fail('login',401)
+   res.setHeader('Set-Cookie',cookie(adminCookie,token,ttl))
+   return reply({ok:true})
+  }
   if(action==='logout'||action==='delete'){
    if(action==='delete'){
     if(b.confirm!=='delete')fail('invalid')
@@ -223,16 +272,16 @@ module.exports=async(req,res)=>{
    return reply({ok:true})
   }
   if(['profile','request','review'].includes(action)){
-   const member=await current(old)
-   if(!member)fail('login',401)
    if(action==='review'){
-    if(!member.admin)fail('denied',403)
+    await authorize()
     if(!/^\d{8,16}$/.test(clean(b.number)))fail('invalid')
     const r=await pool.query(`UPDATE ox_account_requests SET state='reviewed',reviewed_at=now()
      WHERE uid=(SELECT id FROM ox_login_users WHERE member_no=$1) AND state='pending' RETURNING uid`,[b.number])
     if(!r.rowCount)fail('invalid',409)
     return reply({ok:true})
    }
+   const member=await current(old)
+   if(!member)fail('login',401)
    if(action==='request'){
     if(!member.firstName||!member.lastName)fail('names')
     if(b.withdraw===true)await pool.query('DELETE FROM ox_account_requests WHERE uid=$1',[member.id])
