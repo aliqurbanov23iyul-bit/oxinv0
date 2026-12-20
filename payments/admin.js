@@ -273,7 +273,10 @@ function Record({ r, w, lang, decide, busy }) {
     w[answer]
   )) : /* @__PURE__ */ React.createElement("div", { className: "pm-flex" }, r.status === "pending" && /* @__PURE__ */ React.createElement("button", { className: "outline", disabled: busy, onClick: () => decide("under_review") }, w.review), /* @__PURE__ */ React.createElement("button", { className: "outline danger", onClick: () => set("rejected") }, w.reject), /* @__PURE__ */ React.createElement("button", { className: "primary", onClick: () => set("approved") }, w.approve))));
 }
-function PaymentAdmin({ id, en, go, Dialog }) {
+function PaymentAdmin(props) {
+  return props.id === "withdrawals" ? /* @__PURE__ */ React.createElement(ReturnAdmin, { ...props }) : /* @__PURE__ */ React.createElement(PaymentCatalog, { ...props });
+}
+function PaymentCatalog({ id, en, go, Dialog }) {
   const pageType = {
     methods: "manage",
     transactions: "records",
@@ -421,7 +424,7 @@ function PaymentAdmin({ id, en, go, Dialog }) {
     },
     "＋ ",
     w.add
-  ))), /* @__PURE__ */ React.createElement("div", { className: "pm-summary" }, /* @__PURE__ */ React.createElement("span", null, view === "manage" ? w.card : w.mode), view === "manage" && data ? data.configured ? "•••• " + data.last4 : w.offline : w.safe, view === "manage" && data && /* @__PURE__ */ React.createElement("small", null, list.filter((m) => m.enabled).length, " / ", list.length, " ", w.active, "　·", list.filter((m) => m.recommended && m.enabled).length, " ", w.featured)), !editor && !record && !preview && noticeBox, notice && /* @__PURE__ */ React.createElement("div", { role: "status", className: "pm-flash" }, notice), !data && !err && /* @__PURE__ */ React.createElement("div", { className: "panel pad" }, w.loading), view === "manage" && data?.wallets && /* @__PURE__ */ React.createElement(WalletDirectory, { ...{ data, pick, busy, run, w } }), ["manage", "records"].includes(view) && /* @__PURE__ */ React.createElement("div", { className: "panel pm-panel" }, /* @__PURE__ */ React.createElement("div", { className: "pm-bar pm-tools" }, /* @__PURE__ */ React.createElement("label", { className: "pm-search" }, /* @__PURE__ */ React.createElement(Search, null), /* @__PURE__ */ React.createElement(
+  ))), /* @__PURE__ */ React.createElement("div", { className: "pm-summary" }, /* @__PURE__ */ React.createElement("span", null, view === "manage" ? w.card : w.mode), view === "manage" && data ? data.configured ? "•••• " + data.last4 : w.offline : w.safe, view === "manage" && data && /* @__PURE__ */ React.createElement("small", null, list.filter((m) => data.configured && m.enabled).length, " / ", list.length, " ", w.active, "　·", list.filter((m) => data.configured && m.recommended && m.enabled).length, " ", w.featured)), !editor && !record && !preview && noticeBox, notice && /* @__PURE__ */ React.createElement("div", { role: "status", className: "pm-flash" }, notice), !data && !err && /* @__PURE__ */ React.createElement("div", { className: "panel pad" }, w.loading), view === "manage" && data && !data.configured && /* @__PURE__ */ React.createElement("section", { className: "panel pad stack" }, /* @__PURE__ */ React.createElement("strong", null, "AZN · ", w.card), /* @__PURE__ */ React.createElement("p", null, pick("Qəbul kartı və ya alıcı adı serverdə yoxdur, yaxud format yanlışdır. Kart üsulu istifadəçilərə göstərilmir.", "Alıcı kartı ve adı sunucuda doğrulanmadı. Kart yöntemi gizli.", "Recipient configuration is missing or invalid. Card transfers are hidden."))), view === "manage" && data?.wallets && /* @__PURE__ */ React.createElement(WalletDirectory, { ...{ data, pick, busy, run, w } }), ["manage", "records"].includes(view) && /* @__PURE__ */ React.createElement("div", { className: "panel pm-panel" }, /* @__PURE__ */ React.createElement("div", { className: "pm-bar pm-tools" }, /* @__PURE__ */ React.createElement("label", { className: "pm-search" }, /* @__PURE__ */ React.createElement(Search, null), /* @__PURE__ */ React.createElement(
     "input",
     {
       type: "search",
@@ -551,6 +554,59 @@ function WalletDirectory({ data, pick: t, busy, run, w }) {
     edit(m);
     e.currentTarget.closest(".wallet-dir").scrollIntoView({ block: "start" });
   } }, /* @__PURE__ */ React.createElement("img", { width: "32", height: "32", src: OXPay.source(m.logo), alt: "" }), /* @__PURE__ */ React.createElement("span", null, /* @__PURE__ */ React.createElement("strong", null, m.asset, " · ", m.network), /* @__PURE__ */ React.createElement("small", null, m.address ? m.address.slice(0, 6) + "…" + m.address.slice(-4) : t("Ünvan əlavə et", "Adres ekle", "Add address"))), m.visible ? /* @__PURE__ */ React.createElement("b", { className: "green" }, shown) : /* @__PURE__ */ React.createElement(Next, null)))), !rows.length && /* @__PURE__ */ React.createElement("p", null, w.empty));
+}
+function ReturnAdmin({ en, Dialog }) {
+  const [lang, L] = useState(en ? "en" : "az"), [status, F] = useState(""), [page, P] = useState(0);
+  const [data, D] = useState(null), [error, E] = useState(""), [rev, R] = useState(0);
+  const [current, C] = useState(null), [busy, B] = useState(false), [reference, H] = useState(""), [decision, A] = useState("");
+  const w = OXPay.words((az, tr, eng) => ({ az, tr, en: eng })[lang]);
+  const t = (az, tr, eng) => ({ az, tr, en: eng })[lang];
+  const states = ["pending", "review", "paid", "rejected", "cancelled"];
+  useEffect(() => L(en ? "en" : "az"), [en]);
+  useEffect(() => {
+    let stopped = false;
+    D(null);
+    E("");
+    OXPay.api("returnQueue", { page, status }).then((v) => {
+      if (!stopped) D(v);
+    }).catch((e) => {
+      if (stopped) return;
+      if (e.status === 401 || e.status === 403) return location.reload();
+      E(e.code || "service");
+    });
+    return () => {
+      stopped = true;
+    };
+  }, [status, page, rev]);
+  const close = () => {
+    if (!busy) {
+      C(null);
+      A("");
+      E("");
+      H("");
+    }
+  };
+  const reload = () => R((n) => n + 1);
+  async function move(next) {
+    if (busy) return;
+    B(true);
+    E("");
+    try {
+      await OXPay.post("returnDecision", { id: current.id, status: next, ...next === "paid" ? { reference: reference.trim() } : {} });
+      close();
+      P(0);
+      reload();
+    } catch (e) {
+      E(e.code || "service");
+    } finally {
+      B(false);
+    }
+  }
+  const failure = error && /* @__PURE__ */ React.createElement("div", { role: "alert", className: "pm-alert" }, error === "duplicate" ? t("Bank ID-si artıq istifadə edilib", "İşlem numarası kullanıldı", "Reference already used") : w[error] || w.service);
+  return /* @__PURE__ */ React.createElement("div", { className: "pm-admin stack", lang }, /* @__PURE__ */ React.createElement("div", { className: "pm-bar" }, /* @__PURE__ */ React.createElement("div", { className: "pm-chips" }, ["", ...states].map((s) => /* @__PURE__ */ React.createElement("button", { key: s, "aria-pressed": s === status, onClick: () => {
+    P(0);
+    F(s);
+  } }, s ? w[s] : t("Hamısı", "Tümü", "All")))), /* @__PURE__ */ React.createElement("div", { className: "pm-flex" }, /* @__PURE__ */ React.createElement("select", { "aria-label": "AZ / TR / EN", value: lang, onChange: (e) => L(e.target.value) }, langs.map((l) => /* @__PURE__ */ React.createElement("option", { key: l, value: l }, l.toUpperCase()))), /* @__PURE__ */ React.createElement("button", { className: "outline", "aria-label": w.refreshList, onClick: reload }, /* @__PURE__ */ React.createElement(Refresh, null)))), /* @__PURE__ */ React.createElement("section", { className: "panel stack pad" }, /* @__PURE__ */ React.createElement("h2", null, w.withdraw, " · AZN"), !current && failure, !data && !error && /* @__PURE__ */ React.createElement("p", { role: "status" }, w.loading), data && !data.items.length && /* @__PURE__ */ React.createElement("p", null, w.returnNone), data?.items.map((r) => /* @__PURE__ */ React.createElement("button", { key: r.id, className: "pm-return-row", onClick: () => C(r) }, /* @__PURE__ */ React.createElement("span", null, /* @__PURE__ */ React.createElement("strong", null, OXPay.money(r.cents)), /* @__PURE__ */ React.createElement("small", null, " ID ", r.memberNo)), /* @__PURE__ */ React.createElement("span", null, date(r.created, lang), /* @__PURE__ */ React.createElement("small", null, " #", r.id.slice(0, 8))), /* @__PURE__ */ React.createElement(Status, { w, name: r.status }), /* @__PURE__ */ React.createElement(Next, null))), (page > 0 || data?.more) && /* @__PURE__ */ React.createElement("div", { className: "between" }, /* @__PURE__ */ React.createElement("button", { className: "outline", disabled: !page, onClick: () => P(page - 1) }, w.prev), page + 1, /* @__PURE__ */ React.createElement("button", { className: "outline", disabled: !data?.more, onClick: () => P(page + 1) }, w.more))), current && /* @__PURE__ */ React.createElement(Dialog, { close, title: w.withdraw + " · " + OXPay.money(current.cents) }, /* @__PURE__ */ React.createElement("div", { className: "pm-admin pm-record stack" }, /* @__PURE__ */ React.createElement("div", { className: "between" }, /* @__PURE__ */ React.createElement("b", null, "ID ", current.memberNo), /* @__PURE__ */ React.createElement(Status, { w, name: current.status })), /* @__PURE__ */ React.createElement("small", null, w.code, " · ", date(current.created, lang)), /* @__PURE__ */ React.createElement("code", null, current.id), /* @__PURE__ */ React.createElement("small", null, w.sourceCredit, " · ", OXPay.money(current.funded), " · ", date(current.credited_at, lang)), /* @__PURE__ */ React.createElement("code", null, current.credit), failure, ["pending", "review"].includes(current.status) && /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("p", null, w.returnWarning), decision === "paid" && /* @__PURE__ */ React.createElement("label", null, w.returnRef, /* @__PURE__ */ React.createElement("input", { value: reference, onChange: (e) => H(e.target.value), autoComplete: "off", maxLength: 64 })), decision ? /* @__PURE__ */ React.createElement("div", { className: "pm-flex" }, /* @__PURE__ */ React.createElement("button", { className: "outline", disabled: busy, onClick: () => A("") }, w.prev), /* @__PURE__ */ React.createElement("button", { className: "primary", "data-confirm": decision, disabled: busy || decision === "paid" && !/^[A-Za-z0-9_-]{5,64}$/.test(reference.trim()), onClick: () => move(decision) }, decision === "paid" ? w.returnPaid : w.returnReject)) : /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("button", { className: "primary", disabled: busy, onClick: () => current.status === "pending" ? move("review") : A("paid") }, current.status === "pending" ? w.returnReview : w.returnPaid), /* @__PURE__ */ React.createElement("button", { className: "outline", disabled: busy, onClick: () => A("rejected") }, w.returnReject))))));
 }
 export {
   PaymentAdmin

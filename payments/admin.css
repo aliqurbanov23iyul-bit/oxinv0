@@ -636,3 +636,9 @@
 .wallet-form label input:not([type=checkbox]){display:block;width:100%;margin-top:7px;font-family:monospace}
 .wallet-form input[type=checkbox]{width:20px;height:20px;accent-color:var(--green)}
 @media(prefers-reduced-motion:reduce){.wallet-dir .wallet-option{transition:none}}
+.pm-admin .pm-return-row{display:grid;align-items:center;text-align:left;grid-template-columns:1fr 1fr auto auto;border-bottom:1px solid var(--line);gap:14px;padding:14px 4px}
+.pm-return-row small{display:block;margin-top:5px}
+.pm-return-row:hover{background:var(--soft)}
+.pm-status.pm-paid{color:#2ccd8b}.pm-status.pm-review{color:#dfac54}
+.pm-record code{overflow-wrap:anywhere}
+@media(max-width:720px){.pm-admin .pm-return-row{grid-template-columns:1fr auto}.pm-return-row>span:nth-child(2){grid-row:2}.pm-return-row svg{justify-self:end}}

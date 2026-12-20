@@ -885,3 +885,16 @@ dialog:has(#ox-pay) #details {
 @media(max-width:420px){.op-wallet-item{display:grid;grid-template-columns:38px 1fr;gap:4px 10px}.op-wallet-item .op-logo{grid-row:span 2}.op-wallet-item code{margin-left:0}}
 .op-wallet-list{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:0 18px}
 .op-wallet-list p{grid-column:1/-1}
+#ox-return,.return-form,.return-item,.return-summary{display:grid;gap:12px;min-width:0}
+#ox-return{padding-block:16px}
+.return-summary,.return-item{border:1px solid var(--op-border,#ffffff1c);padding:16px;border-radius:16px}
+.return-summary{background:linear-gradient(116deg,#113529,#15251e);color:#e5fff0}
+.return-summary strong{font-size:28px;letter-spacing:-.04em}
+.return-summary div{font-size:13px;color:#8beab9}
+.return-form select{width:100%;margin-top:8px;border:1px solid #ffffff24;background:#202423;color:#fff;padding:10px;border-radius:10px;min-height:44px}
+#ox-return p,#ox-return small{color:var(--muted,#a2b4ac);font-size:13px;line-height:1.5;margin:0}
+#ox-return .op-link{min-height:40px}
+.return-head{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.op-status.op-paid{color:#45df99}.op-status.op-review{color:#ffcb74}
+#ox-return .op-main:disabled{opacity:.45}
+@media(max-width:480px){.op-nav button{padding-inline:6px!important;font-size:12px!important;min-width:0}.op-nav button .ico{display:none}}

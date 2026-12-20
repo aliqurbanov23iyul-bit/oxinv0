@@ -4,7 +4,9 @@ const { connect, identity, fail } = require('./_payments/db')
 const { catalog, change, favorite, id, parse } = require('./_payments/catalog')
 const requests = require('./_payments/requests')
 const {createHash}=require('node:crypto')
+const returns = require('./_payments/returns')
 const adminActions = new Set([
+  'returnQueue','returnDecision',
   'manage',
   'wallet',
   'save',
@@ -45,10 +47,14 @@ module.exports = async (req, res) => {
         case 'catalog':
         case 'manage':
           return reply(await catalog(pool, user, admin))
-        case 'balance': {
-          const result=await pool.query('SELECT COALESCE(sum(cents),0)::text AS cents FROM ox_azn_credits WHERE uid=$1',[user.id])
-          return reply({currency:'AZN',cents:result.rows[0].cents})
-        }
+        case 'balance':
+          return reply(await returns.balance(pool,user))
+        case 'returnQueue':
+        case 'myReturns':
+          return reply(await returns.list(pool,admin?null:user,b))
+        case 'statement':
+          await requests.expire(pool)
+          return reply(await returns.statement(pool,user,b))
         case 'history':
         case 'records':
           return reply(await requests.history(pool, admin ? null : user, b))
@@ -75,6 +81,11 @@ module.exports = async (req, res) => {
           fail('invalid')
       }
     switch (action) {
+      case 'withdraw':
+        return reply(await returns.submit(user,b))
+      case 'cancelReturn':
+      case 'returnDecision':
+        return reply(await returns.move(admin?null:user,b))
       case 'wallet':
         await require('./_payments/wallets').saveWallet(b,require('./_payments/catalog').networks)
         return reply(await catalog(pool,user,true))

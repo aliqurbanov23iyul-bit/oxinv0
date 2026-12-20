@@ -66,12 +66,7 @@ function payments(key) {
       .join('') +
     '</div>'
   if (key === 'history' || key === 'deposit') return '<div class="op-scope" id="ox-pay"></div>'
-  if (key === 'withdraw')
-    return (
-      head +
-      intro('withdraw', OX.t('ui.withdrawals.disabled'), OX.t('ui.virtual.units.have.no.cash')) +
-      link('history', OX.t('ui.payment.history'), 'history')
-    )
+  if (key === 'withdraw') return head+'<div class="op-scope" id="ox-return"></div>'
   if (key === 'transfer')
     return (
       head +
@@ -436,6 +431,7 @@ function openPanel(key, push = true, opener = document.activeElement) {
     input?.select()
   }
   if (key === 'deposit' || key === 'history') checkout.mount(key)
+  if (key === 'withdraw') mountReturns()
   if (key === 'avatar') setupCrop()
   if (key === 'duration') setupDuration()
   if (key === 'stop') {

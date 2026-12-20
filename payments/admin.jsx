@@ -405,7 +405,8 @@ function Record({ r, w, lang, decide, busy }) {
     </div>
   )
 }
-export function PaymentAdmin({ id, en, go, Dialog }) {
+export function PaymentAdmin(props){return props.id==='withdrawals'?<ReturnAdmin {...props}/>:<PaymentCatalog {...props}/>}
+function PaymentCatalog({ id, en, go, Dialog }) {
   const pageType = {
     methods: 'manage',
     transactions: 'records',
@@ -597,8 +598,8 @@ export function PaymentAdmin({ id, en, go, Dialog }) {
         {view==='manage' && data ? (data.configured ? '•••• '+data.last4 : w.offline) : w.safe}
         {view === 'manage' && data && (
           <small>
-            {list.filter((m) => m.enabled).length} / {list.length} {w.active}　·　
-            {list.filter((m) => m.recommended && m.enabled).length} {w.featured}
+            {list.filter((m) => data.configured && m.enabled).length} / {list.length} {w.active}　·　
+            {list.filter((m) => data.configured && m.recommended && m.enabled).length} {w.featured}
           </small>
         )}
       </div>
@@ -609,6 +610,10 @@ export function PaymentAdmin({ id, en, go, Dialog }) {
         </div>
       )}
       {!data && !err && <div className="panel pad">{w.loading}</div>}
+            {view==='manage' && data && !data.configured && <section className="panel pad stack">
+        <strong>AZN · {w.card}</strong>
+        <p>{pick('Qəbul kartı və ya alıcı adı serverdə yoxdur, yaxud format yanlışdır. Kart üsulu istifadəçilərə göstərilmir.','Alıcı kartı ve adı sunucuda doğrulanmadı. Kart yöntemi gizli.','Recipient configuration is missing or invalid. Card transfers are hidden.')}</p>
+      </section>}
       {view==='manage' && data?.wallets && <WalletDirectory {...{data,pick,busy,run,w}}/>}
       {['manage', 'records'].includes(view) && (
         <div className="panel pm-panel">
@@ -847,4 +852,64 @@ function WalletDirectory({data,pick:t,busy,run,w}) {
  {m.visible?<b className="green">{shown}</b>:<Next/>}</button>)}</div>
  {!rows.length&&<p>{w.empty}</p>}
  </section>
+}
+
+function ReturnAdmin({en,Dialog}){
+ const [lang,L]=useState(en?'en':'az'), [status,F]=useState(''), [page,P]=useState(0)
+ const [data,D]=useState(null), [error,E]=useState(''), [rev,R]=useState(0)
+ const [current,C]=useState(null), [busy,B]=useState(false), [reference,H]=useState(''), [decision,A]=useState('')
+ const w=OXPay.words((az,tr,eng)=>({az,tr,en:eng})[lang])
+ const t=(az,tr,eng)=>({az,tr,en:eng})[lang]
+ const states=['pending','review','paid','rejected','cancelled']
+ useEffect(()=>L(en?'en':'az'),[en])
+ useEffect(()=>{
+  let stopped=false
+  D(null);E('')
+  OXPay.api('returnQueue',{page,status}).then(v=>{if(!stopped)D(v)}).catch(e=>{
+   if(stopped)return
+   if(e.status===401||e.status===403)return location.reload()
+   E(e.code||'service')
+  })
+  return ()=>{stopped=true}
+ },[status,page,rev])
+ const close=()=>{if(!busy){C(null);A('');E('');H('')}}
+ const reload=()=>R(n=>n+1)
+ async function move(next){
+  if(busy)return
+  B(true);E('')
+  try{
+   await OXPay.post('returnDecision',{id:current.id,status:next,...(next==='paid'?{reference:reference.trim()}:{})})
+   close();P(0);reload()
+  }catch(e){E(e.code||'service')}
+  finally{B(false)}
+ }
+ const failure=error&&<div role="alert" className="pm-alert">{error==='duplicate'?t('Bank ID-si artıq istifadə edilib','İşlem numarası kullanıldı','Reference already used'):w[error]||w.service}</div>
+ return <div className="pm-admin stack" lang={lang}>
+ <div className="pm-bar"><div className="pm-chips">{['',...states].map(s=><button key={s} aria-pressed={s===status} onClick={()=>{P(0);F(s)}}>{s?w[s]:t('Hamısı','Tümü','All')}</button>)}</div>
+ <div className="pm-flex"><select aria-label="AZ / TR / EN" value={lang} onChange={e=>L(e.target.value)}>{langs.map(l=><option key={l} value={l}>{l.toUpperCase()}</option>)}</select><button className="outline" aria-label={w.refreshList} onClick={reload}><Refresh/></button></div></div>
+ <section className="panel stack pad"><h2>{w.withdraw} · AZN</h2>
+ {!current&&failure}
+ {!data&&!error&&<p role="status">{w.loading}</p>}
+ {data&&!data.items.length&&<p>{w.returnNone}</p>}
+ {data?.items.map(r=><button key={r.id} className="pm-return-row" onClick={()=>C(r)}>
+ <span><strong>{OXPay.money(r.cents)}</strong><small> ID {r.memberNo}</small></span>
+ <span>{date(r.created,lang)}<small> #{r.id.slice(0,8)}</small></span><Status w={w} name={r.status}/><Next/></button>)}
+ {(page>0||data?.more)&&<div className="between"><button className="outline" disabled={!page} onClick={()=>P(page-1)}>{w.prev}</button>{page+1}<button className="outline" disabled={!data?.more} onClick={()=>P(page+1)}>{w.more}</button></div>}
+ </section>
+ {current&&<Dialog close={close} title={w.withdraw+' · '+OXPay.money(current.cents)}>
+ <div className="pm-admin pm-record stack">
+ <div className="between"><b>ID {current.memberNo}</b><Status w={w} name={current.status}/></div>
+ <small>{w.code} · {date(current.created,lang)}</small><code>{current.id}</code>
+ <small>{w.sourceCredit} · {OXPay.money(current.funded)} · {date(current.credited_at,lang)}</small><code>{current.credit}</code>
+ {failure}
+ {['pending','review'].includes(current.status)&&<>
+ <p>{w.returnWarning}</p>
+ {decision==='paid'&&<label>{w.returnRef}<input value={reference} onChange={e=>H(e.target.value)} autoComplete="off" maxLength={64}/></label>}
+ {decision?<div className="pm-flex"><button className="outline" disabled={busy} onClick={()=>A('')}>{w.prev}</button>
+ <button className="primary" data-confirm={decision} disabled={busy||decision==='paid'&&!/^[A-Za-z0-9_-]{5,64}$/.test(reference.trim())} onClick={()=>move(decision)}>{decision==='paid'?w.returnPaid:w.returnReject}</button></div>:
+ <><button className="primary" disabled={busy} onClick={()=>current.status==='pending'?move('review'):A('paid')}>{current.status==='pending'?w.returnReview:w.returnPaid}</button>
+ <button className="outline" disabled={busy} onClick={()=>A('rejected')}>{w.returnReject}</button></>}
+ </>}
+ </div></Dialog>}
+ </div>
 }

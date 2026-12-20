@@ -63,4 +63,25 @@ test('AZN transfer requests', async t=>{
  assert.equal((await api('request',u,{id})).data.credited,true)
  assert.equal((await api('request',u,{id:next})).data.credited,false)
  assert.deepEqual(await balance(),before)
+ await t.test('AZN return reservations and manual settlement',async()=>{
+   const body={credit:id,key:crypto.randomUUID(),cents:1500}
+   const submit=()=>post('withdraw',u,{...body,key:crypto.randomUUID()})
+   const results=await Promise.all([submit(),submit()])
+   assert.deepEqual(results.map(x=>x.status).sort(),[200,409])
+   const pending=results.find(x=>x.status===200).data
+   assert.equal(await azn(),1000)
+   assert.equal((await post('cancelReturn',u,{id:pending.id,status:'cancelled'})).status,200)
+   assert.equal(await azn(),2500)
+   const ret=(await post('withdraw',u,body)).data
+   assert.equal((await post('withdraw',u,body)).data.id,ret.id)
+   const move=(status,reference)=>post('returnDecision',a,{id:ret.id,status,...(reference?{reference}:{})})
+   assert.equal((await api('returnQueue',u)).status,401)
+   assert.equal((await move('paid','RETURN01')).status,409)
+   assert.equal((await move('review')).status,200)
+   assert.equal((await move('paid','RETURN01')).status,200)
+   assert.equal((await move('paid','RETURN02')).status,409)
+   assert.equal(await azn(),1000)
+   assert.equal((await api('statement',u)).data.items.find(r=>r.id===ret.id).status,'paid')
+   assert.deepEqual(await balance(),before)
+ })
 })
