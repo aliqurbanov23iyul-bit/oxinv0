@@ -1,0 +1,149 @@
+// Shared presentation and API vocabulary. The terminal passes its existing oxLabel selector.
+;(() => {
+  const messages = {
+    title: 'Ödənişlər|Ödemeler|Payments',
+    pick: 'Ödəniş üsulunu seçin|Ödeme yöntemi seçin|Choose a payment method',
+    offline:'Köçürmələr hazırda bağlıdır.|Transferler şu an kapalı.|Transfers are currently unavailable.',
+    mode: 'Əl ilə yoxlama|Manuel kontrol|Manual review',
+    recommended: 'Tövsiyə olunanlar|Önerilenler|Recommended',
+    card: 'Bank kartları|Banka kartları|Bank Cards',
+    crypto: 'Kriptovalyutalar|Kripto paralar|Cryptocurrencies',
+    wallet: 'Elektron pul kisələri|Elektronik cüzdanlar|Electronic Wallets',
+    all: 'Bütün üsullar|Tüm yöntemler|All Methods',
+    saved: 'Seçilmişlər|Favoriler|Favorites',
+    star: 'Seçilmişlərə əlavə et|Favorilere ekle|Add to favorites',
+    unstar: 'Seçilmişlərdən çıxar|Favorilerden çıkar|Remove from favorites',
+    search: 'Üsul və ya şəbəkə axtar|Yöntem veya ağ ara|Search methods or networks',
+    history: 'Tarixçə|Geçmiş|History',
+    other: 'Digər əməliyyatlar|Diğer işlemler|Other operations',
+    details: 'Ödəniş məlumatları|Ödeme bilgileri|Payment details',
+    min: 'Minimum|Minimum|Minimum',
+    amount: 'Məbləğ|Tutar|Amount',
+    asset: 'Aktiv|Varlık|Asset',
+    network: 'Şəbəkə|Ağ|Network',
+    next: 'Davam et|Devam et|Continue',
+    prev: 'Geri|Geri|Back',
+    confirm: 'Köçürmüşəm · yoxlamaya göndər|Gönderdim · incelemeye ilet|I transferred · submit for review',
+    confirmTitle: 'Bank tətbiqindən köçürün|Banka uygulamasından gönderin|Transfer using your banking app',
+    cardOnly: 'Bank tətbiqində alıcını yoxlayın. Yalnız köçürmədən sonra təsdiqləyin.|Alıcıyı doğrulayın. Yalnızca transferden sonra onaylayın.|Verify the recipient. Confirm only after transferring.',
+    qr: 'Sorğunun QR kodu|İstek QR kodu|Request QR code',
+    identifier: 'Alıcının kartı|Alıcı kartı|Recipient card',
+    noAddress:
+      'Bu kod ödəniş ünvanı deyil. Pul göndərməyin.|Bu kod bir ödeme adresi değildir. Para göndermeyin.|This code is not a payment address. Do not send funds.',
+    copy: 'Kopyala|Kopyala|Copy',
+    copied: 'Kopyalandı|Kopyalandı|Copied',
+    copyFail: 'Mətni seçib kopyalayın.|Metni seçip kopyalayın.|Select the text to copy.',
+    processing: 'Sorğu emal olunur…|İstek işleniyor…|Processing request…',
+    cancel: 'Sorğunu ləğv et|İsteği iptal et|Cancel request',
+    created: 'Yaradılıb|Oluşturuldu|Created',
+    pending: 'Gözləyir|Beklemede|Pending',
+    under_review: 'Yoxlanılır|İnceleniyor|Under Review',
+    approved: 'Təsdiqləndi|Onaylandı|Approved',
+    rejected: 'Rədd edildi|Reddedildi|Rejected',
+    expired: 'Vaxtı bitdi|Süresi doldu|Expired',
+    cancelled: 'Ləğv edildi|İptal edildi|Cancelled',
+    timeline: 'Sorğunun gedişi|İstek süreci|Request timeline',
+    wait: 'Administratorun cavabı gözlənilir. Nəticəni tarixçədən izləyə bilərsiniz.|Yönetici yanıtı bekleniyor. Sonucu geçmişten takip edebilirsiniz.|Waiting for an administrator. You can check the result in History.',
+    noMoney:
+      'USD balansı ayrıca yenilənir. Təkrar köçürməyin.|USD bakiyesi ayrıca güncellenir. Tekrar göndermeyin.|USD balance is updated separately. Do not transfer twice.',
+    again: 'Yeni sorğu|Yeni istek|New request',
+    empty: 'Uyğun üsul tapılmadı|Eşleşen yöntem bulunamadı|No matching methods',
+    noStars:
+      'Üsulun yanındakı ulduzu seçin.|Yöntemin yanındaki yıldıza dokunun.|Select the star beside a method to save it.',
+    noHistory: 'Hələ sorğu yoxdur.|Henüz istek yok.|No requests yet.',
+    service:
+      'Bağlantı alınmadı. Yenidən cəhd edin.|Bağlantı kurulamadı. Tekrar deneyin.|Could not connect. Try again.',
+    retry: 'Yenidən sına|Tekrar dene|Retry',
+    login: 'Davam etmək üçün hesabınıza daxil olun.|Devam etmek için giriş yapın.|Sign in to continue.',
+    signIn: 'Daxil ol|Giriş yap|Sign in',
+    stale:
+      'Kataloq dəyişib. Siyahını yeniləyin.|Katalog değişti. Listeyi yenileyin.|Catalog changed. Refresh the list.',
+    disabled:
+      'Üsul dəyişib və ya deaktiv edilib.|Yöntem değişti veya devre dışı.|Method changed or unavailable.',
+    conflict: 'Sorğunun vəziyyəti dəyişib.|İstek durumu değişti.|Request status changed.',
+    minimum: 'Minimum məbləği yoxlayın.|Minimum tutarı kontrol edin.|Check the minimum amount.',
+    rate: 'Bir dəqiqə sonra sınayın.|Bir dakika sonra deneyin.|Try again in a minute.',
+    invalid: 'Məlumatları yoxlayın.|Bilgileri kontrol edin.|Check the details.',
+    code: 'Sorğu ID-si|İstek kimliği|Request ID',
+    expires: 'Bitmə vaxtı|Son geçerlilik|Expires',
+    back: 'Üsullara qayıt|Yöntemlere dön|Back to methods',
+    fee: 'Komissiya|Komisyon|Fee',
+    more: 'Növbəti|Sonraki|Next',
+    loading: 'Yüklənir…|Yükleniyor…|Loading…',
+    walletOnly: 'Pul kisəsindən vəsait çıxılmır.|Cüzdandan para çekilmez.|No funds will leave your wallet.',
+    cardFee: 'Bank köçürməsi|Banka transferi|Bank transfer',
+    allResults: 'Bütün nəticələr|Tüm sonuçlar|All results',
+    close: 'Bağla|Kapat|Close',
+    sort: 'Sıralama|Sıralama|Sort',
+    standard: 'Standart sıra|Varsayılan sıra|Default order',
+    low: 'Ən aşağı minimum|En düşük minimum|Lowest minimum',
+  }
+  const words = (choose) =>
+    Object.fromEntries(Object.entries(messages).map(([k, v]) => [k, choose(...v.split('|'))]))
+  const source = (key) =>
+    key.startsWith('data:image/png;base64,')
+      ? key
+      : key.includes('-')
+        ? '/api/payments?action=image&id=' + encodeURIComponent(key)
+        : '/assets/pay-' + key + '.svg'
+  const networkIcon = { TRC20: 'trx', BEP20: 'bnb', ERC20: 'eth', Solana: 'sol', Ethereum: 'eth', TON: 'ton' }
+  const networkName = { TRC20: 'TRON', BEP20: 'BNB Smart Chain', ERC20: 'Ethereum' }
+  const text = (s) =>
+    String(s).replace(
+      /[&<>"']/g,
+      (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
+    )
+  const money = (c) => (c / 100).toFixed(2).replace(/\.00$/, '') + ' AZN'
+  const cents = (v) => (/^\d{1,7}([.,]\d{1,2})?$/.test(v) ? Math.round(Number(v.replace(',', '.')) * 100) : 0)
+  function logo(m) {
+    const network = networkIcon[m.network]
+    return `<span class="op-logo"><img class="op-${text(m.logo.length < 10 ? m.logo : 'custom')}" src="${text(source(m.logo))}" alt="">${network && network !== m.logo ? `<img class="op-badge op-${network}" src="${source(network)}" alt="">` : ''}</span>`
+  }
+  function artwork(m, w, lang, record) {
+    const title = text(m.title[lang])
+    if (m.kind === 'card') return `<div class="op-art">${logo(m)}<strong>${text(record?.recipient || title)}</strong><span>AZN</span></div>`
+    return `<div class="op-art">${logo(m)}<strong>${title}</strong><span>${text(m.kind === 'crypto' ? m.asset + ' · ' + m.network : w.wallet)}</span></div>`
+  }
+  function confirmation(m, w, lang, r) {
+    if(!r.identifier) return `<p role="status">${w.offline}</p>`
+    return `<div class="op-proof"><section>${artwork(m, w, lang, r)}<p>${m.kind === 'crypto' ? w.noAddress : m.kind === 'card' ? w.cardOnly : w.walletOnly}</p></section>
+   <section><div class="op-name">${logo(m)}<div><strong>${text(m.title[lang])}</strong><small>${text(m.kind === 'crypto' ? m.asset + ' · ' + m.network : m.description[lang])}</small></div></div>
+   <div class="op-total"><small>${w.amount}</small><strong>${money(r.cents)}</strong></div>
+   ${r.identifier ? `<small>${w.identifier}</small><div class="op-ref"><code>${text(r.identifier)}</code><button type="button" data-op="copy">${w.copy}</button></div>` : ''}
+   <div class="op-ctas"><button class="op-main" data-op="pending">${w.confirm}</button><button class="op-link" data-op="cancelled">${w.cancel}</button></div></section></div>`
+  }
+  async function api(action, params = {}, post = false) {
+    const response = await fetch(
+      '/api/payments' + (post ? '' : '?' + new URLSearchParams({ action, ...params })),
+      {
+        method: post ? 'POST' : 'GET',
+        cache: 'no-store',
+        credentials: 'same-origin',
+        signal: AbortSignal.timeout(18000),
+        ...(post
+          ? {
+              headers: { 'Content-Type': 'application/json', 'X-OX': '1' },
+              body: JSON.stringify({ action, ...params }),
+            }
+          : {}),
+      },
+    )
+    const data = await response.json()
+    if (!response.ok) throw Object.assign(Error(data.error), { code: data.error, status: response.status })
+    return data
+  }
+  window.OXPay = {
+    words,
+    source,
+    networkIcon,
+    networkName,
+    text,
+    money,
+    cents,
+    logo,
+    artwork,
+    confirmation,
+    api,
+    post: (action, data) => api(action, data, true),
+  }
+})()

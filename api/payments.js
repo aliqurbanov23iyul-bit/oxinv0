@@ -1,0 +1,103 @@
+'use strict'
+const { z } = require('zod')
+const { connect, identity, fail } = require('./_payments/db')
+const { catalog, change, favorite, id, parse } = require('./_payments/catalog')
+const requests = require('./_payments/requests')
+const {createHash}=require('node:crypto')
+const adminActions = new Set([
+  'manage',
+  'save',
+  'reorder',
+  'records',
+  'inspect',
+  'decide',
+  'telegram',
+  'toggle',
+  'retry',
+  'preview',
+  'audit',
+])
+module.exports = async (req, res) => {
+  res.setHeader('Cache-Control', 'private, no-store')
+  res.setHeader('X-Content-Type-Options', 'nosniff')
+  const reply = (data) => res.status(200).json(data)
+  try {
+    const get = req.method === 'GET'
+    if (!get) {
+      if (req.method !== 'POST') fail('method', 405)
+      if (
+        !['https://oxinvo.com', 'https://www.oxinvo.com'].includes(req.headers.origin) ||
+        req.headers['x-ox'] !== '1' ||
+        req.headers['content-type']?.split(';')[0] !== 'application/json'
+      )
+        fail('denied', 403)
+      if (!req.body || JSON.stringify(req.body).length > 164000) fail('invalid', 422)
+    }
+    const b = get ? req.query : req.body,
+      action = b.action,
+      admin = adminActions.has(action)
+    if (typeof action !== 'string') fail('invalid')
+    const user = await identity(req, admin, action === 'catalog' || action === 'image')
+    const pool = await connect()
+    if (get)
+      switch (action) {
+        case 'catalog':
+        case 'manage':
+          return reply(await catalog(pool, user, admin))
+        case 'history':
+        case 'records':
+          return reply(await requests.history(pool, admin ? null : user, b))
+        case 'request':
+        case 'inspect':
+          return reply(await requests.detail(pool, parse(id, b.id), admin ? null : user))
+        case 'audit':
+          return reply(
+            (
+              await pool.query(
+                'SELECT seq,at,actor,event,detail FROM ox_azn_events WHERE request IS NULL ORDER BY seq DESC LIMIT 100',
+              )
+            ).rows,
+          )
+        case 'image': {
+          const logo = (await pool.query('SELECT png FROM ox_azn_logos WHERE id=$1', [parse(id, b.id)]))
+            .rows[0]
+          if (!logo) fail('missing', 404)
+          res.setHeader('Content-Type', 'image/png')
+          res.setHeader('Cache-Control', 'public, max-age=86400, immutable')
+          return res.status(200).end(logo.png)
+        }
+        default:
+          fail('invalid')
+      }
+    switch (action) {
+      case 'save':
+      case 'reorder':
+        await change(b)
+        return reply(await catalog(pool, user, true))
+      case 'favorite':
+        return reply(await favorite(pool, user, b))
+      case 'create':
+        return reply(await requests.detail(pool, await requests.create(user, b), user))
+      case 'update':
+      case 'decide': {
+        const input = parse(
+          z.strictObject({
+            action: z.literal(action),
+            id,
+            ...(admin && b.status==='approved' ? {reference:z.string().trim().toUpperCase().regex(/^[A-Z0-9_-]{5,64}$/)}:{}),
+            status: z.enum(admin ? ['under_review', 'approved', 'rejected'] : ['pending', 'cancelled']),
+          }),
+          b,
+        )
+        await requests.move(pool, admin ? 'admin' : 'customer', input.id, input.status, admin ? null : user, input.reference ? createHash('sha256').update(input.reference).digest('hex') : null)
+        return reply(await requests.detail(pool, input.id, admin ? null : user))
+      }
+      default:
+        fail('invalid')
+    }
+  } catch (e) {
+    if (e.code === '23505') return res.status(409).json({ error: 'duplicate' })
+    if (!e.reason) console.error('payments: unavailable', String(e.code || e.name).slice(0, 32))
+    return res.status(e.http || 503).json({ error: e.reason || 'service' })
+  }
+}

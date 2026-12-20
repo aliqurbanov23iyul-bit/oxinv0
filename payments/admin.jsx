@@ -1,0 +1,815 @@
+import { b as React, I as Search, az as Refresh, Z as Next, _ as Back } from '../admin-v1/vendor-6f7zx9Bj.js'
+const { useState, useEffect, useRef } = React
+const copy = {
+  methods: 'Ödəniş üsulları|Ödeme yöntemleri|Payment methods',
+  records: 'Sorğular|İstekler|Requests',
+  audit: 'Dəyişikliklər|Değişiklikler|Change log',
+  add: 'Üsul əlavə et|Yöntem ekle|Add method',
+  edit: 'Redaktə et|Düzenle|Edit',
+  preview: 'Önizləmə|Önizleme|Preview',
+  manage: 'Kataloq|Katalog|Catalog',
+  visible: 'Aktiv|Etkin|Enabled',
+  hidden: 'Deaktiv|Devre dışı|Disabled',
+  on: 'Göstər|Göster|Show',
+  titleLabel: 'Başlıq|Başlık|Title',
+  desc: 'Təsvir|Açıklama|Description',
+  kind: 'Kateqoriya|Kategori|Category',
+  upload: 'Loqo yüklə|Logo yükle|Upload logo',
+  codeLabel: 'Qısa kod|Kısa kod|Short code',
+  save: 'Yadda saxla|Kaydet|Save',
+  savedOk: 'Saxlanıldı|Kaydedildi|Saved',
+  recommendedFlag: 'Tövsiyə et|Öner|Recommend',
+  up: 'Yuxarı|Yukarı|Move up',
+  down: 'Aşağı|Aşağı|Move down',
+  image: 'PNG, JPEG, WebP · 2 MB',
+  duplicate: 'Bu bank əməliyyatı artıq istifadə edilib.|Bu işlem zaten kullanıldı.|Bank transaction already used.',
+  order: 'Sıra|Sıra|Order',
+  active: 'aktiv üsul|etkin yöntem|enabled',
+  featured: 'tövsiyə|önerilen|recommended',
+  translate: 'Tərcümələr|Çeviriler|Translations',
+  translateNote:
+    'Boş tərcümələr üçün yazılmış mətn istifadə olunur.|Boş çeviriler girilen metni kullanır.|Empty translations inherit the provided text.',
+  refresh: 'Yenilə|Yenile|Refresh',
+  allStatus: 'Bütün statuslar|Tüm durumlar|All statuses',
+  member: 'İstifadəçi ID-si|Kullanıcı kimliği|User ID',
+  query: 'Sorğu, istifadəçi ID-si və ya üsul|İstek, kullanıcı veya yöntem|Request, user ID or method',
+  review: 'Yoxlamaya götür|İncelemeye al|Start review',
+  approve: 'Təsdiqlə|Onayla|Approve',
+  reject: 'Rədd et|Reddet|Reject',
+  decision:
+    'Əvvəlcə bank çıxarışını yoxlayın. Qərar yekundur. Balansa təsir etmir.|Önce banka hesap hareketlerini kontrol edin. Karar kesindir. Bakiyeyi etkilemez.|Check your bank statement first. The decision is final. No balance changes.',
+  settings: 'Sorğu bildirişləri|İstek bildirimleri|Request notifications',
+  config: 'Serverdə konfiqurasiya edilib|Sunucuda yapılandırıldı|Configured on server',
+  setup:
+    'Serverdə bot tokeni, admin ID-si və webhook sirrini təyin edin.|Sunucuda bot belirtecini, yönetici kimliğini ve webhook sırrını ayarlayın.|Set the bot token, administrator ID and webhook secret on the server.',
+  privacy:
+    'Bildirişlər yalnız icazəli administratorun şəxsi çatına göndərilir.|Bildirimler yalnızca yetkili yöneticinin özel sohbetine gönderilir.|Notifications go only to the authorized administrator’s private chat.',
+  log: 'Göndəriş tarixçəsi|Teslimat geçmişi|Delivery history',
+  queue: 'Növbəti göndərişi sına|Sıradakini tekrar dene|Retry next delivery',
+  sent: 'Göndərildi|Gönderildi|Sent',
+  failed: 'Uğursuz|Başarısız|Failed',
+  queued: 'Növbədə|Sırada|Queued',
+  sending: 'Göndərilir|Gönderiliyor|Sending',
+  skipped: 'Buraxıldı|Atlandı|Skipped',
+  updated: 'Kataloq yeniləndi|Katalog güncellendi|Catalog updated',
+  emptyLog: 'Hələ qeyd yoxdur.|Henüz kayıt yok.|No events yet.',
+  telegram: 'Telegram',
+  admin: 'Admin',
+  customer: 'Müştəri|Müşteri|Customer',
+  system: 'Sistem|Sistem|System',
+  count: 'Cəhd|Deneme|Attempt',
+  decisionTitle: 'Qərarı təsdiqləyin|Kararı onaylayın|Confirm decision',
+  applied: 'Qərar qeydə alındı|Karar kaydedildi|Decision recorded',
+  reorderHint:
+    'Sıralamaq üçün filtri təmizləyin.|Sıralamak için filtreyi temizleyin.|Clear filters to reorder.',
+  safe: 'Balans dəyişmir|Bakiye değişmez|Balance unchanged',
+}
+const langs = ['az', 'tr', 'en']
+const statusNames = ['created', 'pending', 'under_review', 'approved', 'rejected', 'expired', 'cancelled']
+function Logo({ m }) {
+  const badge = OXPay.networkIcon[m.network]
+  return (
+    <span className="op-logo">
+      <img alt="" src={OXPay.source(m.logo)} className={'op-' + (m.logo.length < 10 ? m.logo : 'custom')} />
+      {badge && badge !== m.logo && (
+        <img alt="" className={'op-badge op-' + badge} src={OXPay.source(badge)} />
+      )}
+    </span>
+  )
+}
+function Switch({ checked, onClick, label, disabled }) {
+  return (
+    <button
+      className="pm-switch"
+      type="button"
+      role="switch"
+      aria-label={label}
+      aria-checked={checked}
+      disabled={disabled}
+      onClick={onClick}
+    >
+      <i />
+    </button>
+  )
+}
+function Status({ name, w }) {
+  return <span className={'pm-status pm-' + name}>{w[name]}</span>
+}
+function date(s, lang) {
+  return new Date(s).toLocaleString(lang, { dateStyle: 'short', timeStyle: 'short' })
+}
+const blanks = () => ({ az: '', tr: '', en: '' })
+const fillIn = (o) =>
+  Object.fromEntries(
+    langs.map((k) => [
+      k,
+      o[k].trim() ||
+        Object.values(o)
+          .find((s) => s.trim())
+          ?.trim() ||
+        '',
+    ]),
+  )
+const draft = (m) => ({ ...m, title: fillIn(m.title), description: fillIn(m.description) })
+function Preview({ m, lang, w }) {
+  const qr = {identifier:"•••• •••• •••• ••••"}
+  return (
+    <div className="pm-preview op-scope">
+      <div>
+        {w.mode} · {w.confirmTitle}
+      </div>
+      <div
+        inert={true}
+        dangerouslySetInnerHTML={{
+          __html: OXPay.confirmation(m, w, lang, { ...qr, cents: Math.max(m.minimum, 2500) }),
+        }}
+      />
+    </div>
+  )
+}
+function Editor({ initial, w, lang, save, data, preview, busy }) {
+  const [m, set] = useState(initial),
+    [locale, L] = useState(lang),
+    [note, N] = useState(''),
+    [amount, A] = useState(String(m.minimum / 100)),
+    [uploading, B] = useState(false)
+  const update = (changes) => set((old) => ({ ...old, ...changes }))
+  const changeKind = (kind) =>
+    update({
+      kind,
+      asset: kind === 'crypto' ? 'USDT' : "AZN",
+      network: kind === 'crypto' ? 'TRC20' : '',
+      logo: { card: 'card', wallet: 'google', crypto: 'usdt' }[kind],
+    })
+  async function upload(file) {
+    if (!file) return
+    B(true)
+    N('')
+    try {
+      if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 2097152) throw Error()
+      const bitmap = await createImageBitmap(file)
+      const canvas = document.createElement('canvas')
+      canvas.width = canvas.height = 144
+      const factor = 144 / Math.max(bitmap.width, bitmap.height),
+        width = bitmap.width * factor,
+        height = bitmap.height * factor
+      canvas.getContext('2d').drawImage(bitmap, (144 - width) / 2, (144 - height) / 2, width, height)
+      bitmap.close()
+      update({ logo: canvas.toDataURL('image/png') })
+    } catch {
+      N(w.image)
+    } finally {
+      B(false)
+    }
+  }
+  function prepared() {
+    const current = draft({ ...m, minimum: OXPay.cents(amount) })
+    if (
+      current.minimum < 500 ||
+      current.minimum > 100000000 ||
+      !current.title.az ||
+      !current.description.az ||
+      !/^[A-Z0-9_-]{1,20}$/.test(current.asset)
+    ) {
+      N(w.invalid + ' · ' + w.min + ' 5 AZN')
+      return
+    }
+    N('')
+    return current
+  }
+  return (
+    <form
+      className="pm-editor"
+      onSubmit={(e) => {
+        e.preventDefault()
+        const item = prepared()
+        if (item) save(item)
+      }}
+    >
+      <div className="pm-flex">
+        <Logo m={m} />
+        <label>
+          {w.kind}
+          <select aria-label={w.kind} value={m.kind} onChange={(e) => changeKind(e.target.value)}>
+            {['card'].map((k) => (
+              <option value={k} key={k}>
+                {w[k]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          {w.min} · AZN
+          <input
+            aria-label={w.min}
+            inputMode="decimal"
+            value={amount}
+            onChange={(e) => A(e.target.value)}
+            maxLength="10"
+          />
+        </label>
+      </div>
+      {m.kind === 'crypto' ? (
+        <div className="pm-flex">
+          <label>
+            {w.asset}
+            <select
+              aria-label={w.asset}
+              value={m.asset}
+              onChange={(e) => {
+                const asset = e.target.value
+                update({ asset, network: data.networks[asset][0], logo: asset.toLowerCase() })
+              }}
+            >
+              {Object.keys(data.networks).map((k) => (
+                <option key={k}>{k}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            {w.network}
+            <select
+              aria-label={w.network}
+              value={m.network}
+              onChange={(e) => update({ network: e.target.value })}
+            >
+              {data.networks[m.asset].map((k) => (
+                <option key={k}>{k}</option>
+              ))}
+            </select>
+          </label>
+        </div>
+      ) : (
+        <label>
+          {w.codeLabel}
+          <input
+            aria-label={w.codeLabel}
+            value={m.asset}
+            readOnly
+            maxLength="20"
+          />
+        </label>
+      )}
+      <div className="pm-flex">
+        <strong>{w.translate}</strong>
+        <div className="pm-chips">
+          {langs.map((k) => (
+            <button type="button" key={k} aria-pressed={k === locale} onClick={() => L(k)}>
+              {k.toUpperCase()}
+            </button>
+          ))}
+        </div>
+      </div>
+      <label>
+        {w.titleLabel} · {locale.toUpperCase()}
+        <input
+          name="title"
+          maxLength="48"
+          value={m.title[locale]}
+          onChange={(e) => update({ title: { ...m.title, [locale]: e.target.value } })}
+        />
+      </label>
+      <label>
+        {w.desc}
+        <textarea
+          name="description"
+          maxLength="150"
+          rows="2"
+          value={m.description[locale]}
+          onChange={(e) => update({ description: { ...m.description, [locale]: e.target.value } })}
+        />
+      </label>
+      <small>{w.translateNote}</small>
+      <div className="pm-icons">
+        {data.logos.map((key) => (
+          <button
+            type="button"
+            aria-label={key}
+            title={key}
+            key={key}
+            aria-pressed={m.logo === key}
+            onClick={() => update({ logo: key })}
+          >
+            <Logo m={{ logo: key }} />
+          </button>
+        ))}
+      </div>
+      <div className="pm-flex">
+        <label className="outline pm-upload">
+          {w.upload}
+          <input
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            onChange={(e) => upload(e.target.files[0])}
+          />
+        </label>
+        <small>{w.image}</small>
+      </div>
+      <div className="pm-flex">
+        <span>{w.visible}</span>
+        <Switch label={w.visible} checked={m.enabled} onClick={() => update({ enabled: !m.enabled })} />
+        <span>{w.recommendedFlag}</span>
+        <Switch
+          label={w.recommendedFlag}
+          checked={m.recommended}
+          onClick={() => update({ recommended: !m.recommended })}
+        />
+      </div>
+      {note && <p role="alert">{note}</p>}
+      <div className="pm-flex pm-bottom">
+        <button
+          type="button"
+          className="outline"
+          disabled={busy || uploading}
+          onClick={() => {
+            const item = prepared()
+            if (item) preview(item)
+          }}
+        >
+          {w.preview}
+        </button>
+        <button className="primary" type="submit" disabled={busy || uploading}>
+          {w.save}
+        </button>
+      </div>
+    </form>
+  )
+}
+function Record({ r, w, lang, decide, busy }) {
+  const [answer, set] = useState(''), [ref,R]=useState('')
+  return (
+    <div className="pm-record">
+      <div className="pm-flex">
+        <Logo m={r.method} />
+        <div>
+          <strong>{r.method.title[lang]}</strong>
+          <small>
+            {r.method.asset} {r.method.network}
+          </small>
+        </div>
+        <Status name={r.status} w={w} />
+      </div>
+      <h2>{OXPay.money(r.cents)}</h2>
+      <small>{w.code}</small>
+      <code>{r.id}</code>
+      <small>{w.member}</small>
+      <strong>{r.publicId}</strong>
+      <div className="pm-trace">
+        {r.events.map((e) => (
+          <div key={e.status}>
+            <Status name={e.status} w={w} />
+            <small>
+              {w[e.actor]} · {date(e.at, lang)}
+            </small>
+          </div>
+        ))}
+      </div>
+      {['pending', 'under_review'].includes(r.status) && (
+        <>
+          <p>{w.decision}</p>
+          {answer ? (
+            <div className="pm-flex">
+              {answer==="approved" && <label>{lang==="az"?"Çıxarışdakı əməliyyat ID-si":lang==="tr"?"Banka işlem numarası":"Bank transaction ID"}<input autoComplete="off" maxLength={64} value={ref} onChange={e=>R(e.target.value)} /></label>}
+              <button className="outline" onClick={() => set('')}>
+                {w.prev}
+              </button>
+              <button
+                className="primary"
+                data-confirm={answer}
+                disabled={busy || (answer==="approved" && !/^[a-zA-Z0-9_-]{5,64}$/.test(ref.trim()))}
+                onClick={() => decide(answer,ref.trim())}
+              >
+                {w.decisionTitle} · {w[answer]}
+              </button>
+            </div>
+          ) : (
+            <div className="pm-flex">
+              {r.status === 'pending' && (
+                <button className="outline" disabled={busy} onClick={() => decide('under_review')}>
+                  {w.review}
+                </button>
+              )}
+              <button className="outline danger" onClick={() => set('rejected')}>
+                {w.reject}
+              </button>
+              <button className="primary" onClick={() => set('approved')}>
+                {w.approve}
+              </button>
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  )
+}
+export function PaymentAdmin({ id, en, go, Dialog }) {
+  const pageType = {
+    methods: 'manage',
+    transactions: 'records',
+    deposits: 'records',
+    telegram: 'telegram',
+    finance: 'manage',
+  }[id]
+  const [lang, L] = useState(en ? 'en' : 'az'),
+    [view, V] = useState(pageType),
+    [data, D] = useState(null),
+    [err, E] = useState(''),
+    [busy, B] = useState(false),
+    [version, R] = useState(0)
+  const [q, Q] = useState(''),
+    [filter, F] = useState(id === 'deposits' ? 'pending' : ''),
+    [page, P] = useState(0)
+  const [editor, M] = useState(null),
+    [preview, H] = useState(null),
+    [record, T] = useState(null),
+    [notice, N] = useState('')
+  const rev = useRef(0)
+  const pick = (...a) => a[langs.indexOf(lang)] || a[0]
+  const w = {
+    ...OXPay.words(pick),
+    ...Object.fromEntries(Object.entries(copy).map(([k, v]) => [k, pick(...v.split('|'))])),
+  }
+  const reload = () => R((x) => x + 1)
+  const reset = () => {
+    E('')
+    Q('')
+    F('')
+    P(0)
+    D(null)
+  }
+  const warn = (e) => {
+    if ([401, 403].includes(e.status)) return location.reload()
+    E(w[e.code] || w.service)
+  }
+  useEffect(() => {
+    L(en ? 'en' : 'az')
+  }, [en])
+  useEffect(() => {
+    if (!notice) return
+    const timer = setTimeout(() => N(''), 2500)
+    return () => clearTimeout(timer)
+  }, [notice])
+  useEffect(() => {
+    const n = ++rev.current
+    async function read() {
+      try {
+        const value = await OXPay.api(view, view === 'records' ? { page, status: filter, q } : {})
+        if (n === rev.current) {
+          D(value)
+          E('')
+        }
+      } catch (e) {
+        if (n === rev.current) warn(e)
+      }
+    }
+    const timer = setTimeout(read, view === 'records' && q ? 250 : 0)
+    const interval =
+      view === 'records'
+        ? setInterval(() => {
+            if (!document.hidden && !document.querySelector('dialog[open]')) read()
+          }, 6500)
+        : null
+    return () => {
+      rev.current++
+      clearTimeout(timer)
+      clearInterval(interval)
+    }
+  }, [view, version, page, view === 'records' ? q : '', view === 'records' ? filter : ''])
+  async function run(action, payload) {
+    if (busy) return
+    B(true)
+    E('')
+    try {
+      const result = await OXPay.post(action, payload)
+      if (action === 'decide') {
+        T(null)
+        reload()
+        N(w.applied)
+      } else {
+        D(result)
+        N(w.savedOk)
+        M(null)
+      }
+    } catch (e) {
+      warn(e)
+    } finally {
+      B(false)
+    }
+  }
+  function save(m) {
+    const item = { ...m }
+    delete item.position
+    return run('save', { revision: data.revision, method: item })
+  }
+  function shift(index, by) {
+    const ids = data.methods.map((m) => m.id)
+    ids.splice(index + by, 0, ids.splice(index, 1)[0])
+    run('reorder', { revision: data.revision, ids })
+  }
+  async function inspect(key) {
+    try {
+      E('')
+      T(await OXPay.api('inspect', { id: key }))
+    } catch (e) {
+      warn(e)
+    }
+  }
+  const list = data?.methods || []
+  const rows = list.filter(
+    (m) =>
+      (!filter || m.kind === filter) &&
+      [m.title[lang], m.asset, m.network].join(' ').toLowerCase().includes(q.trim().toLowerCase()),
+  )
+  const noticeBox = err && (
+    <div role="alert" className="pm-alert">
+      {err}{' '}
+      <button
+        className="outline"
+        onClick={() => {
+          M(null)
+          H(null)
+          T(null)
+          reload()
+        }}
+      >
+        {w.refresh}
+      </button>
+    </div>
+  )
+  return (
+    <div className="pm-admin" lang={lang}>
+      <div className="pm-bar">
+        <div className="pm-chips">
+          {['manage', 'records', 'audit'].map((k) => (
+            <button
+              key={k}
+              aria-pressed={k === view}
+              disabled={busy}
+              onClick={() => {
+                if (view === k) return
+                reset()
+                V(k)
+              }}
+            >
+              {w[k]}
+            </button>
+          ))}
+        </div>
+        <div className="pm-flex">
+          <select value={lang} aria-label="AZ / TR / EN" onChange={(e) => L(e.target.value)}>
+            {langs.map((k) => (
+              <option key={k} value={k}>
+                {k.toUpperCase()}
+              </option>
+            ))}
+          </select>
+          <button className="outline" aria-label={w.refresh} onClick={reload} disabled={busy}>
+            <Refresh />
+          </button>
+          {view === 'manage' && (
+            <button
+              className="primary"
+              disabled={!data || busy}
+              onClick={() =>
+                M({
+                  kind: 'card',
+                  asset: 'AZN',
+                  network: '',
+                  enabled: false,
+                  recommended: false,
+                  minimum: 500,
+                  logo: 'card',
+                  title: blanks(),
+                  description: blanks(),
+                })
+              }
+            >
+              ＋ {w.add}
+            </button>
+          )}
+        </div>
+      </div>
+      <div className="pm-summary">
+        <span>{w.mode}</span>
+        {w.safe} {view==='manage' && data && (data.configured ? ' · •••• '+data.last4 : w.offline)}
+        {view === 'manage' && data && (
+          <small>
+            {list.filter((m) => m.enabled).length} / {list.length} {w.active}　·　
+            {list.filter((m) => m.recommended && m.enabled).length} {w.featured}
+          </small>
+        )}
+      </div>
+      {!editor && !record && !preview && noticeBox}
+      {notice && (
+        <div role="status" className="pm-flash">
+          {notice}
+        </div>
+      )}
+      {!data && !err && <div className="panel pad">{w.loading}</div>}
+      {['manage', 'records'].includes(view) && (
+        <div className="panel pm-panel">
+          <div className="pm-bar pm-tools">
+            <label className="pm-search">
+              <Search />
+              <input
+                type="search"
+                aria-label={w.search}
+                value={q}
+                maxLength={64}
+                placeholder={view === 'records' ? w.query : w.search}
+                onChange={(e) => {
+                  Q(e.target.value)
+                  P(0)
+                }}
+              />
+            </label>
+            <select
+              value={filter}
+              aria-label={view === 'records' ? w.allStatus : w.kind}
+              onChange={(e) => {
+                F(e.target.value)
+                P(0)
+              }}
+            >
+              <option value="">{view === 'records' ? w.allStatus : w.all}</option>
+              {(view === 'records' ? statusNames : ['card']).map((k) => (
+                <option key={k} value={k}>
+                  {w[k]}
+                </option>
+              ))}
+            </select>
+          </div>
+          {view === 'manage' && data && (
+            <>
+              {(filter || q) && <small className="pm-tip">{w.reorderHint}</small>}
+              <div className="pm-method pm-header">
+                <span>{w.order}</span>
+                <span>{w.methods}</span>
+                <span>{w.kind}</span>
+                <span>{w.min}</span>
+                <span>{w.recommendedFlag}</span>
+                <span>{w.visible}</span>
+                <span />
+              </div>
+              {!rows.length && <div className="pad">{w.empty}</div>}
+              {rows.map((m, i) => (
+                <div className={'pm-method' + (m.enabled ? '' : ' pm-off')} key={m.id}>
+                  <div className="pm-order">
+                    <span>{m.position}</span>
+                    <div>
+                      <button
+                        aria-label={w.up}
+                        onClick={() => shift(i, -1)}
+                        disabled={busy || !!q || !!filter || i === 0}
+                      >
+                        ⌃
+                      </button>
+                      <button
+                        aria-label={w.down}
+                        onClick={() => shift(i, 1)}
+                        disabled={busy || !!q || !!filter || i === rows.length - 1}
+                      >
+                        ⌄
+                      </button>
+                    </div>
+                  </div>
+                  <button className="pm-title" onClick={() => M(m)}>
+                    <Logo m={m} />
+                    <span>
+                      <strong>{m.title[lang]}</strong>
+                      <small>
+                        {m.asset} {m.network && ' · ' + m.network}
+                      </small>
+                    </span>
+                  </button>
+                  <span className="pm-kind">{w[m.kind]}</span>
+                  <strong className="pm-min">{OXPay.money(m.minimum)}</strong>
+                  <button
+                    className="pm-star"
+                    aria-label={w.recommendedFlag}
+                    aria-pressed={m.recommended}
+                    disabled={busy}
+                    onClick={() => save({ ...m, recommended: !m.recommended })}
+                  >
+                    {m.recommended ? '★' : '☆'}
+                  </button>
+                  <Switch
+                    label={w.visible + ' · ' + m.title[lang]}
+                    checked={m.enabled}
+                    disabled={busy}
+                    onClick={() => save({ ...m, enabled: !m.enabled })}
+                  />
+                  <div className="pm-actions">
+                    <button onClick={() => H(m)}>{w.preview}</button>
+                    <button data-edit={m.id} onClick={() => M(m)}>
+                      {w.edit}
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </>
+          )}
+          {view === 'records' && data && (
+            <>
+              {!data.items.length && <div className="pad">{w.noHistory}</div>}
+              {data.items.map((r) => (
+                <button
+                  key={r.id}
+                  className="pm-transaction"
+                  data-request={r.id}
+                  onClick={() => inspect(r.id)}
+                >
+                  <Logo m={r.method} />
+                  <span>
+                    <strong>
+                      {r.method.title[lang]} {r.method.network}
+                    </strong>
+                    <small>
+                      #{r.id.slice(0, 8)} · {date(r.created, lang)}
+                    </small>
+                  </span>
+                  <span>ID {r.publicId}</span>
+                  <strong>{OXPay.money(r.cents)}</strong>
+                  <Status name={r.status} w={w} />
+                  <Next />
+                </button>
+              ))}
+              <div className="pm-flex pm-pages">
+                <button className="outline" disabled={!page} onClick={() => P(page - 1)}>
+                  <Back />
+                  {w.prev}
+                </button>
+                {page + 1}
+                <button className="outline" disabled={!data.more} onClick={() => P(page + 1)}>
+                  {w.more}
+                  <Next />
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      )}
+      {view === 'audit' && data && (
+        <div className="panel pad">
+          {!data.length && w.emptyLog}
+          {data.map((row) => (
+            <div className="pm-log" key={row.seq}>
+              <div>
+                {row.event === 'telegram.settings'
+                  ? 'Telegram · ' + w[row.detail.enabled ? 'visible' : 'hidden']
+                  : row.event === 'catalog.reorder'
+                    ? w.order
+                    : row.detail.title?.[lang] + ' · ' + w[row.detail.enabled ? 'visible' : 'hidden']}
+                <small>
+                  {row.detail.id || ''} {row.detail.revision ? ' v' + row.detail.revision : ''}
+                </small>
+              </div>
+              <small>
+                {date(row.at, lang)} · {w[row.actor]}
+              </small>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {editor && (
+        <Dialog
+          title={editor.id ? w.edit : w.add}
+          close={() => {
+            if (!busy) {
+              M(null)
+              E('')
+            }
+          }}
+        >
+          {noticeBox}
+          <Editor initial={editor} {...{ w, lang, save, data, busy }} preview={H} />
+        </Dialog>
+      )}
+      {preview && (
+        <Dialog title={w.preview} wide close={() => H(null)}>
+          <Preview m={preview} {...{ lang, w }} />
+        </Dialog>
+      )}
+      {record && (
+        <Dialog
+          title={w.timeline}
+          close={() => {
+            if (!busy) {
+              T(null)
+              E('')
+            }
+          }}
+        >
+          {noticeBox}
+          <Record
+            key={record.id}
+            r={record}
+            {...{ w, lang, busy }}
+            decide={(status,reference) => run('decide', { id: record.id, status, ...(status==='approved'?{reference}:{}) })}
+          />
+        </Dialog>
+      )}
+    </div>
+  )
+}

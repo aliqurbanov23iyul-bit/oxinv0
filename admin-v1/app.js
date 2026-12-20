@@ -1,3 +1,4 @@
+import { PaymentAdmin } from "../payments/admin.js?v=manual2";
 import { b as React, a9 as Activity, a7 as ArrowRight, ax as Bell, a4 as CalendarDays, C as ChartCandlestick, A as ChartNoAxesCombined, au as CheckCheck, K as ChevronDown, _ as ChevronLeft, Z as ChevronRight, aX as ChevronsUpDown, aK as Clock, aS as CloudOff, Q as Download, F as Files, aL as Globe, H as Headset, ai as History, ay as KeyRound, y as Languages, L as LayoutDashboard, M as Megaphone, aU as Menu, ab as Monitor, aV as Moon, aT as PanelLeft, x as PanelsTopLeft, aa as Radio, az as RefreshCw, J as SearchX, I as Search, z as Settings2, S as ShieldCheck, aW as Sun, a8 as UserPlus, U as Users, W as Wallet, X, af as Globe2 } from "./vendor-6f7zx9Bj.js";
 import { u as useLocation, a as useNavigate, H as HashRouter, c as ReactDOM } from "./react-core-3aRltbF2.js";
 import { R as ResponsiveContainer, C as ComposedChart, a as CartesianGrid, X as XAxis, Y as YAxis, T as Tooltip, A as Area, L as Line, P as PieChart, b as Pie, c as Cell } from "./charts-BLF_g75n.js";
@@ -414,6 +415,7 @@ async function logout() {
 function Workspace() {
   const { t, en, id, db, go } = useApp(), { stats } = db;
   const [days, setDays] = useState(7), [compare, setCompare] = useState(false);
+  if (["methods", "transactions", "deposits"].includes(id)) return React.createElement(PaymentAdmin, { id, en, go, Dialog });
   const captions = ["\xDCmumi istifad\u0259\xE7il\u0259r|Total users", "Son 24 saat|Last 24 hours", "A\xE7\u0131q sessiyal\u0131 hesablar|Signed-in accounts", "G\xF6zl\u0259y\u0259n m\xFCraci\u0259tl\u0259r|Pending requests"];
   const nums = ["members", "recent", "active", "waiting"].map((k) => Number(stats[k]));
   const shares = [Number(stats.googleOnly), Number(stats.emailOnly), Number(stats.both)];
@@ -596,7 +598,7 @@ function publishedMenus(OX) {
   ]]);
   return menus;
 }
-const unavailable = new Set("restrictions deposits withdrawals transactions reconciliation announcements chat tickets operators replies history logins alerts flags maintenance errors backup".split(" "));
+const unavailable = new Set("restrictions withdrawals reconciliation announcements chat tickets operators replies history logins alerts flags maintenance errors backup".split(" "));
 const publicViews = new Set("homepage categories pages lessons faq banners media seo footer languages translations missing import branding campaigns promotions".split(" "));
 const categoriesAZ = { fx: "Valyuta|Currencies", crypto: "Kripto|Crypto", metal: "\u018Fmt\u0259\u0259|Commodities", equity: "S\u0259hml\u0259r|Stocks", index: "\u0130ndeksl\u0259r|Indices", otc: "OTC" };
 const engineURL = "/engine.js";

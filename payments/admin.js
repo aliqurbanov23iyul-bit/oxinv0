@@ -1,0 +1,533 @@
+import { b as React, I as Search, az as Refresh, Z as Next, _ as Back } from "../admin-v1/vendor-6f7zx9Bj.js";
+const { useState, useEffect, useRef } = React;
+const copy = {
+  methods: "Ödəniş üsulları|Ödeme yöntemleri|Payment methods",
+  records: "Sorğular|İstekler|Requests",
+  audit: "Dəyişikliklər|Değişiklikler|Change log",
+  add: "Üsul əlavə et|Yöntem ekle|Add method",
+  edit: "Redaktə et|Düzenle|Edit",
+  preview: "Önizləmə|Önizleme|Preview",
+  manage: "Kataloq|Katalog|Catalog",
+  visible: "Aktiv|Etkin|Enabled",
+  hidden: "Deaktiv|Devre dışı|Disabled",
+  on: "Göstər|Göster|Show",
+  titleLabel: "Başlıq|Başlık|Title",
+  desc: "Təsvir|Açıklama|Description",
+  kind: "Kateqoriya|Kategori|Category",
+  upload: "Loqo yüklə|Logo yükle|Upload logo",
+  codeLabel: "Qısa kod|Kısa kod|Short code",
+  save: "Yadda saxla|Kaydet|Save",
+  savedOk: "Saxlanıldı|Kaydedildi|Saved",
+  recommendedFlag: "Tövsiyə et|Öner|Recommend",
+  up: "Yuxarı|Yukarı|Move up",
+  down: "Aşağı|Aşağı|Move down",
+  image: "PNG, JPEG, WebP · 2 MB",
+  duplicate: "Bu bank əməliyyatı artıq istifadə edilib.|Bu işlem zaten kullanıldı.|Bank transaction already used.",
+  order: "Sıra|Sıra|Order",
+  active: "aktiv üsul|etkin yöntem|enabled",
+  featured: "tövsiyə|önerilen|recommended",
+  translate: "Tərcümələr|Çeviriler|Translations",
+  translateNote: "Boş tərcümələr üçün yazılmış mətn istifadə olunur.|Boş çeviriler girilen metni kullanır.|Empty translations inherit the provided text.",
+  refresh: "Yenilə|Yenile|Refresh",
+  allStatus: "Bütün statuslar|Tüm durumlar|All statuses",
+  member: "İstifadəçi ID-si|Kullanıcı kimliği|User ID",
+  query: "Sorğu, istifadəçi ID-si və ya üsul|İstek, kullanıcı veya yöntem|Request, user ID or method",
+  review: "Yoxlamaya götür|İncelemeye al|Start review",
+  approve: "Təsdiqlə|Onayla|Approve",
+  reject: "Rədd et|Reddet|Reject",
+  decision: "Əvvəlcə bank çıxarışını yoxlayın. Qərar yekundur. Balansa təsir etmir.|Önce banka hesap hareketlerini kontrol edin. Karar kesindir. Bakiyeyi etkilemez.|Check your bank statement first. The decision is final. No balance changes.",
+  settings: "Sorğu bildirişləri|İstek bildirimleri|Request notifications",
+  config: "Serverdə konfiqurasiya edilib|Sunucuda yapılandırıldı|Configured on server",
+  setup: "Serverdə bot tokeni, admin ID-si və webhook sirrini təyin edin.|Sunucuda bot belirtecini, yönetici kimliğini ve webhook sırrını ayarlayın.|Set the bot token, administrator ID and webhook secret on the server.",
+  privacy: "Bildirişlər yalnız icazəli administratorun şəxsi çatına göndərilir.|Bildirimler yalnızca yetkili yöneticinin özel sohbetine gönderilir.|Notifications go only to the authorized administrator’s private chat.",
+  log: "Göndəriş tarixçəsi|Teslimat geçmişi|Delivery history",
+  queue: "Növbəti göndərişi sına|Sıradakini tekrar dene|Retry next delivery",
+  sent: "Göndərildi|Gönderildi|Sent",
+  failed: "Uğursuz|Başarısız|Failed",
+  queued: "Növbədə|Sırada|Queued",
+  sending: "Göndərilir|Gönderiliyor|Sending",
+  skipped: "Buraxıldı|Atlandı|Skipped",
+  updated: "Kataloq yeniləndi|Katalog güncellendi|Catalog updated",
+  emptyLog: "Hələ qeyd yoxdur.|Henüz kayıt yok.|No events yet.",
+  telegram: "Telegram",
+  admin: "Admin",
+  customer: "Müştəri|Müşteri|Customer",
+  system: "Sistem|Sistem|System",
+  count: "Cəhd|Deneme|Attempt",
+  decisionTitle: "Qərarı təsdiqləyin|Kararı onaylayın|Confirm decision",
+  applied: "Qərar qeydə alındı|Karar kaydedildi|Decision recorded",
+  reorderHint: "Sıralamaq üçün filtri təmizləyin.|Sıralamak için filtreyi temizleyin.|Clear filters to reorder.",
+  safe: "Balans dəyişmir|Bakiye değişmez|Balance unchanged"
+};
+const langs = ["az", "tr", "en"];
+const statusNames = ["created", "pending", "under_review", "approved", "rejected", "expired", "cancelled"];
+function Logo({ m }) {
+  const badge = OXPay.networkIcon[m.network];
+  return /* @__PURE__ */ React.createElement("span", { className: "op-logo" }, /* @__PURE__ */ React.createElement("img", { alt: "", src: OXPay.source(m.logo), className: "op-" + (m.logo.length < 10 ? m.logo : "custom") }), badge && badge !== m.logo && /* @__PURE__ */ React.createElement("img", { alt: "", className: "op-badge op-" + badge, src: OXPay.source(badge) }));
+}
+function Switch({ checked, onClick, label, disabled }) {
+  return /* @__PURE__ */ React.createElement(
+    "button",
+    {
+      className: "pm-switch",
+      type: "button",
+      role: "switch",
+      "aria-label": label,
+      "aria-checked": checked,
+      disabled,
+      onClick
+    },
+    /* @__PURE__ */ React.createElement("i", null)
+  );
+}
+function Status({ name, w }) {
+  return /* @__PURE__ */ React.createElement("span", { className: "pm-status pm-" + name }, w[name]);
+}
+function date(s, lang) {
+  return new Date(s).toLocaleString(lang, { dateStyle: "short", timeStyle: "short" });
+}
+const blanks = () => ({ az: "", tr: "", en: "" });
+const fillIn = (o) => Object.fromEntries(
+  langs.map((k) => [
+    k,
+    o[k].trim() || Object.values(o).find((s) => s.trim())?.trim() || ""
+  ])
+);
+const draft = (m) => ({ ...m, title: fillIn(m.title), description: fillIn(m.description) });
+function Preview({ m, lang, w }) {
+  const qr = { identifier: "•••• •••• •••• ••••" };
+  return /* @__PURE__ */ React.createElement("div", { className: "pm-preview op-scope" }, /* @__PURE__ */ React.createElement("div", null, w.mode, " · ", w.confirmTitle), /* @__PURE__ */ React.createElement(
+    "div",
+    {
+      inert: true,
+      dangerouslySetInnerHTML: {
+        __html: OXPay.confirmation(m, w, lang, { ...qr, cents: Math.max(m.minimum, 2500) })
+      }
+    }
+  ));
+}
+function Editor({ initial, w, lang, save, data, preview, busy }) {
+  const [m, set] = useState(initial), [locale, L] = useState(lang), [note, N] = useState(""), [amount, A] = useState(String(m.minimum / 100)), [uploading, B] = useState(false);
+  const update = (changes) => set((old) => ({ ...old, ...changes }));
+  const changeKind = (kind) => update({
+    kind,
+    asset: kind === "crypto" ? "USDT" : "AZN",
+    network: kind === "crypto" ? "TRC20" : "",
+    logo: { card: "card", wallet: "google", crypto: "usdt" }[kind]
+  });
+  async function upload(file) {
+    if (!file) return;
+    B(true);
+    N("");
+    try {
+      if (!["image/png", "image/jpeg", "image/webp"].includes(file.type) || file.size > 2097152) throw Error();
+      const bitmap = await createImageBitmap(file);
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 144;
+      const factor = 144 / Math.max(bitmap.width, bitmap.height), width = bitmap.width * factor, height = bitmap.height * factor;
+      canvas.getContext("2d").drawImage(bitmap, (144 - width) / 2, (144 - height) / 2, width, height);
+      bitmap.close();
+      update({ logo: canvas.toDataURL("image/png") });
+    } catch {
+      N(w.image);
+    } finally {
+      B(false);
+    }
+  }
+  function prepared() {
+    const current = draft({ ...m, minimum: OXPay.cents(amount) });
+    if (current.minimum < 500 || current.minimum > 1e8 || !current.title.az || !current.description.az || !/^[A-Z0-9_-]{1,20}$/.test(current.asset)) {
+      N(w.invalid + " · " + w.min + " 5 AZN");
+      return;
+    }
+    N("");
+    return current;
+  }
+  return /* @__PURE__ */ React.createElement(
+    "form",
+    {
+      className: "pm-editor",
+      onSubmit: (e) => {
+        e.preventDefault();
+        const item = prepared();
+        if (item) save(item);
+      }
+    },
+    /* @__PURE__ */ React.createElement("div", { className: "pm-flex" }, /* @__PURE__ */ React.createElement(Logo, { m }), /* @__PURE__ */ React.createElement("label", null, w.kind, /* @__PURE__ */ React.createElement("select", { "aria-label": w.kind, value: m.kind, onChange: (e) => changeKind(e.target.value) }, ["card"].map((k) => /* @__PURE__ */ React.createElement("option", { value: k, key: k }, w[k])))), /* @__PURE__ */ React.createElement("label", null, w.min, " · AZN", /* @__PURE__ */ React.createElement(
+      "input",
+      {
+        "aria-label": w.min,
+        inputMode: "decimal",
+        value: amount,
+        onChange: (e) => A(e.target.value),
+        maxLength: "10"
+      }
+    ))),
+    m.kind === "crypto" ? /* @__PURE__ */ React.createElement("div", { className: "pm-flex" }, /* @__PURE__ */ React.createElement("label", null, w.asset, /* @__PURE__ */ React.createElement(
+      "select",
+      {
+        "aria-label": w.asset,
+        value: m.asset,
+        onChange: (e) => {
+          const asset = e.target.value;
+          update({ asset, network: data.networks[asset][0], logo: asset.toLowerCase() });
+        }
+      },
+      Object.keys(data.networks).map((k) => /* @__PURE__ */ React.createElement("option", { key: k }, k))
+    )), /* @__PURE__ */ React.createElement("label", null, w.network, /* @__PURE__ */ React.createElement(
+      "select",
+      {
+        "aria-label": w.network,
+        value: m.network,
+        onChange: (e) => update({ network: e.target.value })
+      },
+      data.networks[m.asset].map((k) => /* @__PURE__ */ React.createElement("option", { key: k }, k))
+    ))) : /* @__PURE__ */ React.createElement("label", null, w.codeLabel, /* @__PURE__ */ React.createElement(
+      "input",
+      {
+        "aria-label": w.codeLabel,
+        value: m.asset,
+        readOnly: true,
+        maxLength: "20"
+      }
+    )),
+    /* @__PURE__ */ React.createElement("div", { className: "pm-flex" }, /* @__PURE__ */ React.createElement("strong", null, w.translate), /* @__PURE__ */ React.createElement("div", { className: "pm-chips" }, langs.map((k) => /* @__PURE__ */ React.createElement("button", { type: "button", key: k, "aria-pressed": k === locale, onClick: () => L(k) }, k.toUpperCase())))),
+    /* @__PURE__ */ React.createElement("label", null, w.titleLabel, " · ", locale.toUpperCase(), /* @__PURE__ */ React.createElement(
+      "input",
+      {
+        name: "title",
+        maxLength: "48",
+        value: m.title[locale],
+        onChange: (e) => update({ title: { ...m.title, [locale]: e.target.value } })
+      }
+    )),
+    /* @__PURE__ */ React.createElement("label", null, w.desc, /* @__PURE__ */ React.createElement(
+      "textarea",
+      {
+        name: "description",
+        maxLength: "150",
+        rows: "2",
+        value: m.description[locale],
+        onChange: (e) => update({ description: { ...m.description, [locale]: e.target.value } })
+      }
+    )),
+    /* @__PURE__ */ React.createElement("small", null, w.translateNote),
+    /* @__PURE__ */ React.createElement("div", { className: "pm-icons" }, data.logos.map((key) => /* @__PURE__ */ React.createElement(
+      "button",
+      {
+        type: "button",
+        "aria-label": key,
+        title: key,
+        key,
+        "aria-pressed": m.logo === key,
+        onClick: () => update({ logo: key })
+      },
+      /* @__PURE__ */ React.createElement(Logo, { m: { logo: key } })
+    ))),
+    /* @__PURE__ */ React.createElement("div", { className: "pm-flex" }, /* @__PURE__ */ React.createElement("label", { className: "outline pm-upload" }, w.upload, /* @__PURE__ */ React.createElement(
+      "input",
+      {
+        type: "file",
+        accept: "image/png,image/jpeg,image/webp",
+        onChange: (e) => upload(e.target.files[0])
+      }
+    )), /* @__PURE__ */ React.createElement("small", null, w.image)),
+    /* @__PURE__ */ React.createElement("div", { className: "pm-flex" }, /* @__PURE__ */ React.createElement("span", null, w.visible), /* @__PURE__ */ React.createElement(Switch, { label: w.visible, checked: m.enabled, onClick: () => update({ enabled: !m.enabled }) }), /* @__PURE__ */ React.createElement("span", null, w.recommendedFlag), /* @__PURE__ */ React.createElement(
+      Switch,
+      {
+        label: w.recommendedFlag,
+        checked: m.recommended,
+        onClick: () => update({ recommended: !m.recommended })
+      }
+    )),
+    note && /* @__PURE__ */ React.createElement("p", { role: "alert" }, note),
+    /* @__PURE__ */ React.createElement("div", { className: "pm-flex pm-bottom" }, /* @__PURE__ */ React.createElement(
+      "button",
+      {
+        type: "button",
+        className: "outline",
+        disabled: busy || uploading,
+        onClick: () => {
+          const item = prepared();
+          if (item) preview(item);
+        }
+      },
+      w.preview
+    ), /* @__PURE__ */ React.createElement("button", { className: "primary", type: "submit", disabled: busy || uploading }, w.save))
+  );
+}
+function Record({ r, w, lang, decide, busy }) {
+  const [answer, set] = useState(""), [ref, R] = useState("");
+  return /* @__PURE__ */ React.createElement("div", { className: "pm-record" }, /* @__PURE__ */ React.createElement("div", { className: "pm-flex" }, /* @__PURE__ */ React.createElement(Logo, { m: r.method }), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("strong", null, r.method.title[lang]), /* @__PURE__ */ React.createElement("small", null, r.method.asset, " ", r.method.network)), /* @__PURE__ */ React.createElement(Status, { name: r.status, w })), /* @__PURE__ */ React.createElement("h2", null, OXPay.money(r.cents)), /* @__PURE__ */ React.createElement("small", null, w.code), /* @__PURE__ */ React.createElement("code", null, r.id), /* @__PURE__ */ React.createElement("small", null, w.member), /* @__PURE__ */ React.createElement("strong", null, r.publicId), /* @__PURE__ */ React.createElement("div", { className: "pm-trace" }, r.events.map((e) => /* @__PURE__ */ React.createElement("div", { key: e.status }, /* @__PURE__ */ React.createElement(Status, { name: e.status, w }), /* @__PURE__ */ React.createElement("small", null, w[e.actor], " · ", date(e.at, lang))))), ["pending", "under_review"].includes(r.status) && /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("p", null, w.decision), answer ? /* @__PURE__ */ React.createElement("div", { className: "pm-flex" }, answer === "approved" && /* @__PURE__ */ React.createElement("label", null, lang === "az" ? "Çıxarışdakı əməliyyat ID-si" : lang === "tr" ? "Banka işlem numarası" : "Bank transaction ID", /* @__PURE__ */ React.createElement("input", { autoComplete: "off", maxLength: 64, value: ref, onChange: (e) => R(e.target.value) })), /* @__PURE__ */ React.createElement("button", { className: "outline", onClick: () => set("") }, w.prev), /* @__PURE__ */ React.createElement(
+    "button",
+    {
+      className: "primary",
+      "data-confirm": answer,
+      disabled: busy || answer === "approved" && !/^[a-zA-Z0-9_-]{5,64}$/.test(ref.trim()),
+      onClick: () => decide(answer, ref.trim())
+    },
+    w.decisionTitle,
+    " · ",
+    w[answer]
+  )) : /* @__PURE__ */ React.createElement("div", { className: "pm-flex" }, r.status === "pending" && /* @__PURE__ */ React.createElement("button", { className: "outline", disabled: busy, onClick: () => decide("under_review") }, w.review), /* @__PURE__ */ React.createElement("button", { className: "outline danger", onClick: () => set("rejected") }, w.reject), /* @__PURE__ */ React.createElement("button", { className: "primary", onClick: () => set("approved") }, w.approve))));
+}
+function PaymentAdmin({ id, en, go, Dialog }) {
+  const pageType = {
+    methods: "manage",
+    transactions: "records",
+    deposits: "records",
+    telegram: "telegram",
+    finance: "manage"
+  }[id];
+  const [lang, L] = useState(en ? "en" : "az"), [view, V] = useState(pageType), [data, D] = useState(null), [err, E] = useState(""), [busy, B] = useState(false), [version, R] = useState(0);
+  const [q, Q] = useState(""), [filter, F] = useState(id === "deposits" ? "pending" : ""), [page, P] = useState(0);
+  const [editor, M] = useState(null), [preview, H] = useState(null), [record, T] = useState(null), [notice, N] = useState("");
+  const rev = useRef(0);
+  const pick = (...a) => a[langs.indexOf(lang)] || a[0];
+  const w = {
+    ...OXPay.words(pick),
+    ...Object.fromEntries(Object.entries(copy).map(([k, v]) => [k, pick(...v.split("|"))]))
+  };
+  const reload = () => R((x) => x + 1);
+  const reset = () => {
+    E("");
+    Q("");
+    F("");
+    P(0);
+    D(null);
+  };
+  const warn = (e) => {
+    if ([401, 403].includes(e.status)) return location.reload();
+    E(w[e.code] || w.service);
+  };
+  useEffect(() => {
+    L(en ? "en" : "az");
+  }, [en]);
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => N(""), 2500);
+    return () => clearTimeout(timer);
+  }, [notice]);
+  useEffect(() => {
+    const n = ++rev.current;
+    async function read() {
+      try {
+        const value = await OXPay.api(view, view === "records" ? { page, status: filter, q } : {});
+        if (n === rev.current) {
+          D(value);
+          E("");
+        }
+      } catch (e) {
+        if (n === rev.current) warn(e);
+      }
+    }
+    const timer = setTimeout(read, view === "records" && q ? 250 : 0);
+    const interval = view === "records" ? setInterval(() => {
+      if (!document.hidden && !document.querySelector("dialog[open]")) read();
+    }, 6500) : null;
+    return () => {
+      rev.current++;
+      clearTimeout(timer);
+      clearInterval(interval);
+    };
+  }, [view, version, page, view === "records" ? q : "", view === "records" ? filter : ""]);
+  async function run(action, payload) {
+    if (busy) return;
+    B(true);
+    E("");
+    try {
+      const result = await OXPay.post(action, payload);
+      if (action === "decide") {
+        T(null);
+        reload();
+        N(w.applied);
+      } else {
+        D(result);
+        N(w.savedOk);
+        M(null);
+      }
+    } catch (e) {
+      warn(e);
+    } finally {
+      B(false);
+    }
+  }
+  function save(m) {
+    const item = { ...m };
+    delete item.position;
+    return run("save", { revision: data.revision, method: item });
+  }
+  function shift(index, by) {
+    const ids = data.methods.map((m) => m.id);
+    ids.splice(index + by, 0, ids.splice(index, 1)[0]);
+    run("reorder", { revision: data.revision, ids });
+  }
+  async function inspect(key) {
+    try {
+      E("");
+      T(await OXPay.api("inspect", { id: key }));
+    } catch (e) {
+      warn(e);
+    }
+  }
+  const list = data?.methods || [];
+  const rows = list.filter(
+    (m) => (!filter || m.kind === filter) && [m.title[lang], m.asset, m.network].join(" ").toLowerCase().includes(q.trim().toLowerCase())
+  );
+  const noticeBox = err && /* @__PURE__ */ React.createElement("div", { role: "alert", className: "pm-alert" }, err, " ", /* @__PURE__ */ React.createElement(
+    "button",
+    {
+      className: "outline",
+      onClick: () => {
+        M(null);
+        H(null);
+        T(null);
+        reload();
+      }
+    },
+    w.refresh
+  ));
+  return /* @__PURE__ */ React.createElement("div", { className: "pm-admin", lang }, /* @__PURE__ */ React.createElement("div", { className: "pm-bar" }, /* @__PURE__ */ React.createElement("div", { className: "pm-chips" }, ["manage", "records", "audit"].map((k) => /* @__PURE__ */ React.createElement(
+    "button",
+    {
+      key: k,
+      "aria-pressed": k === view,
+      disabled: busy,
+      onClick: () => {
+        if (view === k) return;
+        reset();
+        V(k);
+      }
+    },
+    w[k]
+  ))), /* @__PURE__ */ React.createElement("div", { className: "pm-flex" }, /* @__PURE__ */ React.createElement("select", { value: lang, "aria-label": "AZ / TR / EN", onChange: (e) => L(e.target.value) }, langs.map((k) => /* @__PURE__ */ React.createElement("option", { key: k, value: k }, k.toUpperCase()))), /* @__PURE__ */ React.createElement("button", { className: "outline", "aria-label": w.refresh, onClick: reload, disabled: busy }, /* @__PURE__ */ React.createElement(Refresh, null)), view === "manage" && /* @__PURE__ */ React.createElement(
+    "button",
+    {
+      className: "primary",
+      disabled: !data || busy,
+      onClick: () => M({
+        kind: "card",
+        asset: "AZN",
+        network: "",
+        enabled: false,
+        recommended: false,
+        minimum: 500,
+        logo: "card",
+        title: blanks(),
+        description: blanks()
+      })
+    },
+    "＋ ",
+    w.add
+  ))), /* @__PURE__ */ React.createElement("div", { className: "pm-summary" }, /* @__PURE__ */ React.createElement("span", null, w.mode), w.safe, " ", view === "manage" && data && (data.configured ? " · •••• " + data.last4 : w.offline), view === "manage" && data && /* @__PURE__ */ React.createElement("small", null, list.filter((m) => m.enabled).length, " / ", list.length, " ", w.active, "　·", list.filter((m) => m.recommended && m.enabled).length, " ", w.featured)), !editor && !record && !preview && noticeBox, notice && /* @__PURE__ */ React.createElement("div", { role: "status", className: "pm-flash" }, notice), !data && !err && /* @__PURE__ */ React.createElement("div", { className: "panel pad" }, w.loading), ["manage", "records"].includes(view) && /* @__PURE__ */ React.createElement("div", { className: "panel pm-panel" }, /* @__PURE__ */ React.createElement("div", { className: "pm-bar pm-tools" }, /* @__PURE__ */ React.createElement("label", { className: "pm-search" }, /* @__PURE__ */ React.createElement(Search, null), /* @__PURE__ */ React.createElement(
+    "input",
+    {
+      type: "search",
+      "aria-label": w.search,
+      value: q,
+      maxLength: 64,
+      placeholder: view === "records" ? w.query : w.search,
+      onChange: (e) => {
+        Q(e.target.value);
+        P(0);
+      }
+    }
+  )), /* @__PURE__ */ React.createElement(
+    "select",
+    {
+      value: filter,
+      "aria-label": view === "records" ? w.allStatus : w.kind,
+      onChange: (e) => {
+        F(e.target.value);
+        P(0);
+      }
+    },
+    /* @__PURE__ */ React.createElement("option", { value: "" }, view === "records" ? w.allStatus : w.all),
+    (view === "records" ? statusNames : ["card"]).map((k) => /* @__PURE__ */ React.createElement("option", { key: k, value: k }, w[k]))
+  )), view === "manage" && data && /* @__PURE__ */ React.createElement(React.Fragment, null, (filter || q) && /* @__PURE__ */ React.createElement("small", { className: "pm-tip" }, w.reorderHint), /* @__PURE__ */ React.createElement("div", { className: "pm-method pm-header" }, /* @__PURE__ */ React.createElement("span", null, w.order), /* @__PURE__ */ React.createElement("span", null, w.methods), /* @__PURE__ */ React.createElement("span", null, w.kind), /* @__PURE__ */ React.createElement("span", null, w.min), /* @__PURE__ */ React.createElement("span", null, w.recommendedFlag), /* @__PURE__ */ React.createElement("span", null, w.visible), /* @__PURE__ */ React.createElement("span", null)), !rows.length && /* @__PURE__ */ React.createElement("div", { className: "pad" }, w.empty), rows.map((m, i) => /* @__PURE__ */ React.createElement("div", { className: "pm-method" + (m.enabled ? "" : " pm-off"), key: m.id }, /* @__PURE__ */ React.createElement("div", { className: "pm-order" }, /* @__PURE__ */ React.createElement("span", null, m.position), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement(
+    "button",
+    {
+      "aria-label": w.up,
+      onClick: () => shift(i, -1),
+      disabled: busy || !!q || !!filter || i === 0
+    },
+    "⌃"
+  ), /* @__PURE__ */ React.createElement(
+    "button",
+    {
+      "aria-label": w.down,
+      onClick: () => shift(i, 1),
+      disabled: busy || !!q || !!filter || i === rows.length - 1
+    },
+    "⌄"
+  ))), /* @__PURE__ */ React.createElement("button", { className: "pm-title", onClick: () => M(m) }, /* @__PURE__ */ React.createElement(Logo, { m }), /* @__PURE__ */ React.createElement("span", null, /* @__PURE__ */ React.createElement("strong", null, m.title[lang]), /* @__PURE__ */ React.createElement("small", null, m.asset, " ", m.network && " · " + m.network))), /* @__PURE__ */ React.createElement("span", { className: "pm-kind" }, w[m.kind]), /* @__PURE__ */ React.createElement("strong", { className: "pm-min" }, OXPay.money(m.minimum)), /* @__PURE__ */ React.createElement(
+    "button",
+    {
+      className: "pm-star",
+      "aria-label": w.recommendedFlag,
+      "aria-pressed": m.recommended,
+      disabled: busy,
+      onClick: () => save({ ...m, recommended: !m.recommended })
+    },
+    m.recommended ? "★" : "☆"
+  ), /* @__PURE__ */ React.createElement(
+    Switch,
+    {
+      label: w.visible + " · " + m.title[lang],
+      checked: m.enabled,
+      disabled: busy,
+      onClick: () => save({ ...m, enabled: !m.enabled })
+    }
+  ), /* @__PURE__ */ React.createElement("div", { className: "pm-actions" }, /* @__PURE__ */ React.createElement("button", { onClick: () => H(m) }, w.preview), /* @__PURE__ */ React.createElement("button", { "data-edit": m.id, onClick: () => M(m) }, w.edit))))), view === "records" && data && /* @__PURE__ */ React.createElement(React.Fragment, null, !data.items.length && /* @__PURE__ */ React.createElement("div", { className: "pad" }, w.noHistory), data.items.map((r) => /* @__PURE__ */ React.createElement(
+    "button",
+    {
+      key: r.id,
+      className: "pm-transaction",
+      "data-request": r.id,
+      onClick: () => inspect(r.id)
+    },
+    /* @__PURE__ */ React.createElement(Logo, { m: r.method }),
+    /* @__PURE__ */ React.createElement("span", null, /* @__PURE__ */ React.createElement("strong", null, r.method.title[lang], " ", r.method.network), /* @__PURE__ */ React.createElement("small", null, "#", r.id.slice(0, 8), " · ", date(r.created, lang))),
+    /* @__PURE__ */ React.createElement("span", null, "ID ", r.publicId),
+    /* @__PURE__ */ React.createElement("strong", null, OXPay.money(r.cents)),
+    /* @__PURE__ */ React.createElement(Status, { name: r.status, w }),
+    /* @__PURE__ */ React.createElement(Next, null)
+  )), /* @__PURE__ */ React.createElement("div", { className: "pm-flex pm-pages" }, /* @__PURE__ */ React.createElement("button", { className: "outline", disabled: !page, onClick: () => P(page - 1) }, /* @__PURE__ */ React.createElement(Back, null), w.prev), page + 1, /* @__PURE__ */ React.createElement("button", { className: "outline", disabled: !data.more, onClick: () => P(page + 1) }, w.more, /* @__PURE__ */ React.createElement(Next, null))))), view === "audit" && data && /* @__PURE__ */ React.createElement("div", { className: "panel pad" }, !data.length && w.emptyLog, data.map((row) => /* @__PURE__ */ React.createElement("div", { className: "pm-log", key: row.seq }, /* @__PURE__ */ React.createElement("div", null, row.event === "telegram.settings" ? "Telegram · " + w[row.detail.enabled ? "visible" : "hidden"] : row.event === "catalog.reorder" ? w.order : row.detail.title?.[lang] + " · " + w[row.detail.enabled ? "visible" : "hidden"], /* @__PURE__ */ React.createElement("small", null, row.detail.id || "", " ", row.detail.revision ? " v" + row.detail.revision : "")), /* @__PURE__ */ React.createElement("small", null, date(row.at, lang), " · ", w[row.actor])))), editor && /* @__PURE__ */ React.createElement(
+    Dialog,
+    {
+      title: editor.id ? w.edit : w.add,
+      close: () => {
+        if (!busy) {
+          M(null);
+          E("");
+        }
+      }
+    },
+    noticeBox,
+    /* @__PURE__ */ React.createElement(Editor, { initial: editor, ...{ w, lang, save, data, busy }, preview: H })
+  ), preview && /* @__PURE__ */ React.createElement(Dialog, { title: w.preview, wide: true, close: () => H(null) }, /* @__PURE__ */ React.createElement(Preview, { m: preview, ...{ lang, w } })), record && /* @__PURE__ */ React.createElement(
+    Dialog,
+    {
+      title: w.timeline,
+      close: () => {
+        if (!busy) {
+          T(null);
+          E("");
+        }
+      }
+    },
+    noticeBox,
+    /* @__PURE__ */ React.createElement(
+      Record,
+      {
+        key: record.id,
+        r: record,
+        ...{ w, lang, busy },
+        decide: (status, reference) => run("decide", { id: record.id, status, ...status === "approved" ? { reference } : {} })
+      }
+    )
+  ));
+}
+export {
+  PaymentAdmin
+};

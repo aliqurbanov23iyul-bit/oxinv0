@@ -27,7 +27,6 @@ const choice = (id, items, value) =>
     )
     .join('') +
   '</div>'
-const methods = () => [['Binance Pay',2,'bnb'],['Google Pay',3,'google']]
 function realAccountPage(){
  const state=oxMember?.requestState
  const heading=state==='pending'?oxLabel('Müraciət qeydə alındı','Başvuru alındı','Application received'):state==='reviewed'?oxLabel('Müraciətə baxılıb','Başvuru incelendi','Application reviewed'):oxLabel('USD hesabı üçün müraciət','USD hesabı başvurusu','USD account application')
@@ -66,21 +65,7 @@ function payments(key) {
       )
       .join('') +
     '</div>'
-  if (key === 'history')
-    return (
-      head +
-      ('<h3 class="headline">' +
-        OX.t('ui.payment.history') +
-        '</h3><div class="ledger"><small>' +
-        OX.t('ui.date') +
-        '</small><small>' +
-        OX.t('ui.method') +
-        '</small><small>' +
-        OX.t('ui.amount') +
-        '</small></div>') +
-      intro('history', OX.t('ui.no.records'), OX.t('ui.virtual.exercises.do.not.create')) +
-      link('swap', OX.t('ui.view.local.examples'), 'trades')
-    )
+  if (key === 'history' || key === 'deposit') return '<div class="op-scope" id="ox-pay"></div>'
   if (key === 'withdraw')
     return (
       head +
@@ -93,31 +78,7 @@ function payments(key) {
       intro('swap', OX.t('ui.transfers.unavailable'), OX.t('ui.transfers.between.accounts.are.planned')) +
       link('history', OX.t('ui.payment.history'), 'history')
     )
-  return (
-    head +
-    `<h3 class="headline">${OX.t('ui.choose.a.payment.method')} · USD</h3>
-  <label class="searchBox">${icon('search')}<input id="find" type="search" autocomplete="off" placeholder="${OX.t('ui.search.by.name')}" aria-label="${OX.t('ui.find.a.payment.method')}"></label>
-  <div class="filters">${[OX.t('ui.all'), null, OX.t('ui.crypto'), OX.t('ui.e.payments')].map((cat, i) => !cat?'':`<button data-category="${i}" aria-pressed="${paymentCategory === i}">${cat}</button>`).join('')}</div>
-  ${info(OX.t('ui.methods.are.planned.no.funds'))}
-  <div id="methods" aria-live="polite"></div><div id="methodNote"></div>`
-  )
-}
-function normalizeMethod(text) {
-  return text.normalize('NFKD').toLowerCase().replace(/\p{M}/gu, '').replaceAll('ı', 'i')
-}
-function searchMethods() {
-  const q = normalizeMethod($('#find').value.trim())
-  const note = $('#methodNote')
-  // Keep the explanation outside the list while replacing its children.
-  $('#methods').after(note)
-  note.replaceChildren()
-  $('#methods').innerHTML =
-    methods()
-      .map(([name, cat, sym], i) => {
-        if ((paymentCategory && paymentCategory !== cat) || !normalizeMethod(name).includes(q)) return ''
-        return `<button class="row method m${i}" data-method="${i}" aria-expanded="false"><b>${sym === 'card' ? icon(sym) : '<img src="/assets/pay-' + sym + '.svg" alt="">'}</b><span>${name}<small>${OX.t('ui.planned.302')}</small></span>${icon('chevron')}</button>`
-      })
-      .join('') || '<p>' + OX.t('ui.no.payment.methods.found') + '</p>'
+  return head
 }
 
 function chartOptions() {
@@ -429,13 +390,13 @@ function focusBack(target) {
   return document.activeElement===node
 }
 function openPanel(key, push = true, opener = document.activeElement) {
+  checkout.stop()
   const from=dialog.open?panel:''
   if(panel==='avatar' && (!dialog.open || key!=='avatar'))restoreAvatar()
   accountMenu(false)
   releasePhoto()
   if (!dialog.open) {
     stack = []
-    paymentCategory = 0
     if (key !== 'detail' && key !== 'alert') detailId = ''
   } else if (push && key !== panel) stack.push({
     key: panel, scroll: dialog.scrollTop, focus:focusKey(opener),
@@ -474,10 +435,7 @@ function openPanel(key, push = true, opener = document.activeElement) {
     input?.focus()
     input?.select()
   }
-  if (key === 'deposit') {
-    searchMethods()
-    $('#find').oninput = searchMethods
-  }
+  if (key === 'deposit' || key === 'history') checkout.mount(key)
   if (key === 'avatar') setupCrop()
   if (key === 'duration') setupDuration()
   if (key === 'stop') {
@@ -497,6 +455,7 @@ function redrawPanel() {
   focusBack(focus)
 }
 function previous() {
+  if(checkout.back())return
   const prev = stack.pop()
   if (!prev) return dialog.close()
   const from = panel
@@ -508,6 +467,7 @@ function previous() {
 $('#close').onclick = () => dialog.close()
 $('#back').onclick = previous
 dialog.oncancel = e => {
+  if(checkout.back()){e.preventDefault();return}
   if(stack.length) {e.preventDefault();previous()}
 }
 dialog.addEventListener('keydown',e=>{
@@ -528,6 +488,7 @@ dialog.addEventListener('keydown',e=>{
 })
 dialog.onclose = () => {
   if (!dialog.open) {
+    checkout.stop()
     setPickerExpanded(false)
     if(panel==='avatar')restoreAvatar()
     panel = ''
@@ -661,19 +622,6 @@ document.addEventListener('click', (e) => {
   }
   if(d.action==='requestReal')return requestReal(b)
   if (d.pay) return openPanel(d.pay, false)
-  if (d.category != null) {
-    paymentCategory = Number(d.category)
-    all('[data-category]').forEach((el) => el.setAttribute('aria-pressed', el === b))
-    searchMethods()
-  }
-  if (d.method != null) {
-    const expanded = b.getAttribute('aria-expanded') !== 'true'
-    all('[data-method]').forEach((el) => el.setAttribute('aria-expanded', expanded && el === b))
-    const note = $('#methodNote')
-    b.after(note)
-    note.innerHTML=expanded?(d.method==='1'?info(oxLabel('Tezliklə aktiv olacaq','Yakında aktif olacak','Coming soon')):info(oxLabel('Binance Pay hələ qoşulmayıb. Vəsait göndərməyin.','Binance Pay henüz bağlı değil. Para göndermeyin.','Binance Pay is not connected. Do not send funds.'))+link('wallet',oxLabel('USD hesabı','USD hesabı','USD account'),'realAccount')):''
-    if(expanded)note.scrollIntoView({block:'nearest'})
-  }
   if (d.choice) {
     if (d.choice === 'seconds') pref.deadline = 0
     pref[d.choice] = d.choice === 'style' ? d.value : Number(d.value)

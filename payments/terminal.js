@@ -1,0 +1,377 @@
+'use strict'
+const checkout = (() => {
+  const { api, post, money, cents, logo, artwork, networkName } = OXPay
+  const keys = ['card', 'all']
+  const norm = (s) =>
+    s.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replaceAll('ı', 'i').replace(/[-\s]/g, '')
+  const final = (s) => ['approved', 'rejected', 'expired', 'cancelled'].includes(s)
+  let root,
+    lang,
+    w,
+    state,
+    timer,
+    generation = 0
+  const tab = (key, label, pressed) => `<button data-tab="${key}" aria-pressed="${pressed}">${label}</button>`
+  function stop() {
+    clearInterval(timer)
+    root = null
+    generation++
+  }
+  function mount(key) {
+    stop()
+    root = $('#ox-pay')
+    lang = document.documentElement.lang
+    w = OXPay.words(oxLabel)
+    state = {
+      view: key === 'history' ? 'history' : 'catalog',
+      page: 0,
+      tab: 'card',
+      q: '',
+      sort: 'standard',
+      data: null,
+      busy: false,
+    }
+    root.addEventListener('click', click)
+    root.addEventListener('change', change)
+    root.addEventListener('input', input)
+    $('#drawerTitle').innerHTML =
+      `<img src="/assets/mark.svg" alt="OXINVO">${w.title}<span data-environment="manual">${w.mode}</span>`
+    launch()
+    timer = setInterval(refresh, 3500)
+  }
+  async function launch() {
+    const seq = ++generation
+    root.innerHTML = `<div class="op-load" role="status"><i></i>${w.loading}</div>`
+    try {
+      const data = await api('catalog')
+      if (seq !== generation) return
+      state.data = data
+      if (!data.methods.some((m) => m.recommended)) state.tab = 'all'
+      if (state.view === 'history') return historyPage(0)
+      list()
+    } catch (e) {
+      if (seq === generation) failure(e)
+    }
+  }
+  function failure(e) {
+    if (!root) return
+    const msg = w[e.code] || w.service
+    const html =
+      e.status === 401
+        ? `<a class="op-main" href="${OX.url('index')}?account=login">${w.signIn}</a>`
+        : `<button class="op-link" data-op="reload">${w.retry}</button>`
+    const el = root.querySelector('.op-error')
+    if (el) el.innerHTML = msg + ' ' + html
+    else root.innerHTML = `<div class="op-empty" role="alert">${msg}${html}</div>`
+  }
+  function nav(active = false) {
+    return `<div class="op-nav">${tab('catalog', w.title, !active)}${tab('history', icon('history') + w.history, active)}</div>`
+  }
+  const error = () => '<div class="op-error" role="alert"></div>'
+  function surface(html, focus) {
+    root.innerHTML = html
+    dialog.scrollTop = 0
+    if (focus) root.querySelector(focus)?.focus({ preventScroll: true })
+  }
+  function list() {
+    generation++
+    state.view = 'catalog'
+    state.record = null
+    const { data, q, sort } = state
+    if(!data.configured) return surface(`<div class="op-bar">${nav()}</div><p role="status">${w.offline}</p>`)
+    surface(`<div class="op-bar">${nav()}</div>
+   <div class="op-grid"><div class="op-rail"><div class="op-tabs" aria-label="${w.pick}">${keys
+     .concat('saved')
+     .map((k) => tab(k, (k === 'saved' ? icon('star') : '') + w[k], state.tab === k))
+     .join('')}</div>
+    <div class="op-other"><button data-pay="withdraw">${U('withdraw')}${icon('right')}</button><button data-pay="transfer">${U('transfer')}${icon('right')}</button></div></div>
+   <div class="op-results"><h3>${w.pick}</h3>
+   <div class="op-filters"><label>${icon('search')}<input type="search" value="${esc(q)}" autocomplete="off" id="op-search" placeholder="${w.search}" aria-label="${w.search}"></label>
+    <select id="op-sort" aria-label="${w.sort}">${['standard', 'low', 'A–Z'].map((k) => `<option value="${k}" ${sort === k ? 'selected' : ''}>${w[k] || k}</option>`).join('')}</select></div>
+    ${error()}<div class="op-matches" aria-live="polite"></div>
+    <div class="op-mobileMore"><button data-pay="withdraw">${U('withdraw')}</button><button data-pay="transfer">${U('transfer')}</button></div>
+   </div></div>`)
+    results()
+  }
+  function results() {
+    const {
+      q,
+      tab,
+      sort,
+      data: { favorites, methods },
+    } = state
+    let rows = methods.filter((m) => {
+      const included =
+        tab === 'saved'
+          ? favorites.includes(m.id)
+          : tab === 'all' || (tab === 'recommended' ? m.recommended : tab === m.kind)
+      return (
+        included &&
+        norm([m.title[lang], m.asset, m.network, networkName[m.network] || '', w[m.kind]].join(' ')).includes(
+          norm(q),
+        )
+      )
+    })
+    if (sort === 'low') rows.sort((a, b) => a.minimum - b.minimum)
+    if (sort === 'A–Z') rows.sort((a, b) => a.title[lang].localeCompare(b.title[lang], lang))
+    root
+      .querySelectorAll('.op-tabs button')
+      .forEach((b) => b.setAttribute('aria-pressed', b.dataset.tab === tab))
+    const target = root.querySelector('.op-matches')
+    target.innerHTML = rows.length
+      ? rows
+          .map((m) => {
+            const saved = favorites.includes(m.id)
+            return `<div class="op-entry"><button data-select="${m.id}">${logo(m)}<span class="op-meta"><strong>${esc(m.title[lang])}</strong>
+    <small>${m.kind === 'crypto' ? esc(m.asset) + ` <b>${esc(m.network)}</b>` : esc(m.kind === 'card' ? w.cardFee : w.wallet)}</small>
+    <span>${w.min} · ${money(m.minimum)}</span></span></button>
+    <button class="op-star" aria-label="${esc((saved ? w.unstar : w.star) + ' · ' + m.title[lang] + ' ' + m.network)}" aria-pressed="${saved}" data-star="${m.id}">${icon('star')}</button></div>`
+          })
+          .join('')
+      : `<div class="op-empty">${tab === 'saved' && !favorites.length ? w.noStars : w.empty}<button class="op-link" data-op="all">${w.all}</button></div>`
+    target.scrollTop = 0
+  }
+  function top(title) {
+    return `<div class="op-top"><button class="op-link" data-op="back">${icon('left')}${state.origin === 'history' ? w.history : w.back}</button></div><h3 class="op-heading" tabindex="-1">${title}</h3>`
+  }
+  function select(id, keep = false) {
+    const { methods, signed } = state.data
+    const m = methods.find((x) => x.id === id)
+    if (!m) return
+    generation++
+    state.view = 'amount'
+    state.origin = 'catalog'
+    state.method = m
+    state.key = crypto.randomUUID()
+    const assets = [...new Set(methods.filter((x) => x.kind === 'crypto').map((x) => x.asset))]
+    const options = methods.filter((x) => x.kind === 'crypto' && x.asset === m.asset)
+    const value =
+      Math.max(m.minimum, keep ? cents(root.querySelector('#op-amount')?.value || '') : 2500) / 100
+    surface(
+      top(w.details) +
+        `<div class="op-proof"><section>${artwork(m, w, lang)}<p>${esc(m.description[lang])}</p></section>
+  <section>${
+    m.kind === 'crypto'
+      ? `<div class="op-choices"><label>${w.asset}<select id="op-asset">${assets.map((x) => `<option ${x === m.asset ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></label>
+   <label>${w.network}<select id="op-network">${options.map((x) => `<option value="${x.id}" ${x.id === id ? 'selected' : ''}>${esc(x.network)}</option>`).join('')}</select></label></div>`
+      : `<div class="op-name">${logo(m)}<strong>${esc(m.title[lang])}</strong></div>`
+  }
+   <label class="op-money">${w.amount}<span><input id="op-amount" inputmode="decimal" maxlength="10" autocomplete="off" value="${value}"><b>AZN</b></span></label>
+   <small id="op-min">${w.min} · ${money(m.minimum)}</small>
+   <div class="op-presets">${[...new Set([m.minimum, 1000, 2500, 5000, 10000].filter((n) => n >= m.minimum))]
+     .slice(0, 4)
+     .map((n) => `<button aria-pressed="${value === n / 100}" data-sum="${n}">$${n / 100}</button>`)
+     .join('')}</div>
+   ${error()}${signed ? `<button class="op-main" data-op="create">${w.next}${icon('right')}</button>` : signIn()}</section></div>`,
+      keep ? '#op-network' : '.op-heading',
+    )
+  }
+  function signIn() {
+    return `<div class="op-login">${w.login}<a class="op-main" href="${OX.url('index')}?account=login">${w.signIn}</a></div>`
+  }
+  function input(e) {
+    if (e.target.id === 'op-search') {
+      state.q = e.target.value
+      results()
+    }
+    if (e.target.id === 'op-amount') {
+      const n = cents(e.target.value)
+      const bad = n < state.method.minimum || n > 100000000
+      root.querySelector('#op-min').classList.toggle('op-bad', bad)
+      e.target.setAttribute('aria-invalid', bad)
+      root
+        .querySelectorAll('[data-sum]')
+        .forEach((x) => x.setAttribute('aria-pressed', Number(x.dataset.sum) === n))
+      const btn = root.querySelector('[data-op=create]')
+      if (btn) btn.disabled = bad
+      state.key = crypto.randomUUID()
+    }
+  }
+  function change(e) {
+    const { id, value } = e.target
+    if (id === 'op-sort') {
+      state.sort = value
+      results()
+    }
+    if (id === 'op-asset')
+      select(state.data.methods.find((m) => m.kind === 'crypto' && m.asset === value).id, true)
+    if (id === 'op-network') select(value, true)
+  }
+  const date = (iso) =>
+    new Date(iso).toLocaleString(OX.format, {
+      day: 'numeric',
+      month: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+    })
+  const status = (s) => `<span class="op-status op-${s}">${w[s]}</span>`
+  async function historyPage(page) {
+    const seq = ++generation
+    state.page = page
+    state.view = 'history'
+    state.record = null
+    try {
+      const data = state.data.signed ? await api('history', { page }) : null
+      if (seq !== generation) return
+      surface(`<div class="op-bar">${nav(true)}</div><div class="op-history">
+    ${data ? data.items.map((r) => `<button data-record="${r.id}">${logo(r.method)}<span><strong>${esc(r.method.title[lang])} ${esc(r.method.network)}</strong><small>${date(r.created)} · #${r.id.slice(0, 8)}</small></span><span>${money(r.cents)}${status(r.status)}</span>${icon('right')}</button>`).join('') || `<div class="op-empty">${w.noHistory}</div>` : signIn()}
+    <div class="op-pages">${page ? `<button class="op-link" data-page="${page - 1}">${w.prev}</button>` : ''}<button class="op-link" data-panel="trades">${U('view.local.examples')}</button>${data?.more ? `<button class="op-link" data-page="${page + 1}">${w.more}</button>` : ''}</div></div>${error()}`)
+    } catch (e) {
+      if (seq === generation) failure(e)
+    }
+  }
+  function display(r) {
+    generation++
+    state.view = 'record'
+    state.record = r
+    const done = final(r.status),
+      good = r.status === 'approved'
+    const title = r.status === 'created' ? w.confirmTitle : w[r.status]
+    const content =
+      r.status === 'created'
+        ? OXPay.confirmation(r.method, w, lang, r)
+        : `<div class="op-proof"><section class="op-result ${done ? 'is-final' : ''}">
+    <div class="op-orb op-${r.status}">${done ? icon(good ? 'check' : r.status === 'expired' ? 'clock' : 'close') : '<i></i>'}</div>
+    <strong>${money(r.cents)}</strong><span>${esc(r.method.title[lang])} ${esc(r.method.network)}</span>
+    <p>${done ? w.noMoney : w.wait}</p></section>
+    <section><strong>${w.timeline}</strong><ol class="op-steps">${r.events.map((ev) => `<li><span>${w[ev.status]}</span><small>${date(ev.at)}</small></li>`).join('')}</ol>
+    ${done ? `<button class="op-main" data-op="again">${w.again}</button>` : `<button class="op-main" data-tab="history">${w.history}</button>`}</section></div>`
+    surface(
+      top(title) +
+        content +
+        `<div class="op-foot"><span>${w.code} · ${r.id}</span>${r.status!=='created' ? '' : `<span>${w.expires} · ${date(r.expires)}</span>`}</div>${error()}`,
+      '.op-heading',
+    )
+    root.querySelector('.op-heading').setAttribute('role', 'status')
+  }
+  async function refresh() {
+    if (!root || state.busy || document.hidden || !dialog.open || state.refreshing) return
+    const seq = generation,
+      old = state
+    old.refreshing = true
+    try {
+      if (state.view === 'record' && !final(state.record.status)) {
+        const r = await api('request', { id: state.record.id })
+        if (seq === generation && !state.busy && r.status !== state.record.status) display(r)
+      } else if (state.view === 'catalog' && state.data) {
+        const data = await api('catalog')
+        if (
+          seq === generation &&
+          !state.busy &&
+          (data.revision !== state.data.revision ||
+            data.signed !== state.data.signed ||
+            JSON.stringify(data.favorites) !== JSON.stringify(state.data.favorites))
+        ) {
+          state.data = data
+          results()
+        }
+      }
+    } catch (e) {
+      if (seq === generation) failure(e)
+    } finally {
+      old.refreshing = false
+    }
+  }
+  function back() {
+    if (!root || !['amount', 'record'].includes(state.view)) return false
+    if (!state.busy) state.origin === 'history' ? historyPage(state.page) : list()
+    return true
+  }
+  async function click(e) {
+    const btn = e.target.closest('button')
+    if (!btn || btn.disabled || btn.hasAttribute('data-pay') || btn.hasAttribute('data-panel')) return
+    e.stopPropagation()
+    if (state.busy) return
+    const d = btn.dataset,
+      action = d.op
+    if (d.tab === 'history') return historyPage(0)
+    if (d.tab === 'catalog' || action === 'again' || action === 'reload') {
+      state.view = 'catalog'
+      return launch()
+    }
+    if (d.page) return historyPage(Number(d.page))
+    if (action === 'back') return back()
+    if (d.tab || action === 'all') {
+      state.tab = d.tab || 'all'
+      state.q = ''
+      root.querySelector('#op-search').value = ''
+      results()
+      root
+        .querySelector('.op-tabs [aria-pressed=true]')
+        .scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: reduced() ? 'instant' : 'smooth' })
+      return
+    }
+    if (d.select) return select(d.select)
+    if (d.sum) {
+      const el = root.querySelector('#op-amount')
+      el.value = d.sum / 100
+      return input({ target: el })
+    }
+    if (action === 'copy') {
+      try {
+        await navigator.clipboard.writeText(state.record.identifier)
+        btn.textContent = w.copied
+        setTimeout(() => (btn.textContent = w.copy), 1600)
+      } catch {
+        notify(w.copyFail)
+      }
+      return
+    }
+    const seq = generation,
+      old = state
+    state.busy = true
+    try {
+      if (d.star) {
+        if (!state.data.signed) {
+          failure({ code: 'login', status: 401 })
+          return
+        }
+        const fav = state.data.favorites,
+          on = !fav.includes(d.star)
+        await post('favorite', { method: d.star, on })
+        if (seq !== generation) return
+        state.data.favorites = on ? [...fav, d.star] : fav.filter((x) => x !== d.star)
+        const y = root.querySelector('.op-matches').scrollTop
+        results()
+        root.querySelector('.op-matches').scrollTop = y
+        root.querySelector(`[data-star="${d.star}"]`)?.focus({ preventScroll: true })
+      } else if (d.record) {
+        const record = await api('request', { id: d.record })
+        if (seq === generation) {
+          state.origin = 'history'
+          display(record)
+        }
+      } else if (['create', 'pending', 'cancelled'].includes(action)) {
+        const payload =
+          action === 'create'
+            ? {
+                method: state.method.id,
+                cents: cents(root.querySelector('#op-amount').value),
+                key: state.key,
+                revision: state.data.revision,
+              }
+            : { id: state.record.id, status: action }
+        const box = root
+        box.setAttribute('aria-busy', 'true')
+        box.insertAdjacentHTML(
+          'beforeend',
+          `<div class="op-progress" role="status"><i></i>${w.processing}</div>`,
+        )
+        const [r] = await Promise.all([
+          post(action === 'create' ? 'create' : 'update', payload),
+          new Promise((resolve) => setTimeout(resolve, reduced() ? 0 : action === 'pending' ? 900 : 330)),
+        ])
+        if (seq === generation) display(r)
+      }
+    } catch (e) {
+      if (seq === generation) failure(e)
+    } finally {
+      old.busy = false
+      if (old === state && root) {
+        root.removeAttribute('aria-busy')
+        root.querySelector('.op-progress')?.remove()
+      }
+    }
+  }
+  return { mount, stop, back }
+})()

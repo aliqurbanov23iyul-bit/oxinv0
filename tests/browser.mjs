@@ -1,0 +1,153 @@
+import { chromium } from 'playwright-core'
+import { lab } from './lab.mjs'
+import assert from 'node:assert/strict'
+import { mkdir } from 'node:fs/promises'
+import { existsSync } from 'node:fs'
+import { PNG } from 'pngjs'
+import jsQR from 'jsqr'
+const executablePath =
+  process.env.CHROMIUM_PATH || ['/usr/bin/chromium', '/usr/bin/google-chrome'].find((x) => existsSync(x))
+const browser = await chromium.launch({ executablePath, args: ['--disable-dev-shm-usage', '--disable-gpu'] })
+process.env.OX_RECEIVING_CARD='4242424242424242'; process.env.OX_RECEIVING_NAME='TEST RECIPIENT'; const l = await lab()
+const folder = process.env.SHOTS === '1' ? 'docs/payments/screenshots' : '.qa/payments'
+await mkdir('.qa', { recursive: true })
+await mkdir(folder, { recursive: true })
+const ctx = await browser.newContext({
+  viewport: { width: 1440, height: 900 },
+  timezoneId: 'Asia/Baku',
+  hasTouch: true,
+  permissions: ['clipboard-read', 'clipboard-write'],
+})
+const errors = []
+await ctx.route('**/*', (r) =>
+  r.request().url().startsWith(l.base) || !r.request().url().startsWith('http') ? r.continue() : r.abort(),
+)
+const p = await ctx.newPage(),
+  a = await ctx.newPage()
+for (const page of [a, p]) {
+  page.setDefaultTimeout(8500)
+  page.on('pageerror', (e) => errors.push(e.message))
+  page.on('response', (r) => {
+    if (r.status() >= 400 && r.url().startsWith(l.base) && !r.url().includes('/api/auth?action=admin'))
+      errors.push([r.status(), r.url()])
+  })
+}
+const size = (page, width, height = width <= 430 ? Math.round(width * 2.12) : width === 768 ? 1024 : 900) =>
+  page.setViewportSize({ width, height })
+const wait = (page, sel) => page.locator(sel).first().waitFor({ state: 'visible' })
+const press = (page, sel) => page.locator(sel).first().click()
+const tab = (name) => press(p, '[data-tab="' + name + '"]')
+const op = (name) => press(p, '[data-op="' + name + '"]')
+const count = async (n) =>
+  p.waitForFunction((n) => document.querySelectorAll('[data-select]').length === n, n)
+const pause = async (page) => {
+  await page.evaluate(() => document.fonts.ready)
+  await page.waitForTimeout(350)
+}
+async function photo(page, name) {
+  await page.mouse.move(1, 1)
+  await pause(page)
+  await page.screenshot({ path: folder + '/' + name + '.png', animations: 'disabled' })
+}
+async function fits(page, stage) {
+  const issues = await page.evaluate(() => {
+    const problems = []
+    if (document.querySelector('dialog[open] #ox-pay')) {
+      const mode = document.querySelector('#drawerTitle [data-environment="sandbox"]')
+      const labels = { az: 'Demo rejimi', tr: 'Demo modu', en: 'Demo mode' }
+      if (!mode || mode.textContent !== labels[document.documentElement.lang] || !mode.offsetWidth)
+        problems.push('Missing localized demo mode')
+    }
+    for (const el of document.querySelectorAll(
+      'html,dialog[open],dialog[open]:has(#ox-pay) .drawerHead,#ox-pay,.op-proof,.op-entry,.op-choices,.op-bar,.op-results,.op-foot,.op-money,.op-top,.op-heading,.pm-admin,.pm-panel,.pm-method,.pm-editor,.pm-record,.pm-transaction,.pm-tg,.pm-preview,.op-ref',
+    )) {
+      if (!el.clientWidth) continue
+      if (el.scrollWidth > el.clientWidth + 1)
+        problems.push([el.id || el.className || el.tagName, el.clientWidth, el.scrollWidth])
+    }
+    for (const img of document.querySelectorAll('.op-logo img,.op-qr img'))
+      if (img.complete && !img.naturalWidth) problems.push(img.src.slice(0, 80))
+    return problems
+  })
+  assert.deepEqual(
+    issues,
+    [],
+    stage + ' ' + JSON.stringify(page.viewportSize()) + ' ' + JSON.stringify(issues),
+  )
+}
+async function pay(page) {
+  if (await page.locator('.deposit').isVisible()) await page.click('.deposit')
+  else {
+    await page.tap('#balance')
+    await page.tap('#accounts [data-panel=deposit]')
+  }
+  await wait(page, '[data-select]')
+}
+const allWidths = [320, 344, 360, 375, 390, 412, 430, 640, 768, 820, 900, 1024, 1280, 1440]
+async function sweep(page, title, widths = allWidths) {
+  for (const width of widths) {
+    await size(page, width)
+    await page.evaluate(
+      () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+    )
+    await fits(page, title)
+  }
+  console.log('PASS', title, widths.length, 'widths')
+}
+async function requestDecision(status) {
+  await a.goto(l.base + '/admin#/transactions')
+  await press(a, '[data-request]')
+  await wait(a, '.pm-record')
+  if (status === 'approved') {
+    await a.getByRole('button', { name: 'Yoxlamaya götür', exact: true }).click()
+    await a.locator('.pm-record').waitFor({ state: 'hidden' })
+    await wait(p, '.op-under_review')
+    await photo(p, '07-review')
+    await press(a, '[data-request]')
+  }
+  await wait(a, '.pm-record')
+  await a.getByRole('button', { name: status === 'approved' ? 'Təsdiqlə' : 'Rədd et', exact: true }).click()
+  if (status === 'approved') await a.fill('.pm-record input','BANK-12345')
+  await press(a, '[data-confirm=' + status + ']')
+  await wait(p, '.op-' + status)
+  assert.equal(await p.locator('.op-steps li').count(), status === 'approved' ? 4 : 3)
+}
+try {
+  console.log('Chromium', browser.version())
+  await p.goto(l.base + '/az/terminal')
+  await pay(p)
+  await press(p, '[data-select]')
+  await wait(p, '.op-login a')
+  assert.equal(await p.locator('[data-op=create]').count(), 0)
+  await press(p, '.op-login a')
+  await p.fill('#oxEmail', l.customer.email)
+  await p.fill('#demoPass', l.customer.password)
+  await p.click('.accessMain')
+  await p.waitForURL('**/az/terminal')
+  await p.waitForFunction(() => !!oxMember)
+  const cash = await p.locator('#cash').textContent()
+  await a.goto(l.base + '/admin#/methods')
+  await a.fill('#pw', l.admin.password)
+  await a.click('#submitBtn')
+  await wait(a, '.pm-method [data-edit]')
+  assert.equal(await a.locator('[data-edit]').count(), 1)
+  console.log('PASS guest, existing email sign-in and admin login')
+  await pay(p)
+  await press(p,'[data-select]')
+  await press(p,'[data-op=create]')
+  await wait(p,'[data-op=pending]')
+  assert.match(await p.innerText('#ox-pay'),/TEST RECIPIENT/)
+  await press(p,'[data-op=pending]')
+  await wait(p,'.op-pending')
+  await requestDecision('approved')
+  assert.equal(await p.locator('#cash').textContent(),cash)
+  for (const lang of ['az','en','tr']){
+    await size(p,360)
+    await p.goto(l.base+'/'+lang+'/terminal')
+    await pay(p)
+    await press(p,'[data-select]')
+    assert.match(await p.innerText('#ox-pay'),/AZN/)
+  }
+  assert.deepEqual(errors,[])
+  console.log('PASS manual transfer, admin review, mobile AZ/TR/EN',errors.slice(0,4))
+} finally {await browser.close(); await l.close()}

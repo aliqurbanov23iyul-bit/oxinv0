@@ -1,0 +1,9 @@
+tests/
+docs/
+scripts/
+.qa/
+.env*
+node_modules/
+*.log
+payments/admin.jsx
+README-AZ.md

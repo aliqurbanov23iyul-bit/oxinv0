@@ -1,1 +1,17 @@
-{"cleanUrls":true,"framework":null,"buildCommand":null,"outputDirectory":".","rewrites":[],"functions":{"api/auth.js":{"includeFiles":"mail/**","maxDuration":30}}}
+{
+  "cleanUrls": true,
+  "framework": null,
+  "buildCommand": null,
+  "outputDirectory": ".",
+  "rewrites": [],
+  "functions": {
+    "api/auth.js": {
+      "includeFiles": "mail/**",
+      "maxDuration": 30
+    },
+    "api/payments.js": {
+      "includeFiles": "api/_payments/migrations/**",
+      "maxDuration": 30
+    }
+  }
+}
