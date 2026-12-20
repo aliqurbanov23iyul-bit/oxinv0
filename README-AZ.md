@@ -4,7 +4,7 @@ Bu ZIP yalnız dəyişən və əlavə olunan fayllardan ibarətdir. Baza aliqurb
 
 ## Yoxlama
 
-Node 24 ilə npm ci, npm run build, npm test və CHROMIUM_PATH ilə npm run test:browser işlədin. npm run preview:payments müvəqqəti PostgreSQL və uydurma rekvizitlərdən istifadə edir. Test kartına pul göndərməyin. Vercel buildCommand null olduğundan hazır payments/admin.js faylı paketə daxildir. JSX dəyişəndə yenidən build edin.
+Node 24 ilə npm ci, npm run build, npm test və CHROMIUM_PATH ilə npm run test:browser işlədin. npm run preview:payments müvəqqəti PostgreSQL və uydurma rekvizitlərdən istifadə edir. Test kartına pul göndərməyin. Vercel hazır payments/admin.js, payments/terminal.js və api/payments.js fayllarının sintaksisini yoxlayır. JSX dəyişəndə yenidən build edin.
 
 ## Quraşdırma
 

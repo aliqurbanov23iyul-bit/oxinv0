@@ -1,7 +1,7 @@
 {
   "cleanUrls": true,
   "framework": null,
-  "buildCommand": null,
+  "buildCommand": "node --check payments/admin.js && node --check api/payments.js && node --check payments/terminal.js",
   "outputDirectory": ".",
   "rewrites": [],
   "functions": {
