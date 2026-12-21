@@ -5,6 +5,18 @@ test('AZN transfer requests', async t=>{
  delete process.env.OX_RECEIVING_CARD
  const l=await lab();t.after(l.close)
  const {api,post,pool}=l,u=l.customer.cookie,a=l.admin.cookie
+ await t.test('Admin broker storage never activates real trading',async()=>{
+   const key='example-only-123'
+   assert.equal((await api('brokerStatus',u)).status,401)
+   assert.equal((await post('brokerKey',u,{key})).status,401)
+   assert.equal((await post('brokerKey',a,{key,trading:true})).status,422)
+   const saved=await post('brokerKey',a,{key})
+   assert.equal(saved.data.configured,true)
+   assert.equal(saved.data.trading,false)
+   assert.ok(!JSON.stringify(saved.data).includes(key))
+   assert.ok(!(await pool.query('SELECT sealed FROM ox_broker_key')).rows[0].sealed.includes(key))
+   assert.equal((await post('brokerKey',a,{remove:true})).data.configured,false)
+ })
  const cat=()=>api('catalog',u).then(r=>r.data)
  const initialCatalog=await cat()
  assert.equal(initialCatalog.configured,false)

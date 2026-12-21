@@ -587,7 +587,38 @@ function CustomerBalances({en,go}){
   </div>
 }
 
+function Broker({en}){
+ const t=(a,b)=>en?b:a
+ const [state,S]=useState(null),[busy,B]=useState(true),[error,E]=useState(false)
+ const field=useRef(null)
+ async function run(body){
+  B(true);E(false)
+  try{S(await (body?OXPay.post('brokerKey',body):OXPay.api('brokerStatus')))}
+  catch{E(true)}
+  finally{B(false)}
+ }
+ useEffect(()=>{run()},[])
+ function submit(e){
+  e.preventDefault()
+  if(state.configured&&!confirm(t('Açar dəyişdirilsin?','Replace key?')))return
+  const key=field.current.value.trim()
+  field.current.value=''
+  run({key})
+ }
+ return <div className="pm-admin"><form className="panel" style={{maxWidth:620,padding:22,display:'grid',gap:18}} onSubmit={submit}>
+ <div className="pm-bar"><h2>Broker API</h2><strong style={{color:'#e6a849'}}>{t('Real ticarət bağlıdır','Live trading off')}</strong></div>
+ <p>{t('Broker inteqrasiyası hazır deyil. Açar yalnız şifrəli saxlanılır. Əmrlər göndərilmir.','Broker integration is pending. The key is stored encrypted. Orders are disabled.')}</p>
+ {state&&<><strong role="status">{state.configured?t('Açar saxlanılıb · yoxlanmayıb','Key saved · unverified')+' · '+new Date(state.updated).toLocaleString(en?'en-GB':'az-AZ',{timeZone:'Asia/Baku'}):t('Açar əlavə edilməyib','No key saved')}</strong>
+ <label>API {t('açarı','key')}<input ref={field} style={{width:'100%',marginTop:8,padding:12,borderRadius:10,background:'var(--tile)',color:'inherit',border:'1px solid var(--line)'}} type="password" autoComplete="new-password" required minLength={8} maxLength={4096} disabled={busy} placeholder={t('Yalnız öz broker açarınız','Your own broker key only')}/></label>
+ <div className="pm-bar"><button disabled={busy} className="primary">{t('Yadda saxla','Save')}</button>
+ {state.configured&&<button type="button" disabled={busy} className="outline" onClick={()=>{if(confirm(t('Açar silinsin?','Delete key?'))){field.current.value='';run({remove:true})}}}>{t('Açarı sil','Delete key')}</button>}</div></>}
+ {busy&&<span>…</span>}
+ {error&&<div role="alert">{t('Əməliyyat alınmadı.','Request failed.')} <button type="button" className="outline" onClick={()=>run()}>{t('Yenilə','Refresh')}</button></div>}
+ </form></div>
+}
+
 export function PaymentAdmin(props){
+  if(props.id==='broker')return <Broker {...props}/>
   if(props.id==='balances')return <CustomerBalances {...props}/>
   return props.id==='withdrawals'?<ReturnAdmin {...props}/>:<PaymentCatalog {...props}/>}
 function PaymentCatalog({ id, en, go, Dialog }) {

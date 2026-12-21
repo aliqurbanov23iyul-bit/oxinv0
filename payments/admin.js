@@ -421,7 +421,40 @@ function CustomerBalances({ en, go }) {
     setPage(page + 1);
   } }, t("Növbəti", "Next"), /* @__PURE__ */ React.createElement(Next, null))))));
 }
+function Broker({ en }) {
+  const t = (a, b) => en ? b : a;
+  const [state, S] = useState(null), [busy, B] = useState(true), [error, E] = useState(false);
+  const field = useRef(null);
+  async function run(body) {
+    B(true);
+    E(false);
+    try {
+      S(await (body ? OXPay.post("brokerKey", body) : OXPay.api("brokerStatus")));
+    } catch {
+      E(true);
+    } finally {
+      B(false);
+    }
+  }
+  useEffect(() => {
+    run();
+  }, []);
+  function submit(e) {
+    e.preventDefault();
+    if (state.configured && !confirm(t("Açar dəyişdirilsin?", "Replace key?"))) return;
+    const key = field.current.value.trim();
+    field.current.value = "";
+    run({ key });
+  }
+  return /* @__PURE__ */ React.createElement("div", { className: "pm-admin" }, /* @__PURE__ */ React.createElement("form", { className: "panel", style: { maxWidth: 620, padding: 22, display: "grid", gap: 18 }, onSubmit: submit }, /* @__PURE__ */ React.createElement("div", { className: "pm-bar" }, /* @__PURE__ */ React.createElement("h2", null, "Broker API"), /* @__PURE__ */ React.createElement("strong", { style: { color: "#e6a849" } }, t("Real ticarət bağlıdır", "Live trading off"))), /* @__PURE__ */ React.createElement("p", null, t("Broker inteqrasiyası hazır deyil. Açar yalnız şifrəli saxlanılır. Əmrlər göndərilmir.", "Broker integration is pending. The key is stored encrypted. Orders are disabled.")), state && /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("strong", { role: "status" }, state.configured ? t("Açar saxlanılıb · yoxlanmayıb", "Key saved · unverified") + " · " + new Date(state.updated).toLocaleString(en ? "en-GB" : "az-AZ", { timeZone: "Asia/Baku" }) : t("Açar əlavə edilməyib", "No key saved")), /* @__PURE__ */ React.createElement("label", null, "API ", t("açarı", "key"), /* @__PURE__ */ React.createElement("input", { ref: field, style: { width: "100%", marginTop: 8, padding: 12, borderRadius: 10, background: "var(--tile)", color: "inherit", border: "1px solid var(--line)" }, type: "password", autoComplete: "new-password", required: true, minLength: 8, maxLength: 4096, disabled: busy, placeholder: t("Yalnız öz broker açarınız", "Your own broker key only") })), /* @__PURE__ */ React.createElement("div", { className: "pm-bar" }, /* @__PURE__ */ React.createElement("button", { disabled: busy, className: "primary" }, t("Yadda saxla", "Save")), state.configured && /* @__PURE__ */ React.createElement("button", { type: "button", disabled: busy, className: "outline", onClick: () => {
+    if (confirm(t("Açar silinsin?", "Delete key?"))) {
+      field.current.value = "";
+      run({ remove: true });
+    }
+  } }, t("Açarı sil", "Delete key")))), busy && /* @__PURE__ */ React.createElement("span", null, "…"), error && /* @__PURE__ */ React.createElement("div", { role: "alert" }, t("Əməliyyat alınmadı.", "Request failed."), " ", /* @__PURE__ */ React.createElement("button", { type: "button", className: "outline", onClick: () => run() }, t("Yenilə", "Refresh")))));
+}
 function PaymentAdmin(props) {
+  if (props.id === "broker") return /* @__PURE__ */ React.createElement(Broker, { ...props });
   if (props.id === "balances") return /* @__PURE__ */ React.createElement(CustomerBalances, { ...props });
   return props.id === "withdrawals" ? /* @__PURE__ */ React.createElement(ReturnAdmin, { ...props }) : /* @__PURE__ */ React.createElement(PaymentCatalog, { ...props });
 }
@@ -718,7 +751,7 @@ function ReceivingCard({ data, pick: t, busy, run, w }) {
       const value = await OXPay.post("recipientDraft", { revision: data.revision, slot });
       fill(value);
       mark(true);
-      confirm(false);
+      confirm2(false);
       set(slot);
     } catch (e) {
       note(w[e.code] || w.service);
@@ -732,7 +765,7 @@ function ReceivingCard({ data, pick: t, busy, run, w }) {
       if (window.confirm(t("Qaralama silinsin?", "Taslak silinsin mi?", "Delete this draft?"))) change("discard", slot);
     } }, w.removeCard)));
   }
-  const [check, confirm] = useState(false);
+  const [check, confirm2] = useState(false);
   const replace = t("Kartı dəyiş", "Kartı değiştir", "Replace card");
   const add = t("Kart əlavə et", "Kart ekle", "Add card");
   const warn = t("Bu kartla açılmış, hələ ödənilməmiş sorğular dayandırılacaq. Davam edilsin?", "Bu kart için henüz ödenmemiş talepler durdurulacak. Devam edilsin mi?", "Unpaid requests using this card will be blocked. Continue?");
@@ -746,18 +779,18 @@ function ReceivingCard({ data, pick: t, busy, run, w }) {
   function changed(e) {
     const { number, owner } = e.currentTarget.elements;
     mark(!!(number.value.trim() || owner.value.trim()));
-    if (e.target.name) confirm(false);
+    if (e.target.name) confirm2(false);
   }
   function change(op, slot) {
     if (busy) return;
     if ((op === "pause" || op === "remove") && !window.confirm("•••• " + cards[slot].last4 + " · " + (op === "remove" ? w.removeCard + "? " : "") + warn)) return;
     run("recipient", { op, slot, revision: data.revision });
   }
-  return /* @__PURE__ */ React.createElement("section", { className: "panel pad stack wallet-dir pm-deck" }, /* @__PURE__ */ React.createElement("div", { className: "pm-bar" }, /* @__PURE__ */ React.createElement("h2", null, w.deck, " · ", cards.length, "/", data.cardLimit), editing === null && !data.draft && cards.length < data.cardLimit && /* @__PURE__ */ React.createElement("button", { className: "primary", disabled: busy || loading, "data-add-card": true, onClick: () => set(-1) }, "＋ ", add)), /* @__PURE__ */ React.createElement("p", null, t("Hər müştəriyə yeni depozit sorğusunda növbəti aktiv kart göstərilir. Son kartdan sonra sıra yenidən başlayır.", "Her müşteriye yeni yatırma talebinde sıradaki etkin kart gösterilir. Son karttan sonra sıra başa döner.", "Each customer gets the next active card on a new deposit request. The list repeats after the last card.")), notice && /* @__PURE__ */ React.createElement("small", { role: "status" }, notice), editing === null && data.draft && draftRow(data.draft, -1), editing === null ? cards.map((card, i) => /* @__PURE__ */ React.createElement("div", { key: i, className: "pm-card-row", "data-slot": i }, /* @__PURE__ */ React.createElement("div", { className: "pm-card-chip" }, /* @__PURE__ */ React.createElement("span", null, i + 1), /* @__PURE__ */ React.createElement("strong", null, "•••• ", card.last4), /* @__PURE__ */ React.createElement("b", { className: card.enabled ? "green" : "" }, card.enabled ? w.visible : w.hidden)), /* @__PURE__ */ React.createElement("div", { className: "pm-flex" }, cards.length > 1 && /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("button", { className: "outline", "aria-label": w.up, disabled: busy || !i, onClick: () => change("up", i) }, "↑"), /* @__PURE__ */ React.createElement("button", { className: "outline", "aria-label": w.down, disabled: busy || i === cards.length - 1, onClick: () => change("down", i) }, "↓")), !card.draft && /* @__PURE__ */ React.createElement("button", { className: "outline", "data-replace": true, disabled: busy || loading, onClick: () => set(i) }, replace), /* @__PURE__ */ React.createElement("button", { className: "outline", disabled: busy, onClick: () => change(card.enabled ? "pause" : "resume", i) }, card.enabled ? t("Dayandır", "Durdur", "Pause") : t("Aktiv et", "Etkinleştir", "Resume")), /* @__PURE__ */ React.createElement("button", { className: "outline", disabled: busy, onClick: () => change("remove", i) }, w.removeCard)), card.draft && draftRow(card.draft, i))) : /* @__PURE__ */ React.createElement("form", { autoComplete: "off", className: "stack wallet-form", onChange: changed, onSubmit: save }, /* @__PURE__ */ React.createElement("strong", null, editing === -1 ? add : replace + " · •••• " + cards[editing].last4), /* @__PURE__ */ React.createElement("label", null, w.bankLabel, /* @__PURE__ */ React.createElement("input", { name: "number", type: "password", defaultValue: draft2?.number || "", inputMode: "numeric", autoComplete: "new-password", maxLength: 96, placeholder: "•••• •••• •••• ••••" })), /* @__PURE__ */ React.createElement("small", null, t("Yalnız kart nömrəsini yazın. CVV, PIN və son istifadə tarixini daxil etməyin.", "Yalnızca kart numarasını girin. CVV, PIN veya son kullanma tarihi girmeyin.", "Enter only the card number. Omit CVV, PIN and expiry date.")), /* @__PURE__ */ React.createElement("label", null, t("Alıcının adı (istəyə bağlı)", "Alıcı adı (isteğe bağlı)", "Recipient name (optional)"), /* @__PURE__ */ React.createElement("input", { name: "owner", defaultValue: draft2?.name || "", autoComplete: "off", maxLength: 90 })), /* @__PURE__ */ React.createElement("label", { className: "row" }, /* @__PURE__ */ React.createElement("input", { type: "checkbox", checked: check, onChange: (e) => confirm(e.target.checked) }), t("Kart nömrəsini yoxladım və depozitlər üçün istifadəsini təsdiq edirəm.", "Kart numarasını kontrol ettim ve yatırımlar için kullanımını onaylıyorum.", "I checked the card number and approve its use for deposits.")), /* @__PURE__ */ React.createElement("small", null, t("Natamam və ya səhv nömrələr yalnız qaralama kimi saxlanılır.", "Eksik veya hatalı numaralar yalnızca taslak olarak kaydedilir.", "Incomplete or incorrect numbers are saved as drafts only.")), /* @__PURE__ */ React.createElement("div", { className: "pm-flex" }, /* @__PURE__ */ React.createElement("button", { type: "submit", disabled: !filled || busy, className: "primary" }, check ? w.save : t("Qaralama saxla", "Taslağı kaydet", "Save draft")), /* @__PURE__ */ React.createElement("button", { type: "button", className: "outline", disabled: busy, onClick: () => {
+  return /* @__PURE__ */ React.createElement("section", { className: "panel pad stack wallet-dir pm-deck" }, /* @__PURE__ */ React.createElement("div", { className: "pm-bar" }, /* @__PURE__ */ React.createElement("h2", null, w.deck, " · ", cards.length, "/", data.cardLimit), editing === null && !data.draft && cards.length < data.cardLimit && /* @__PURE__ */ React.createElement("button", { className: "primary", disabled: busy || loading, "data-add-card": true, onClick: () => set(-1) }, "＋ ", add)), /* @__PURE__ */ React.createElement("p", null, t("Hər müştəriyə yeni depozit sorğusunda növbəti aktiv kart göstərilir. Son kartdan sonra sıra yenidən başlayır.", "Her müşteriye yeni yatırma talebinde sıradaki etkin kart gösterilir. Son karttan sonra sıra başa döner.", "Each customer gets the next active card on a new deposit request. The list repeats after the last card.")), notice && /* @__PURE__ */ React.createElement("small", { role: "status" }, notice), editing === null && data.draft && draftRow(data.draft, -1), editing === null ? cards.map((card, i) => /* @__PURE__ */ React.createElement("div", { key: i, className: "pm-card-row", "data-slot": i }, /* @__PURE__ */ React.createElement("div", { className: "pm-card-chip" }, /* @__PURE__ */ React.createElement("span", null, i + 1), /* @__PURE__ */ React.createElement("strong", null, "•••• ", card.last4), /* @__PURE__ */ React.createElement("b", { className: card.enabled ? "green" : "" }, card.enabled ? w.visible : w.hidden)), /* @__PURE__ */ React.createElement("div", { className: "pm-flex" }, cards.length > 1 && /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("button", { className: "outline", "aria-label": w.up, disabled: busy || !i, onClick: () => change("up", i) }, "↑"), /* @__PURE__ */ React.createElement("button", { className: "outline", "aria-label": w.down, disabled: busy || i === cards.length - 1, onClick: () => change("down", i) }, "↓")), !card.draft && /* @__PURE__ */ React.createElement("button", { className: "outline", "data-replace": true, disabled: busy || loading, onClick: () => set(i) }, replace), /* @__PURE__ */ React.createElement("button", { className: "outline", disabled: busy, onClick: () => change(card.enabled ? "pause" : "resume", i) }, card.enabled ? t("Dayandır", "Durdur", "Pause") : t("Aktiv et", "Etkinleştir", "Resume")), /* @__PURE__ */ React.createElement("button", { className: "outline", disabled: busy, onClick: () => change("remove", i) }, w.removeCard)), card.draft && draftRow(card.draft, i))) : /* @__PURE__ */ React.createElement("form", { autoComplete: "off", className: "stack wallet-form", onChange: changed, onSubmit: save }, /* @__PURE__ */ React.createElement("strong", null, editing === -1 ? add : replace + " · •••• " + cards[editing].last4), /* @__PURE__ */ React.createElement("label", null, w.bankLabel, /* @__PURE__ */ React.createElement("input", { name: "number", type: "password", defaultValue: draft2?.number || "", inputMode: "numeric", autoComplete: "new-password", maxLength: 96, placeholder: "•••• •••• •••• ••••" })), /* @__PURE__ */ React.createElement("small", null, t("Yalnız kart nömrəsini yazın. CVV, PIN və son istifadə tarixini daxil etməyin.", "Yalnızca kart numarasını girin. CVV, PIN veya son kullanma tarihi girmeyin.", "Enter only the card number. Omit CVV, PIN and expiry date.")), /* @__PURE__ */ React.createElement("label", null, t("Alıcının adı (istəyə bağlı)", "Alıcı adı (isteğe bağlı)", "Recipient name (optional)"), /* @__PURE__ */ React.createElement("input", { name: "owner", defaultValue: draft2?.name || "", autoComplete: "off", maxLength: 90 })), /* @__PURE__ */ React.createElement("label", { className: "row" }, /* @__PURE__ */ React.createElement("input", { type: "checkbox", checked: check, onChange: (e) => confirm2(e.target.checked) }), t("Kart nömrəsini yoxladım və depozitlər üçün istifadəsini təsdiq edirəm.", "Kart numarasını kontrol ettim ve yatırımlar için kullanımını onaylıyorum.", "I checked the card number and approve its use for deposits.")), /* @__PURE__ */ React.createElement("small", null, t("Natamam və ya səhv nömrələr yalnız qaralama kimi saxlanılır.", "Eksik veya hatalı numaralar yalnızca taslak olarak kaydedilir.", "Incomplete or incorrect numbers are saved as drafts only.")), /* @__PURE__ */ React.createElement("div", { className: "pm-flex" }, /* @__PURE__ */ React.createElement("button", { type: "submit", disabled: !filled || busy, className: "primary" }, check ? w.save : t("Qaralama saxla", "Taslağı kaydet", "Save draft")), /* @__PURE__ */ React.createElement("button", { type: "button", className: "outline", disabled: busy, onClick: () => {
     set(null);
     fill(null);
     mark(false);
-    confirm(false);
+    confirm2(false);
   } }, w.close))));
 }
 function WalletDirectory({ data, pick: t, busy, run, w }) {

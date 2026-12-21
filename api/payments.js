@@ -6,6 +6,7 @@ const requests = require('./_payments/requests')
 
 const returns = require('./_payments/returns')
 const adminActions = new Set([
+  'brokerStatus','brokerKey',
   'adminBalances','returnQueue','returnDecision','bindSource',
   'manage', 'recipient', 'recipientDraft', 'depositLimits',
   'wallet',
@@ -47,6 +48,7 @@ module.exports = async (req, res) => {
         case 'catalog':
         case 'manage':
           return reply(await catalog(pool, user, admin))
+        case 'brokerStatus': return reply(await require('./_payments/broker').status(pool))
         case 'adminBalances':
           return reply(await require('./_payments/balances').adminBalances(pool,req.query))
         case 'balance':
@@ -83,6 +85,7 @@ module.exports = async (req, res) => {
           fail('invalid')
       }
     switch (action) {
+      case 'brokerKey': return reply(await require('./_payments/broker').save(pool,b))
       case 'bindSource': return reply(await returns.bindSource(b))
       case 'withdraw':
         return reply(await returns.submit(user,b))
