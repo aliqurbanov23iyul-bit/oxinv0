@@ -1,7 +1,7 @@
 'use strict'
 const { z } = require('zod')
 const { createHash } = require('node:crypto')
-const { transaction, fail } = require('./db')
+const { transaction, fail, checkBankReference } = require('./db')
 const { parse, id } = require('./catalog')
 
 async function balance(pool,user){
@@ -60,7 +60,7 @@ async function move(user,body){
  const receipt=paid?createHash('sha256').update(b.reference).digest('hex'):null
  const from=paid?['review']:b.status==='rejected'?['pending','review']:['pending']
  return transaction(async c=>{
-  if(receipt&&(await c.query('SELECT 1 FROM ox_azn_credits WHERE bank_reference_hash=$1',[receipt])).rowCount)fail('duplicate',409)
+  if(receipt)await checkBankReference(c,receipt)
   const result=await c.query(`UPDATE ox_azn_returns r SET status=$1,receipt_hash=$2,changed=clock_timestamp()
   FROM ox_azn_credits c WHERE r.credit=c.request AND r.id=$3 AND r.status=ANY($4::text[]) AND ($5::uuid IS NULL OR c.uid=$5) RETURNING r.id`,
   [b.status,receipt,b.id,from,user?.id||null])

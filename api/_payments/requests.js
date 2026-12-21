@@ -1,6 +1,6 @@
 'use strict'
 const { z } = require('zod')
-const { fail, transaction } = require('./db')
+const { fail, transaction, checkBankReference } = require('./db')
 const { fields, parse, id } = require('./catalog')
 const recipient = require('./recipient')
 const recipientHash = target => require('node:crypto').createHash('sha256').update(target.number+'|'+target.name).digest('hex')
@@ -77,6 +77,7 @@ async function move(pool, actor, request, status, member = null, reference = nul
   await expire(pool, request)
   return transaction(async (c) => {
     if(status==='approved' && (actor!=='admin'||!reference)) fail('invalid')
+    if(status==='approved')await checkBankReference(c,reference)
     if (status === 'pending') {
       const m = (
         await c.query(

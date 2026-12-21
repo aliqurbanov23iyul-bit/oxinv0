@@ -96,4 +96,12 @@ async function identity(req, admin = false, optional = false) {
   if (!member && !optional) fail('login', 401)
   return member || null
 }
-module.exports = { connect, database, migrate, transaction, identity, fail }
+// Serialize both posting directions by reference. Under READ COMMITTED the lookup
+// must run after the lock statement so it can see a just-committed decision.
+async function checkBankReference(c,hash){
+  await c.query('SELECT pg_advisory_xact_lock(17015, hashtext($1))',[hash])
+  const used=await c.query(`SELECT 1 FROM ox_azn_requests WHERE bank_reference_hash=$1
+    UNION ALL SELECT 1 FROM ox_azn_returns WHERE receipt_hash=$1 LIMIT 1`,[hash])
+  if(used.rowCount)fail('duplicate',409)
+}
+module.exports = { checkBankReference, connect, database, migrate, transaction, identity, fail }

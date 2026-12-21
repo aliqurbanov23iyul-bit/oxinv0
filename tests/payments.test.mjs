@@ -102,8 +102,19 @@ test('AZN transfer requests', async t=>{
    assert.equal((await move('review')).status,200)
    assert.equal((await move('paid','RETURN01')).status,200)
    assert.equal((await move('paid','RETURN02')).status,409)
+   const reused=(await create()).data.id
+   await pending(reused)
+   assert.equal((await decide(reused,'return01')).status,409)
    assert.equal(await azn(),1000)
    assert.equal((await api('statement',u)).data.items.find(r=>r.id===ret.id).status,'paid')
+   const another=(await post('withdraw',u,{credit:id,key:crypto.randomUUID(),cents:500})).data
+   assert.equal((await post('returnDecision',a,{id:another.id,status:'review'})).status,200)
+   const race=await Promise.all([
+     decide(reused,'RACE100'),
+     post('returnDecision',a,{id:another.id,status:'paid',reference:'race100'})
+   ])
+   assert.deepEqual(race.map(x=>x.status).sort(),[200,409])
+   assert.equal(race.find(x=>x.status===409).data.error,'duplicate')
    assert.deepEqual(await balance(),before)
  })
 })
