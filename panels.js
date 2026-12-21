@@ -53,8 +53,8 @@ function payments(key) {
   const tabs = [
     ['deposit', OX.t('ui.deposit.569'), 'deposit'],
     ['withdraw', OX.t('ui.withdraw'), 'withdraw'],
-    ['transfer', OX.t('ui.transfer'), 'swap'],
-    ['history', OX.t('ui.trades'), 'history'],
+
+    ['history', OX.t('ui.payment.history'), 'history'],
   ]
   const head =
     '<div class="payNav">' +

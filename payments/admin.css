@@ -642,3 +642,8 @@
 .pm-status.pm-paid{color:#2ccd8b}.pm-status.pm-review{color:#dfac54}
 .pm-record code{overflow-wrap:anywhere}
 @media(max-width:720px){.pm-admin .pm-return-row{grid-template-columns:1fr auto}.pm-return-row>span:nth-child(2){grid-row:2}.pm-return-row svg{justify-self:end}}
+.pm-admin .pm-record code,.pm-record code{display:block;overflow-wrap:anywhere;white-space:normal;user-select:all}
+.pm-record label{display:grid;gap:6px;min-width:0;flex:1 1 100%;line-height:1.45}
+.pm-record label input{display:block;width:100%;min-width:0}
+.pm-admin .wallet-form .row{display:flex;align-items:center;gap:12px;line-height:1.4}
+.pm-admin .wallet-form input[type=checkbox]{flex:0 0 auto}

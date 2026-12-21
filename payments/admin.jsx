@@ -338,7 +338,9 @@ function Editor({ initial, w, lang, save, data, preview, busy }) {
   )
 }
 function Record({ r, w, lang, decide, busy }) {
-  const [answer, set] = useState(''), [ref,R]=useState('')
+  const [answer, set] = useState(''), [ref,R]=useState(''),[origin,S]=useState('')
+  const coin=r.method.asset==='USDT'
+  const t=(az,tr,en)=>({az,tr,en})[lang]
   return (
     <div className="pm-record">
       <div className="pm-flex">
@@ -354,6 +356,13 @@ function Record({ r, w, lang, decide, busy }) {
       <h2>{OXPay.money(r.cents)}</h2>
       <small>{w.code}</small>
       <code>{r.id}</code>
+      {coin && <div className="stack"><strong>{(r.method.units/100).toFixed(2)} USDT · {r.method.network}</strong><small>{w.fixedRate} · {t('Qəbul ünvanı','Alıcı adresi','Receiving address')}</small><code>{r.method.address}</code><small>TXID</small><code>{r.txid}</code></div>}
+      {r.origin&&<code>{r.origin}</code>}
+      {r.credited&&!r.origin&&!coin&&<div className="stack">
+        <label>{t('Əvvəlki depozit üçün bank qeydlərindən ilkin hesab kodunu yoxlayın','Banka kayıtlarından eski yatırımı ve kaynak hesap kodunu doğrulayın','Verify the original account ID in bank records for this earlier deposit')}
+        <input autoComplete="off" maxLength={48} value={origin} onChange={e=>S(e.target.value)}/></label>
+        <button disabled={busy||!origin.trim()} className="primary" onClick={()=>decide('bind',null,origin.trim())}>{t('İlkin hesabı təsdiqlə','Kaynak hesabı doğrula','Confirm original account')}</button>
+      </div>}
       <small>{w.member}</small>
       <strong>{r.publicId}</strong>
       {r.balanceAznCents!=null && <small>{lang==='az'?'AZN balansı':lang==='tr'?'AZN bakiyesi':'AZN balance'} · {OXPay.money(Number(r.balanceAznCents))}</small>}
@@ -369,18 +378,19 @@ function Record({ r, w, lang, decide, busy }) {
       </div>
       {['pending', 'under_review'].includes(r.status) && (
         <>
-          <p>{w.decision}</p>
+          <p>{coin?t('Şəbəkəni, USDT tokenini, məbləği, alıcını, göndərəni və yekun təsdiqi ayrıca yoxlayın. Birja və ortaq ünvanları təsdiqləməyin.','Ağı, USDT tokenini, tutarı, alıcıyı, göndereni ve kesinleşmeyi doğrulayın. Ortak adresleri onaylamayın.','Independently verify network, token, amount, destination, sender ownership and finality. Do not approve pooled or exchange addresses.'):w.decision}</p>
           {answer ? (
             <div className="pm-flex">
-              {answer==="approved" && <label>{lang==="az"?"Çıxarışdakı əməliyyat ID-si":lang==="tr"?"Banka işlem numarası":"Bank transaction ID"}<input autoComplete="off" maxLength={64} value={ref} onChange={e=>R(e.target.value)} /></label>}
+              {answer==='approved'&&<label>{coin?t('Təsdiqlənmiş göndərən ünvanı','Doğrulanan gönderen adresi','Verified source wallet'):t('İlkin hesabın sabit bank kodu (kart nömrəsi yazmayın)','Kaynak hesabın sabit banka kodu (kart numarası yazmayın)','Stable source account ID (never a card number)')}<input name="origin" value={origin} onChange={e=>S(e.target.value)} autoComplete="off" maxLength={52}/></label>}
+              {answer==="approved" && <label>{coin?'TXID':lang==="az"?"Çıxarışdakı əməliyyat ID-si":lang==="tr"?"Banka işlem numarası":"Bank transaction ID"}<input autoComplete="off" name="receipt" maxLength={66} value={ref} onChange={e=>R(e.target.value)} /></label>}
               <button className="outline" onClick={() => set('')}>
                 {w.prev}
               </button>
               <button
                 className="primary"
                 data-confirm={answer}
-                disabled={busy || (answer==="approved" && !/^[a-zA-Z0-9_-]{5,64}$/.test(ref.trim()))}
-                onClick={() => decide(answer,ref.trim())}
+                disabled={busy || (answer==="approved" && (!origin.trim()||!(coin?/^(0x)?[0-9a-f]{64}$/i:/^[a-zA-Z0-9_-]{5,64}$/).test(ref.trim())))}
+                onClick={() => decide(answer,ref.trim(),origin.trim())}
               >
                 {w.decisionTitle} · {w[answer]}
               </button>
@@ -485,7 +495,7 @@ function PaymentCatalog({ id, en, go, Dialog }) {
     E('')
     try {
       const result = await OXPay.post(action, payload)
-      if (action === 'decide') {
+      if (action === 'decide'||action==='bindSource') {
         T(null)
         reload()
         N(w.applied)
@@ -610,10 +620,7 @@ function PaymentCatalog({ id, en, go, Dialog }) {
         </div>
       )}
       {!data && !err && <div className="panel pad">{w.loading}</div>}
-            {view==='manage' && data && !data.configured && <section className="panel pad stack">
-        <strong>AZN · {w.card}</strong>
-        <p>{pick('Qəbul kartı və ya alıcı adı serverdə yoxdur, yaxud format yanlışdır. Aktiv üsullar görünür, köçürmə bağlıdır.','Alıcı kartı ve adı sunucuda doğrulanmadı. Etkin yöntemler görünür, transfer kapalı.','Recipient configuration is missing or invalid. Enabled methods are visible. Transfers are unavailable.')}</p>
-      </section>}
+      {view==='manage' && data && <ReceivingCard key={data.revision} {...{data,pick,busy,run,w}}/>}
       {view==='manage' && data?.wallets && <WalletDirectory {...{data,pick,busy,run,w}}/>}
       {['manage', 'records'].includes(view) && (
         <div className="panel pm-panel">
@@ -815,12 +822,36 @@ function PaymentCatalog({ id, en, go, Dialog }) {
             key={record.id}
             r={record}
             {...{ w, lang, busy }}
-            decide={(status,reference) => run('decide', { id: record.id, status, ...(status==='approved'?{reference}:{}) })}
+            decide={(status,reference,source) => status==='bind'?run('bindSource',{id:record.id,source}):run('decide', { id: record.id, status, ...(status==='approved'?{reference,source}:{}) })}
           />
         </Dialog>
       )}
     </div>
   )
+}
+
+function ReceivingCard({data,pick:t,busy,run,w}){
+ const [editing,set]=useState(!data.configured)
+ const [check,confirm]=useState(false)
+ function save(e){
+  e.preventDefault()
+  if(busy||!check)return
+  const values=new FormData(e.currentTarget)
+  run('recipient',{enabled:true,revision:data.revision,number:values.get('number'),name:values.get('owner')})
+ }
+ return <section className="panel pad stack wallet-dir">
+  <div className="pm-bar"><h2>{t('Qəbul kartı','Alıcı kartı','Receiving card')} · AZN</h2>
+  {data.configured && <b className="green">•••• {data.last4}</b>}</div>
+  {editing?<form autoComplete="off" className="stack wallet-form" onSubmit={save}>
+    <label>{t('Kart nömrəsi','Kart numarası','Card number')}<input name="number" type="password" required inputMode="numeric" autoComplete="new-password" minLength={16} maxLength={19} placeholder="•••• •••• •••• ••••" onChange={()=>confirm(false)}/></label>
+    <label>{t('Alıcının bankda görünən adı','Bankadaki alıcı adı','Recipient name as shown by bank')}<input name="owner" required autoComplete="off" maxLength={90} onChange={()=>confirm(false)}/></label>
+    <label className="row"><input type="checkbox" checked={check} onChange={e=>confirm(e.target.checked)}/>{t('Bu kartın və adın müştərilərə göstərilməsini təsdiqləyirəm.','Bu kartın ve adın müşterilere gösterilmesini onaylıyorum.','I confirm this card and name may be shown to customers.')}</label>
+    <div className="pm-flex"><button type="submit" disabled={!check||busy} className="primary">{w.save}</button>{data.configured&&<button type="button" className="outline" onClick={()=>{set(false);confirm(false)}}>{w.close}</button>}</div>
+  </form>:<div className="pm-flex">
+   <button className="primary" onClick={()=>set(true)}>{t('Kartı dəyiş','Kartı değiştir','Replace card')}</button>
+   <button className="outline" disabled={busy} onClick={()=>{if(window.confirm(t('Kartla yeni depozitlər dayandırılsın?','Kartla yeni yatırımlar kapatılsın mı?','Pause new card deposits?')))run('recipient',{enabled:false,number:'',name:'',revision:data.revision})}}>{t('Dayandır','Durdur','Pause')}</button>
+  </div>}
+ </section>
 }
 
 function WalletDirectory({data,pick:t,busy,run,w}) {
@@ -833,23 +864,24 @@ function WalletDirectory({data,pick:t,busy,run,w}) {
  const submit=e=>{
    e.preventDefault()
    const {asset,network,address,memo,visible}=item
-   run('wallet',{revision:data.revision,asset,network,address:address.trim(),memo:memo.trim(),visible})
+   run('wallet',{revision:data.revision,asset,network,address:address.trim(),memo:memo.trim(),visible,accepting:!!item.accepting})
  }
  return <section className="panel pad stack wallet-dir">
  <div className="pm-bar"><h2>{w.crypto}</h2><span>{shown} · {data.wallets.filter(m=>m.visible).length} / {data.wallets.length}</span></div>
- <p>{t('Seçdiyiniz şəbəkələr istifadəçiyə maskalı ünvanla görünür. Kripto qəbulu bağlıdır.','Seçilen ağlar maskeli adresle gösterilir. Kripto alımı kapalı.','Selected networks appear with masked addresses. Crypto deposits are unavailable.')}</p>
+ <p>{w.fixedRate} · {t('USDT üçün şəbəkəni seçin və ünvanı yoxladıqdan sonra qəbulu aktiv edin.','USDT ağını seçin, adresi doğrulayıp alımı açın.','Select a USDT network, verify its address and enable deposits.')}</p>
  <input type="search" value={q} onChange={e=>Q(e.target.value)} placeholder={w.search} aria-label={w.search}/>
  {item&&<form className="wallet-form stack" onSubmit={submit}>
  <div className="pm-bar"><strong>{item.asset} · {item.network}</strong><button disabled={busy} type="button" className="outline" onClick={()=>I(null)}>{w.close}</button></div>
- <label>{address}<input autoFocus required autoComplete="off" spellCheck="false" maxLength={100} value={item.address} onChange={e=>I({...item,address:e.target.value,visible:false})}/></label>
+ <label>{address}<input autoFocus required autoComplete="off" spellCheck="false" maxLength={100} value={item.address} onChange={e=>I({...item,address:e.target.value,visible:false,accepting:false})}/></label>
  <small>{t('Yalnız açıq ünvan daxil edin. Şəxsi açar və bərpa sözlərini yazmayın.','Yalnızca açık adres girin. Özel anahtar veya kurtarma kelimeleri girmeyin.','Enter a public address only. Never paste private keys or recovery phrases.')}</small>
  {['xrp','ton'].includes(item.format)&&<label>{item.format==='xrp'?'Destination tag':'Memo'}<input autoComplete="off" value={item.memo} maxLength={48} onChange={e=>I({...item,memo:e.target.value,visible:false})}/></label>}
- <label className="row"><input type="checkbox" checked={item.visible} disabled={!item.address.trim()} onChange={e=>I({...item,visible:e.target.checked})}/>{t('İstifadəçi panelində göstər','Kullanıcı panelinde göster','Show in user panel')}</label>
+ <label className="row"><input type="checkbox" checked={item.visible} disabled={!item.address.trim()} onChange={e=>I({...item,visible:e.target.checked,accepting:false})}/>{t('İstifadəçi panelində göstər','Kullanıcı panelinde göster','Show in user panel')}</label>
+ {item.asset==='USDT'&&['TRC20','BEP20','ERC20'].includes(item.network)&&<label className="row"><input type="checkbox" checked={!!item.accepting} disabled={!item.visible} onChange={e=>I({...item,accepting:e.target.checked})}/>{t('Ünvanı və şəbəkəni yoxladım. USDT qəbulunu aktiv et.','Adresi ve ağı doğruladım. USDT alımını aç.','I verified the address and network. Enable USDT deposits.')}</label>}
  <button disabled={busy} className="primary" type="submit">{w.save}</button>
  </form>}
  <div className="wallet-options">{rows.map(m=><button className="wallet-option" key={m.asset+m.network} type="button" disabled={busy} aria-pressed={item?.asset===m.asset&&item.network===m.network} onClick={e=>{edit(m);e.currentTarget.closest('.wallet-dir').scrollIntoView({block:'start'})}}>
  <img width="32" height="32" src={OXPay.source(m.logo)} alt=""/><span><strong>{m.asset} · {m.network}</strong><small>{m.address?m.address.slice(0,6)+'…'+m.address.slice(-4):t('Ünvan əlavə et','Adres ekle','Add address')}</small></span>
- {m.visible?<b className="green">{shown}</b>:<Next/>}</button>)}</div>
+ {m.visible?<b className="green">{m.accepting?t('Aktiv','Aktif','Active'):shown}</b>:<Next/>}</button>)}</div>
  {!rows.length&&<p>{w.empty}</p>}
  </section>
 }
@@ -857,7 +889,7 @@ function WalletDirectory({data,pick:t,busy,run,w}) {
 function ReturnAdmin({en,Dialog}){
  const [lang,L]=useState(en?'en':'az'), [status,F]=useState(''), [page,P]=useState(0)
  const [data,D]=useState(null), [error,E]=useState(''), [rev,R]=useState(0)
- const [current,C]=useState(null), [busy,B]=useState(false), [reference,H]=useState(''), [decision,A]=useState('')
+ const [proof,verify]=useState(''), [current,C]=useState(null), [busy,B]=useState(false), [reference,H]=useState(''), [decision,A]=useState('')
  const w=OXPay.words((az,tr,eng)=>({az,tr,en:eng})[lang])
  const t=(az,tr,eng)=>({az,tr,en:eng})[lang]
  const states=['pending','review','paid','rejected','cancelled']
@@ -872,18 +904,18 @@ function ReturnAdmin({en,Dialog}){
   })
   return ()=>{stopped=true}
  },[status,page,rev])
- const close=()=>{if(!busy){C(null);A('');E('');H('')}}
+ const close=()=>{if(!busy){C(null);A('');E('');H('');verify('')}}
  const reload=()=>R(n=>n+1)
  async function move(next){
   if(busy)return
   B(true);E('')
   try{
-   await OXPay.post('returnDecision',{id:current.id,status:next,...(next==='paid'?{reference:reference.trim()}:{})})
+   await OXPay.post('returnDecision',{id:current.id,status:next,...(next==='paid'?{reference:reference.trim(),source:proof.trim()}:{})})
    close();P(0);reload()
   }catch(e){E(e.code||'service')}
   finally{B(false)}
  }
- const failure=error&&<div role="alert" className="pm-alert">{error==='duplicate'?t('Bank ID-si artıq istifadə edilib','İşlem numarası kullanıldı','Reference already used'):w[error]||w.service}</div>
+ const failure=error&&<div role="alert" className="pm-alert">{error==='duplicate'?t('Əməliyyat ID-si artıq istifadə edilib','İşlem numarası kullanıldı','Reference already used'):w[error]||w.service}</div>
  return <div className="pm-admin stack" lang={lang}>
  <div className="pm-bar"><div className="pm-chips">{['',...states].map(s=><button key={s} aria-pressed={s===status} onClick={()=>{P(0);F(s)}}>{s?w[s]:t('Hamısı','Tümü','All')}</button>)}</div>
  <div className="pm-flex"><select aria-label="AZ / TR / EN" value={lang} onChange={e=>L(e.target.value)}>{langs.map(l=><option key={l} value={l}>{l.toUpperCase()}</option>)}</select><button className="outline" aria-label={w.refreshList} onClick={reload}><Refresh/></button></div></div>
@@ -892,7 +924,7 @@ function ReturnAdmin({en,Dialog}){
  {!data&&!error&&<p role="status">{w.loading}</p>}
  {data&&!data.items.length&&<p>{w.returnNone}</p>}
  {data?.items.map(r=><button key={r.id} className="pm-return-row" onClick={()=>C(r)}>
- <span><strong>{OXPay.money(r.cents)}</strong><small> ID {r.memberNo}</small></span>
+ <span><strong>{OXPay.money(r.cents)} · {r.network||w.card}</strong><small> ID {r.memberNo}</small></span>
  <span>{date(r.created,lang)}<small> #{r.id.slice(0,8)}</small></span><Status w={w} name={r.status}/><Next/></button>)}
  {(page>0||data?.more)&&<div className="between"><button className="outline" disabled={!page} onClick={()=>P(page-1)}>{w.prev}</button>{page+1}<button className="outline" disabled={!data?.more} onClick={()=>P(page+1)}>{w.more}</button></div>}
  </section>
@@ -900,14 +932,19 @@ function ReturnAdmin({en,Dialog}){
  <div className="pm-admin pm-record stack">
  <div className="between"><b>ID {current.memberNo}</b><Status w={w} name={current.status}/></div>
  <small>{w.code} · {date(current.created,lang)}</small><code>{current.id}</code>
- <small>{w.sourceCredit} · {OXPay.money(current.funded)} · {date(current.credited_at,lang)}</small><code>{current.credit}</code>
+ <strong>{current.network||w.card} {current.asset==='USDT' && ' · '+(current.cents/170).toFixed(6)+' USDT'}</strong>
+ <small>{t('Yalnız ilkin hesaba','Sadece kaynak hesaba','Original account only')}</small>
+ <code>{current.origin||'—'}</code>
+ {current.parts.map(part=><div key={part.id}><small>{w.sourceCredit} · {OXPay.money(part.cents)}</small><code>{part.id}</code></div>)}
  {failure}
+ {!current.origin && ['pending','review'].includes(current.status)&&<p>{t('Əvvəlcə əməliyyat tarixçəsində ilkin depozitin hesab kodunu təsdiqləyin.','Önce işlem geçmişinde kaynak hesabı doğrulayın.','Verify the source ID on the original deposit in transaction history first.')}</p>}
  {['pending','review'].includes(current.status)&&<>
- <p>{w.returnWarning}</p>
- {decision==='paid'&&<label>{w.returnRef}<input value={reference} onChange={e=>H(e.target.value)} autoComplete="off" maxLength={64}/></label>}
+ <p>{current.asset==='USDT'?t('Əvvəlcə ilkin ünvanı və şəbəkəni tutuşdurun. Yalnız yekunlaşmış köçürməni qeyd edin.','Kaynak adresi ve ağı doğrulayın. Yalnızca kesinleşmiş ödemeyi kaydedin.','Check the original wallet and network. Record only a finalized transfer.'):w.returnWarning}</p>
+ {decision==='paid'&&<label>{t('Ödənişin getdiyi ilkin hesabı təsdiqləyin','Kaynak hesabı doğrulayın','Confirm original destination ID or address')}<input name="original" autoComplete="off" value={proof} onChange={e=>verify(e.target.value)}/></label>}
+ {decision==='paid'&&<label>{current.asset==='USDT'?'TXID':w.returnRef}<input value={reference} onChange={e=>H(e.target.value)} autoComplete="off" maxLength={66}/></label>}
  {decision?<div className="pm-flex"><button className="outline" disabled={busy} onClick={()=>A('')}>{w.prev}</button>
- <button className="primary" data-confirm={decision} disabled={busy||decision==='paid'&&!/^[A-Za-z0-9_-]{5,64}$/.test(reference.trim())} onClick={()=>move(decision)}>{decision==='paid'?w.returnPaid:w.returnReject}</button></div>:
- <><button className="primary" disabled={busy} onClick={()=>current.status==='pending'?move('review'):A('paid')}>{current.status==='pending'?w.returnReview:w.returnPaid}</button>
+ <button className="primary" data-confirm={decision} disabled={busy||decision==='paid'&&(!current.origin||proof.trim()!==current.origin||!(current.asset==='USDT'?/^(0x)?[0-9a-f]{64}$/i:/^[A-Za-z0-9_-]{5,64}$/).test(reference.trim()))} onClick={()=>move(decision)}>{decision==='paid'?w.paid:w.returnReject}</button></div>:
+ <><button className="primary" disabled={busy||!current.origin} onClick={()=>current.status==='pending'?move('review'):A('paid')}>{current.status==='pending'?w.returnReview:w.paid}</button>
  <button className="outline" disabled={busy} onClick={()=>A('rejected')}>{w.returnReject}</button></>}
  </>}
  </div></Dialog>}

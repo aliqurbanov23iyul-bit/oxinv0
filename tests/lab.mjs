@@ -49,6 +49,7 @@ export async function lab() {
       this.on('connect', (client) => closed.push(new Promise((resolve) => client.once('end', resolve))))
     }
   }
+  process.env.OX_CARD_STORAGE_KEY=randomBytes(32).toString('hex')
   const owner = 'owner@example.invalid'
   Object.assign(process.env, {
     VERCEL_ENV: 'production',

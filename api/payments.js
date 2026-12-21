@@ -3,11 +3,11 @@ const { z } = require('zod')
 const { connect, identity, fail } = require('./_payments/db')
 const { catalog, change, favorite, id, parse } = require('./_payments/catalog')
 const requests = require('./_payments/requests')
-const {createHash}=require('node:crypto')
+
 const returns = require('./_payments/returns')
 const adminActions = new Set([
-  'returnQueue','returnDecision',
-  'manage',
+  'returnQueue','returnDecision','bindSource',
+  'manage', 'recipient',
   'wallet',
   'save',
   'reorder',
@@ -81,11 +81,15 @@ module.exports = async (req, res) => {
           fail('invalid')
       }
     switch (action) {
+      case 'bindSource': return reply(await returns.bindSource(b))
       case 'withdraw':
         return reply(await returns.submit(user,b))
       case 'cancelReturn':
       case 'returnDecision':
         return reply(await returns.move(admin?null:user,b))
+      case 'recipient':
+        await require('./_payments/recipient').save(b)
+        return reply(await catalog(pool,user,true))
       case 'wallet':
         await require('./_payments/wallets').saveWallet(b,require('./_payments/catalog').networks)
         return reply(await catalog(pool,user,true))
@@ -103,12 +107,13 @@ module.exports = async (req, res) => {
           z.strictObject({
             action: z.literal(action),
             id,
-            ...(admin && b.status==='approved' ? {reference:z.string().trim().toUpperCase().regex(/^[A-Z0-9_-]{5,64}$/)}:{}),
+            ...(admin && b.status==='approved' ? {reference:z.string().trim().max(66), source:z.string().trim().max(52)}:{}),
+            ...(!admin && b.status==='pending'?{txid:z.string().max(66).optional()}:{}),
             status: z.enum(admin ? ['under_review', 'approved', 'rejected'] : ['pending', 'cancelled']),
           }),
           b,
         )
-        await requests.move(pool, admin ? 'admin' : 'customer', input.id, input.status, admin ? null : user, input.reference ? createHash('sha256').update(input.reference).digest('hex') : null)
+        await requests.move(pool, admin ? 'admin' : 'customer', input.id, input.status, admin ? null : user, input)
         return reply(await requests.detail(pool, input.id, admin ? null : user))
       }
       default:

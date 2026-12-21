@@ -47,7 +47,7 @@ test('AZN transfer requests', async t=>{
  assert.equal(c.methods.length,1)
  const method=c.methods[0].id
  const create=(key=crypto.randomUUID(),cents=2500)=>post('create',u,{method,cents,key,revision:c.revision})
- const decide=(id,reference)=>post('decide',a,{id,status:'approved',reference})
+ const decide=(id,reference)=>post('decide',a,{id,status:'approved',reference,source:'BANK-ORIGIN-1'})
  const pending=id=>post('update',u,{id,status:'pending'})
  const balance=async()=> (await pool.query('select id,usd_balance_cents from ox_login_users order by id')).rows
  const azn=async()=>Number((await api('balance',u)).data.cents)
@@ -88,17 +88,18 @@ test('AZN transfer requests', async t=>{
  assert.equal((await api('request',u,{id:next})).data.credited,false)
  assert.deepEqual(await balance(),before)
  await t.test('AZN return reservations and manual settlement',async()=>{
-   const body={credit:id,key:crypto.randomUUID(),cents:1500}
+   const extra=(await create(crypto.randomUUID(),10000)).data.id;await pending(extra);assert.equal((await decide(extra,"BANKEXTRA")).status,200)
+   const body={credit:id,key:crypto.randomUUID(),cents:7500}
    const submit=()=>post('withdraw',u,{...body,key:crypto.randomUUID()})
    const results=await Promise.all([submit(),submit()])
    assert.deepEqual(results.map(x=>x.status).sort(),[200,409])
-   const pending=results.find(x=>x.status===200).data
-   assert.equal(await azn(),1000)
-   assert.equal((await post('cancelReturn',u,{id:pending.id,status:'cancelled'})).status,200)
-   assert.equal(await azn(),2500)
+   const pendingReturn=results.find(x=>x.status===200).data
+   assert.equal(await azn(),5000)
+   assert.equal((await post('cancelReturn',u,{id:pendingReturn.id,status:'cancelled'})).status,200)
+   assert.equal(await azn(),12500)
    const ret=(await post('withdraw',u,body)).data
    assert.equal((await post('withdraw',u,body)).data.id,ret.id)
-   const move=(status,reference)=>post('returnDecision',a,{id:ret.id,status,...(reference?{reference}:{})})
+   const move=(status,reference)=>post('returnDecision',a,{id:ret.id,status,...(reference?{reference,source:'BANK-ORIGIN-1'}:{})})
    assert.equal((await api('returnQueue',u)).status,401)
    assert.equal((await move('paid','RETURN01')).status,409)
    assert.equal((await move('review')).status,200)
@@ -107,16 +108,72 @@ test('AZN transfer requests', async t=>{
    const reused=(await create()).data.id
    await pending(reused)
    assert.equal((await decide(reused,'return01')).status,409)
-   assert.equal(await azn(),1000)
+   assert.equal(await azn(),5000)
    assert.equal((await api('statement',u)).data.items.find(r=>r.id===ret.id).status,'paid')
-   const another=(await post('withdraw',u,{credit:id,key:crypto.randomUUID(),cents:500})).data
+   const another=(await post('withdraw',u,{credit:extra,key:crypto.randomUUID(),cents:5000})).data
    assert.equal((await post('returnDecision',a,{id:another.id,status:'review'})).status,200)
    const race=await Promise.all([
      decide(reused,'RACE100'),
-     post('returnDecision',a,{id:another.id,status:'paid',reference:'race100'})
+     post('returnDecision',a,{id:another.id,status:'paid',reference:'race100',source:'BANK-ORIGIN-1'})
    ])
    assert.deepEqual(race.map(x=>x.status).sort(),[200,409])
    assert.equal(race.find(x=>x.status===409).data.error,'duplicate')
    assert.deepEqual(await balance(),before)
  })
+ await t.test('Receiving card rotation, manual USDT, minimum and origin protection',async t=>{
+ delete process.env.OX_RECEIVING_CARD
+ const cat=async()=> (await api('catalog',u)).data
+ const rev=async()=> (await cat()).revision
+ const card={enabled:true,number:'4242424242424242',name:'TEST',revision:await rev()}
+ assert.equal((await post('recipient',u,card)).status,401)
+ assert.equal((await post('recipient',a,{...card,number:'4242424242424243'})).status,422)
+ const ready=await post('recipient',a,card)
+ assert.equal(ready.status,200)
+ assert.equal(ready.data.last4,'4242')
+ assert(!JSON.stringify(ready.data).includes(card.number))
+ assert(!JSON.stringify(await cat()).includes(card.number))
+ assert(!(await pool.query('SELECT receiving_card FROM ox_azn_config')).rows[0].receiving_card.includes(card.number))
+ const create=async(method,cents)=>post('create',u,{method,cents,revision:await rev(),key:crypto.randomUUID()})
+ const old=(await create(ready.data.methods[0].id,5000)).data
+ assert.equal(old.identifier,card.number)
+ assert(!JSON.stringify(await api('audit',a)).includes(card.number))
+ assert.equal((await post('recipient',a,card)).status,409)
+ await post('recipient',a,{...card,number:'4000000000000002',revision:await rev()})
+ assert.equal((await api('request',u,{id:old.id})).data.identifier,undefined)
+ assert.equal((await pending(old.id)).status,409)
+ assert.equal((await create(ready.data.methods[0].id,5000)).data.identifier,'4000000000000002')
+ await post('recipient',a,{enabled:false,name:'',number:'',revision:await rev()})
+ assert.equal((await cat()).configured,false)
+ const baseline=await azn()
+ const wallet={asset:'USDT',network:'ERC20',visible:true,accepting:true,memo:'',address:'0x'+'1'.repeat(40),revision:await rev()}
+ assert.equal((await create('ERC20',3000)).status,409)
+ assert.equal((await post('wallet',a,wallet)).status,200)
+ assert.deepEqual((await cat()).usdt,['ERC20'])
+ const r=(await create('ERC20',3000)).data
+ assert.equal(r.identifier,wallet.address)
+ assert.equal(r.cents,5100)
+ const txid='a'.repeat(64),source='0x'+'2'.repeat(40)
+ const send=(id,txid)=>post('update',u,{id,status:'pending',txid})
+ const approve=(id,reference,source)=>post('decide',a,{id,status:'approved',reference,source})
+ assert.equal((await send(r.id,'bad')).status,422)
+ assert.equal((await send(r.id,txid)).status,200)
+ assert.equal((await approve(r.id,'b'.repeat(64),source)).status,422)
+ assert.equal((await approve(r.id,txid,wallet.address)).status,422)
+ assert.equal((await approve(r.id,'0x'+txid,source)).status,200)
+ const repeat=(await create('ERC20',3000)).data
+ await send(repeat.id,txid)
+ assert.equal((await approve(repeat.id,txid,source)).status,409)
+ assert.equal((await api('balance',u)).data.cents,String(baseline+5100))
+ const payout=(cents,other={})=>post('withdraw',u,{key:crypto.randomUUID(),credit:r.id,cents,...other})
+ assert.equal((await payout(4999)).status,422)
+ assert.equal((await payout(5000,{address:source})).status,422)
+ const out=(await payout(5000)).data
+ assert.equal((await api('balance',u)).data.cents,String(baseline+100))
+ assert.equal((await post('returnDecision',a,{id:out.id,status:'review'})).status,200)
+ const paid=(source,reference)=>post('returnDecision',a,{id:out.id,status:'paid',source,reference})
+ assert.equal((await paid(wallet.address,'e'.repeat(64))).status,422)
+ assert.equal((await paid(source,txid)).status,409)
+ assert.equal((await paid(source,'e'.repeat(64))).status,200)
+ assert.equal((await api('balance',u)).data.cents,String(baseline+100))
+})
 })

@@ -1,7 +1,7 @@
 'use strict'
 const {z}=require('zod')
 const {transaction,fail}=require('./db')
-// This directory never creates a payment request or credits the ledger.
+const funding=require('./funding')
 const patterns={
   evm:/^0x[0-9a-fA-F]{40}$/,
   tron:/^T[1-9A-HJ-NP-Za-km-z]{33}$/,
@@ -33,19 +33,21 @@ function validate(body,networks){
 function present(rows,networks,admin){
  return options(networks).flatMap(opt=>{
    const m=rows.find(x=>x.asset===opt.asset&&x.network===opt.network)
-   if(admin)return [{...opt,address:m?.address||'',memo:m?.memo||'',visible:!!m?.visible}]
+   if(admin)return [{...opt,address:m?.address||'',memo:m?.memo||'',visible:!!m?.visible, accepting:!!m?.accepting}]
    if(!m?.visible)return []
-   return [{asset:opt.asset,network:opt.network,logo:opt.logo,masked:m.address.slice(0,6)+'…'+m.address.slice(-4)}]
+   return [{asset:opt.asset,network:opt.network,logo:opt.logo,...(m.accepting ? {accepting:true}:{}),masked:m.address.slice(0,6)+'…'+m.address.slice(-4)}]
  })
 }
 async function saveWallet(body,networks){
- const m=validate(body,networks)
+ const {accepting=false,...input}=body
+ const m=validate(input,networks)
+ if(typeof accepting!=='boolean'||accepting&&(!m.visible||m.asset!=='USDT'||!funding.valid(m.network,m.address)))fail('addressError',422)
  await transaction(async c=>{
    const rev=await c.query('UPDATE ox_azn_config SET revision=revision+1 WHERE revision=$1 RETURNING revision',[m.revision])
    if(!rev.rowCount)fail('stale',409)
    if(!m.address)await c.query('DELETE FROM ox_wallet_directory WHERE asset=$1 AND network=$2',[m.asset,m.network])
-   else await c.query('INSERT INTO ox_wallet_directory(asset,network,address,memo,visible) VALUES($1,$2,$3,$4,$5) ON CONFLICT(asset,network) DO UPDATE SET address=excluded.address,memo=excluded.memo,visible=excluded.visible,updated_at=now()',[m.asset,m.network,m.address,m.memo,m.visible])
-   await c.query("INSERT INTO ox_azn_events(actor,event,detail) VALUES('admin','wallet.directory',$1)",[{asset:m.asset,network:m.network,visible:m.visible,removed:!m.address,revision:m.revision+1}])
+   else await c.query('INSERT INTO ox_wallet_directory(asset,network,address,memo,visible,accepting) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(asset,network) DO UPDATE SET address=excluded.address,memo=excluded.memo,accepting=excluded.accepting,visible=excluded.visible,updated_at=now()',[m.asset,m.network,m.address,m.memo,m.visible,accepting])
+   await c.query("INSERT INTO ox_azn_events(actor,event,detail) VALUES('admin','wallet.directory',$1)",[{asset:m.asset,network:m.network,visible:m.visible,accepting,removed:!m.address,revision:m.revision+1}])
  })
 }
 module.exports={validate,present,saveWallet}

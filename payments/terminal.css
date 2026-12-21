@@ -917,3 +917,17 @@ dialog:has(#ox-pay) #details {
  #ox-pay .op-rail{padding-top:4px}
  #ox-pay .op-money input{font-size:22px}
 }
+#ox-pay .op-bar{position:sticky;top:68px;background:#16181a;z-index:2;display:flex;padding:9px 16px}
+#ox-pay .op-nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%;gap:6px}
+#ox-pay .op-nav button{justify-content:center;white-space:normal;text-align:center;line-height:1.25;padding:8px 4px}
+#ox-pay .op-nav [data-pay=withdraw]{color:#83efad;background:#1d3729}
+#ox-pay .op-funds small{flex:1 0 100%;font-size:12px;line-height:1.45}
+#ox-pay .op-entry [data-usdt]{display:flex;align-items:center;gap:12px;width:100%;color:inherit;text-align:left;padding:14px;min-height:95px}
+#ox-pay .op-entry [data-usdt] .op-meta{flex:1}
+#ox-pay .op-ref code{overflow-wrap:anywhere;white-space:normal;user-select:all}
+#ox-pay .ox-hash input{display:block;min-width:0;width:100%;margin-top:7px;padding:12px;border:1px solid #ffffff30;background:#101212;border-radius:10px;color:#fff}
+#ox-pay [data-select]:disabled{opacity:.75}
+#ox-pay .op-ctas{flex-wrap:wrap}
+dialog[data-page=withdraw] .payNav{grid-template-columns:repeat(3,1fr)}
+#ox-return select{min-width:0;max-width:100%}
+@media(max-width:700px){#ox-pay .op-bar{top:54px;padding:8px}#ox-pay .op-nav button{font-size:12px}#ox-pay .op-nav .ico{display:none}}

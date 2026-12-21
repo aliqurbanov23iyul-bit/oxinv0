@@ -57,7 +57,7 @@ async function catalog(pool, user, admin) {
   // A single statement keeps ordering and the optimistic revision in the same snapshot.
   const data = (
     await pool.query(
-      `SELECT revision,
+      `SELECT revision,receiving_card,
  COALESCE((SELECT jsonb_agg(w) FROM ox_wallet_directory w WHERE visible OR $1),'[]') AS wallets,
  COALESCE((SELECT jsonb_agg(m ORDER BY position,id) FROM ox_azn_methods m WHERE enabled OR $1),'[]') AS methods,
  COALESCE((SELECT jsonb_agg(method) FROM ox_azn_favorites WHERE uid=$2),'[]') AS favorites
@@ -66,7 +66,10 @@ async function catalog(pool, user, admin) {
     )
   ).rows[0]
   data.wallets = require('./wallets').present(data.wallets,networks,admin)
-  const target = require('./recipient')()
+  const target = require('./recipient').read(data.receiving_card)
+  delete data.receiving_card
+  const funding=require('./funding')
+  data.usdt = data.wallets.filter(m=>m.asset==='USDT' && funding.networks.includes(m.network) && m.accepting).map(m=>m.network)
   data.configured = !!target
   if(admin && target) data.last4 = target.number.slice(-4)
   if (admin) Object.assign(data, { networks, logos })

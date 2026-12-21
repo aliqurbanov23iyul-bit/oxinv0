@@ -25,8 +25,8 @@ const checkout = (() => {
     state = {
       view: key === 'history' ? 'history' : 'catalog',
       page: 0,
-      currency: walletMode === 'real' && accountCode==='USD' ? 'USD' : 'AZN',
-      tab: walletMode === 'real' && accountCode==='USD' ? 'crypto' : 'all',
+      currency: 'AZN',
+      tab: 'all',
       q: '',
       sort: 'standard',
       data: null,
@@ -67,7 +67,7 @@ const checkout = (() => {
     else root.innerHTML = `<div class="op-empty" role="alert">${msg}${html}</div>`
   }
   function nav(active = false) {
-    return `<div class="op-nav">${tab('catalog', w.title, !active)}${tab('history', icon('history') + w.history, active)}<button data-pay="withdraw">${w.withdraw}</button></div>`
+    return `<div class="op-nav">${tab('catalog', w.fundLabel, !active)}${tab('history', icon('history') + w.history, active)}<button type="button" data-pay="withdraw">${icon("withdraw")}${w.withdraw}</button></div>`
   }
   const error = () => '<div class="op-error" role="alert"></div>'
   function surface(html, focus) {
@@ -91,19 +91,16 @@ const checkout = (() => {
     const summary = `<div class="op-bar">${nav()}</div>
     <div class="op-funds"><span>${oxLabel('Balansı artır','Bakiye yükle','Add funds')} · ${state.currency}</span><strong>${data.signed ? esc(selectedBalance()) : ''}</strong>
     ${walletMode==='real' && state.currency!==accountCode ? `<small>${oxLabel('Seçilmiş hesab','Seçili hesap','Selected account')} · ${accountCode} — ${oxLabel('Depozit yalnız göstərilən valyutanın balansına əlavə olunur.','Yatırılan tutar sadece belirtilen para biriminin bakiyesine eklenir.','Only the deposit currency balance is credited.')}</small>` : ''}
-    <div class="op-currency" role="group" aria-label="${oxLabel('Valyuta','Para birimi','Currency')}">
-    ${['AZN','USD'].map(code=>`<button data-currency="${code}" aria-pressed="${state.currency===code}"><b>${code==='AZN'?'₼':'$'}</b>${code}</button>`).join('')}
-    </div></div>`
+    <small>${w.fixedRate} · ${w.minOut}</small></div>`
     surface(`${summary}
    <div class="op-grid"><div class="op-rail"><div class="op-tabs" aria-label="${w.pick}">${(usd ? ['crypto'] : keys.concat('saved'))
      .map((k) => tab(k, (k === 'saved' ? icon('star') : '') + w[k], state.tab === k))
      .join('')}</div>
-    <div class="op-other"><button data-pay="transfer">${U('transfer')}${icon('right')}</button></div></div>
+    </div>
    <div class="op-results"><h3>${w.pick}</h3>
    <div class="op-filters"><label>${icon('search')}<input type="search" value="${esc(q)}" autocomplete="off" id="op-search" placeholder="${w.search}" aria-label="${w.search}"></label>
     <select id="op-sort" aria-label="${w.sort}">${['standard', 'low', 'A–Z'].map((k) => `<option value="${k}" ${sort === k ? 'selected' : ''}>${w[k] || k}</option>`).join('')}</select></div>
     ${error()}<div class="op-matches" aria-live="polite"></div>
-    <div class="op-mobileMore"><button data-pay="transfer">${U('transfer')}</button></div>
    </div></div>`)
     results()
   }
@@ -134,6 +131,7 @@ const checkout = (() => {
       .forEach((b) => b.setAttribute('aria-pressed', b.dataset.tab === tab))
     const target = root.querySelector('.op-matches')
     const wallets = ['all','crypto'].includes(tab) ? (state.data.wallets || []).filter(m=>
+      m.asset==='USDT' && state.data.usdt?.includes(m.network) &&
       norm([m.asset,m.network,networkName[m.network]||'',w.crypto].join(' ')).includes(norm(q))) : []
     if (!wallets.length && tab==='crypto' && !q) {
       target.innerHTML = `<div class="op-empty" role="status">${state.currency} · ${oxLabel('Kripto qəbulu hələ qoşulmayıb','Kripto yatırma henüz etkin değil','Crypto deposits are not enabled yet')}</div>`
@@ -149,7 +147,7 @@ const checkout = (() => {
     ${state.data.configured ? '' : `<small>${oxLabel('Qəbul rekvizitləri hələ təyin edilməyib','Alıcı bilgileri henüz tanımlanmadı','Recipient details are not set yet')}</small>`}</span></button>
     <button class="op-star" aria-label="${esc((saved ? w.unstar : w.star) + ' · ' + m.title[lang] + ' ' + m.network)}" aria-pressed="${saved}" data-star="${m.id}">${icon('star')}</button></div>`
           })
-          .join('') + (wallets.length ? `<section class="op-wallet-list"><p>${oxLabel('Önizləmə · Kripto qəbulu bağlıdır','Önizleme · Kripto alımı kapalı','Preview · Crypto deposits unavailable')}</p>${wallets.map(m=>`<div class="op-wallet-item">${logo(m)}<span><strong>${esc(m.asset)}</strong> · ${esc(m.network)}</span><code>${esc(m.masked)}</code></div>`).join('')}</section>` : '')
+          .join('') + wallets.map(m=>`<div class="op-entry"><button data-usdt="${esc(m.network)}">${logo(m)}<span class="op-meta"><strong>USDT · ${esc(m.network)}</strong><small>${w.fixedRate}</small><span>${w.min} · 2.95 USDT</span></span>${icon('right')}</button></div>`).join('')
       : `<div class="op-empty">${tab==='card'&&!methods.length?w.offline:''}${tab === 'card'&&!methods.length?'':tab === 'saved' && !favorites.length ? w.noStars : w.empty}<button class="op-link" data-op="all">${state.currency==="USD"?w.crypto:w.all}</button></div>`
     target.scrollTop = 0
   }
@@ -182,6 +180,19 @@ const checkout = (() => {
       keep ? '#op-network' : '.op-heading',
     )
   }
+  function selectToken(network){
+    if(!state.data.usdt?.includes(network))return
+    generation++
+    state.view='amount'
+    state.origin='catalog'
+    state.method={id:network,asset:'USDT',minimum:295}
+    state.key=crypto.randomUUID()
+    surface(top('USDT · '+esc(network))+`<div class="op-proof"><section>
+      <div class="op-art"><img width="50" src="/assets/pay-usdt.svg" alt=""><strong>USDT · ${esc(network)}</strong><span>${w.fixedRate}</span></div><p>${w.selfOnly}</p>
+      </section><section><label class="op-money">${w.amount}<span><input id="op-amount" inputmode="decimal" maxlength="10" autocomplete="off" value="30"><b>USDT</b></span></label>
+      <small id="op-min">${w.min} · 2.95 USDT</small><strong id="ox-equivalent">51 AZN</strong><p>${w.balanceNote}</p>
+      ${error()}${state.data.signed?`<button class="op-main" data-op="create">${w.next}${icon('right')}</button>`:signIn()}</section></div>`,'.op-heading')
+  }
   function signIn() {
     return `<div class="op-login">${w.login}<a class="op-main" href="${OX.url('index')}?account=login">${w.signIn}</a></div>`
   }
@@ -192,7 +203,10 @@ const checkout = (() => {
     }
     if (e.target.id === 'op-amount') {
       const n = cents(e.target.value)
-      const bad = n < state.method.minimum || n > 100000000
+      const converted=state.method.asset==='USDT'?Math.floor((n*17+5)/10):n
+      const output=root.querySelector('#ox-equivalent')
+      if(output)output.textContent=money(converted)
+      const bad = n < state.method.minimum || converted > 100000000
       root.querySelector('#op-min').classList.toggle('op-bad', bad)
       e.target.setAttribute('aria-invalid', bad)
       root
@@ -243,7 +257,7 @@ const checkout = (() => {
     const done = final(r.status),
       good = r.status === 'approved'
     if(good && r.credited)refreshWallet()
-    const title = r.status === 'created' ? (r.identifier?w.confirmTitle:w.disabled) : w[r.status]
+    const title = r.status === 'created' ? (!r.identifier?w.disabled:r.method.asset==='USDT'?'USDT · '+r.method.network:w.confirmTitle) : w[r.status]
     const content =
       r.status === 'created'
         ? r.identifier ? OXPay.confirmation(r.method, w, lang, r) :
@@ -270,7 +284,7 @@ const checkout = (() => {
     try {
       if (state.view === 'record' && !final(state.record.status)) {
         const r = await api('request', { id: state.record.id })
-        if (seq === generation && !state.busy && (r.status !== state.record.status || (r.identifier??null) !== (state.record.identifier??null))) display(r)
+        if (seq === generation && !state.busy && (r.status !== state.record.status || (r.identifier??null)!==(state.record.identifier??null))) display(r)
       } else if (state.view === 'catalog' && state.data) {
         const data = await api('catalog')
         if (
@@ -309,16 +323,7 @@ const checkout = (() => {
     if (state.busy) return
     const d = btn.dataset,
       action = d.op
-    if (d.currency && ['AZN','USD'].includes(d.currency)) {
-      if (state.currency===d.currency) return
-      state.currency=d.currency
-      state.tab=d.currency==='USD'?'crypto':'all'
-      state.q=''
-      state.sort='standard'
-      list()
-      root.querySelector('[data-currency="'+d.currency+'"]').focus({preventScroll:true})
-      return
-    }
+    if(d.usdt) return selectToken(d.usdt)
     if (d.tab === 'history') return historyPage(0)
     if (d.tab === 'catalog' || action === 'again' || action === 'reload') {
       state.view = 'catalog'
@@ -390,7 +395,7 @@ const checkout = (() => {
                 key: state.key,
                 revision: state.data.revision,
               }
-            : { id: state.record.id, status: action }
+            : { id: state.record.id, status: action,...(action==='pending' && state.record.method.asset==='USDT'?{txid:root.querySelector('#ox-txid').value.trim()}:{}) }
         const box = root
         box.setAttribute('aria-busy', 'true')
         box.insertAdjacentHTML(
@@ -440,12 +445,13 @@ async function mountReturns(page=0) {
  }
  if(!active())return
  const {balance,sources,items,more}=data
+ sources.sort((a,b)=>b.available-a.available)
  const tag=(s)=>'<span class="op-status op-'+s+'">'+w[s]+'</span>'
  const esc=text
  root.innerHTML=`<section class="return-summary"><small>${w.available}</small><strong>${money(balance.cents)}</strong>
- <div>${w.reserved} · ${money(balance.reserved)}</div></section>
+ <div>${w.reserved} · ${money(balance.reserved)}</div><small>${w.minOut}</small></section>
  ${sources.length?`<form class="return-form">
- <label>${w.sourceCredit}<select required name="credit">${sources.map(s=>`<option value="${s.request}">${money(s.available)} · ${date(s.credited_at)} · #${s.request.slice(0,8)}</option>`).join('')}</select></label>
+ <label>${w.sourceCredit}<select required name="credit">${sources.map(s=>`<option value="${s.request}">${s.asset==='USDT'?'USDT · '+esc(s.network):w.card} ${esc(s.masked)} · ${money(s.available)} · #${s.request.slice(0,8)}</option>`).join('')}</select></label>
  <label class="op-money">${w.amount}<span><input name="amount" required inputmode="decimal" maxlength="10" placeholder="0.00" autocomplete="off"><b>AZN</b></span></label>
  <div class="returnShortcuts"><button type="button" data-ratio="25">25%</button><button type="button" data-ratio="50">50%</button><button type="button" data-ratio="100">${oxLabel('Hamısı','Tümü','Max')}</button></div>
  <small id="returnBalance" role="status"></small><p>${w.returnInfo}</p>
@@ -481,14 +487,14 @@ async function mountReturns(page=0) {
    key=crypto.randomUUID()
    const n=cents(amount.value)
    const limit=Number(sources[credit.selectedIndex].available)
-   amount.setAttribute('aria-invalid',String(!!amount.value&&(!n||n>limit)))
+   amount.setAttribute('aria-invalid',String(!!amount.value&&(n<5000||n>limit)))
    for(const button of form.querySelectorAll('[data-ratio]')){
     const target=Math.floor(limit*Number(button.dataset.ratio)/100)
-    button.disabled=target===0
+    button.disabled=target<5000
     button.setAttribute('aria-pressed',String(n>0&&n===target))
    }
-   form.querySelector('[type=submit]').disabled=!n||n>limit
-   root.querySelector('#returnBalance').textContent=n>limit?w.insufficient:w.remaining+' · '+money(Number(balance.cents)-n)
+   form.querySelector('[type=submit]').disabled=n<5000||n>limit
+   root.querySelector('#returnBalance').textContent=n>limit?w.insufficient:n<5000?w.minOut:(sources[credit.selectedIndex].asset==='USDT'? (n/170).toFixed(6)+' USDT · '+w.fixedRate+' · ':'')+w.remaining+' · '+money(Number(balance.cents)-n)
   }
   form.oninput=sync
   form.onclick=e=>{
@@ -500,7 +506,7 @@ async function mountReturns(page=0) {
   form.onsubmit=e=>{
    e.preventDefault()
    const n=cents(amount.value)
-   if(!busy && n>0 && n<=Number(sources[credit.selectedIndex].available))send('withdraw',{key,credit:credit.value,cents:n})
+   if(!busy && n>=5000 && n<=Number(sources[credit.selectedIndex].available))send('withdraw',{key,credit:credit.value,cents:n})
   }
   sync()
  }
