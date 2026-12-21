@@ -238,4 +238,36 @@ test('AZN transfer requests', async t=>{
    assert.equal((await edit('up',{slot:1})).data.cards[0].last4,'0002')
    assert.equal((await edit('remove',{slot:0})).data.cards.length,3)
  })
+ await t.test('Private card drafts never replace the receiving card',async()=>{
+   const manage=async()=> (await api('manage',a)).data
+   const rev=async()=> (await manage()).revision
+   const edit=async params=>post('recipient',a,{...params,revision:await rev()})
+   const open=async (slot,who=a)=>post('recipientDraft',who,{slot,revision:await rev()})
+   const initial=await manage()
+   const fields={number:'bad-card-example',name:'TEST DRAFT OWNER'}
+   const result=await edit({op:'replace',slot:0,allowDraft:true,...fields})
+   assert.equal(result.status,200)
+   assert.equal(result.data.operation,'draft')
+   assert.equal(result.data.cards[0].draft,'digits')
+   assert.equal(result.data.cards[0].last4,initial.cards[0].last4)
+   assert.equal(result.data.cards[0].enabled,initial.cards[0].enabled)
+   assert.equal((await open(0,u)).status,401)
+   assert.deepEqual((await open(0)).data,fields)
+   assert.equal((await open(-1)).status,404)
+   for(const data of [result.data,await manage(),await cat(),(await api('audit',a)).data,(await pool.query('SELECT receiving_card FROM ox_azn_config')).rows]){
+     assert(!JSON.stringify(data).includes(fields.number))
+     assert(!JSON.stringify(data).includes(fields.name))
+   }
+   assert.equal((await edit({op:'discard',slot:0})).status,200)
+   assert.equal((await open(0)).status,404)
+   const fresh=await edit({op:'add',allowDraft:true,number:'4000000000000003'})
+   assert.equal(fresh.data.operation,'draft')
+   assert.equal(fresh.data.cards.length,initial.cards.length)
+   assert.equal((await cat()).draft,undefined)
+   const ok=await edit({op:'add',allowDraft:true,number:'４０００ 0000–0000 0002'})
+   assert.equal(ok.data.operation,'add')
+   assert.equal(ok.data.cards.at(-1).last4,'0002')
+   assert.equal(ok.data.draft,undefined)
+   assert.equal((await open(-1)).status,404)
+ })
 })

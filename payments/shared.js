@@ -3,10 +3,10 @@
   const messages = {
     'origin.verified':'İlkin hesab təsdiqləndi|Kaynak hesap doğrulandı|Source verified',
     storage: 'Kart saxlama açarı hazır deyil.|Kart saklama anahtarı hazır değil.|Card storage key unavailable.',
-    badCard: 'Kart nömrəsini və adı yoxlayın.|Kart numarasını ve adı kontrol edin.|Check the receiving card and name.',
+    badCard: 'Aktivləşdirmək üçün kartın 16 rəqəmini yoxlayın.|Etkinleştirmek için kartın 16 hanesini kontrol edin.|Check all 16 digits to activate the card.',
     badSource: 'İlkin hesabı yoxlayın.|Kaynak hesabı kontrol edin.|Check the original funding account.',
     badTx: 'Əməliyyat heşini və şəbəkəni yoxlayın.|İşlem kimliğini ve ağı kontrol edin.|Check the transaction hash and network.',
-    minOut: 'Minimum çıxarış hər ilkin hesab üçün 50 AZN-dir.|Her kaynak hesap için minimum çekim 50 AZN.|Minimum withdrawal is 50 AZN per original account.',
+    lowWithdrawal: 'Ən azı 50 AZN daxil edin.|En az 50 AZN girin.|Enter at least 50 AZN.',
     fixedRate:'1 USDT = 1,70 AZN|1 USDT = 1,70 AZN|1 USDT = 1.70 AZN',
     fundLabel:'Depozit|Para yatır|Deposit',
     selfOnly:'Yalnız özünüzə məxsus, geri ödəniş ala bilən şəxsi cüzdandan istifadə edin. Birja hesabından göndərməyin. Şəbəkəni yoxlayın.|Yalnızca size ait, iade alabilen kişisel cüzdanı kullanın. Borsadan göndermeyin. Ağı kontrol edin.|Only use your own wallet that can receive a return. Do not send from an exchange. Check the network.',

@@ -7,7 +7,7 @@ const requests = require('./_payments/requests')
 const returns = require('./_payments/returns')
 const adminActions = new Set([
   'returnQueue','returnDecision','bindSource',
-  'manage', 'recipient', 'depositLimits',
+  'manage', 'recipient', 'recipientDraft', 'depositLimits',
   'wallet',
   'save',
   'reorder',
@@ -90,9 +90,12 @@ module.exports = async (req, res) => {
       case 'depositLimits':
         await require('./_payments/catalog').limits(b)
         return reply(await catalog(pool,user,true))
-      case 'recipient':
-        await require('./_payments/recipient').save(b)
-        return reply(await catalog(pool,user,true))
+      case 'recipientDraft':
+        return reply(await require('./_payments/recipient').loadDraft(pool,b))
+      case 'recipient': {
+        const operation=await require('./_payments/recipient').save(b)
+        return reply({...await catalog(pool,user,true),operation})
+      }
       case 'wallet':
         await require('./_payments/wallets').saveWallet(b,require('./_payments/catalog').networks)
         return reply(await catalog(pool,user,true))

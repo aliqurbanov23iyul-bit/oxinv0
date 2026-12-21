@@ -67,14 +67,14 @@ async function catalog(pool, user, admin) {
   ).rows[0]
   data.wallets = require('./wallets').present(data.wallets,networks,admin)
   const directory = require('./recipient')
-  const cards = directory.list(data.receiving_card)
+  const {cards,draft} = directory.directory(data.receiving_card)
   const target = cards.find(c=>c.enabled)
   delete data.receiving_card
   const funding=require('./funding')
   data.usdt = data.wallets.filter(m=>m.asset==='USDT' && funding.networks.includes(m.network) && m.accepting).map(m=>m.network)
   data.configured = !!target
   if(admin && target) data.last4 = target.number.slice(-4)
-  if (admin) Object.assign(data, { networks, logos, cardLimit:directory.limit, cards:cards.map(({number,enabled})=>({last4:number.slice(-4),enabled})) })
+  if (admin) Object.assign(data, { networks, logos, cardLimit:directory.limit, draft:draft?.reason, cards:cards.map(({number,enabled,draft})=>({last4:number.slice(-4),enabled,draft:draft?.reason})) })
   else data.signed = Boolean(user)
   return data
 }

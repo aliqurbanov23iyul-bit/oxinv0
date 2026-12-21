@@ -301,3 +301,5 @@ dialog:has(.op-scope) #details{padding:0}
  #ox-pay .op-entry [data-usdt],#ox-pay .op-entry [data-select]{padding:13px}
  #details .ox-pick h3{font-size:18px}
 }
+
+#ox-return #returnBalance:empty{display:none}

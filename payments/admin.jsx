@@ -25,6 +25,8 @@ const copy = {
   addressError: 'Ünvanın formatını və şəbəkəni yoxlayın.|Adres biçimini ve ağı kontrol edin.|Check address format and network.',
   memoError: 'Memo və ya tag yanlışdır.|Memo veya tag geçersiz.|Invalid memo or tag.',
   save: 'Yadda saxla|Kaydet|Save',
+  draftCard:'Qaralama|Taslak|Draft',
+  draftSaved:'Qaralama saxlanıldı. Müştərilərə göstərilmir.|Taslak kaydedildi. Müşterilere gösterilmez.|Draft saved. Hidden from customers.',
   savedOk: 'Saxlanıldı|Kaydedildi|Saved',
   recommendedFlag: 'Tövsiyə et|Öner|Recommend',
   up: 'Yuxarı|Yukarı|Move up',
@@ -510,7 +512,7 @@ function PaymentCatalog({ id, en, go, Dialog }) {
         N(w.applied)
       } else {
         D(result)
-        N(w.savedOk)
+        N(action==='recipient'&&result.operation==='draft'?w.draftSaved:w.savedOk)
         M(null)
       }
     } catch (e) {
@@ -781,7 +783,8 @@ function PaymentCatalog({ id, en, go, Dialog }) {
           {data.map((row) => (
             <div className="pm-log" key={row.seq}>
               <div>
-                {row.event==='recipient.change' ? w.deck+' · '+(row.detail.op||'')+' · •••• '+(row.detail.last4||'—')
+                {row.event==='recipient.change'&&['draft','discard'].includes(row.detail.op)?w.draftCard+' · '+(row.detail.op==='discard'?w.removeCard:w.savedOk)
+                  : row.event==='recipient.change' ? w.deck+' · '+(row.detail.op||'')+' · •••• '+(row.detail.last4||'—')
                   : row.event==='catalog.limits'? w.limitTitle+' · USDT '+OXPay.money(row.detail.usdtMinimum)+' '+row.detail.methods.map(m=>OXPay.money(m.minimum)).join(' / ')
                   : row.event === 'telegram.settings'
                   ? 'Telegram · ' + w[row.detail.enabled ? 'visible' : 'hidden']
@@ -867,16 +870,49 @@ function DepositLimits({lang,data,pick:t,busy,run,w}){
 
 function ReceivingCard({data,pick:t,busy,run,w}){
  const cards=data.cards
- const [editing,set]=useState(cards.length?null:-1)
+ const [editing,set]=useState(cards.length||data.draft?null:-1)
+ const [draft,fill]=useState(null)
+ const [loading,load]=useState(false)
+ const [notice,note]=useState('')
+ const [filled,mark]=useState(false)
+ async function editDraft(slot){
+   if(loading||busy)return
+   load(true)
+   note('')
+   try{
+     const value=await OXPay.post('recipientDraft',{revision:data.revision,slot})
+     fill(value)
+     mark(true)
+     confirm(false)
+     set(slot)
+   }catch(e){note(w[e.code]||w.service)}
+   finally{load(false)}
+ }
+ function draftRow(reason,slot){
+   const msg=reason==='digits'?w.badCard:reason==='duplicate'?w.sameCard:t('Aktivləşdirmək üçün təsdiqləyin.','Etkinleştirmek için onaylayın.','Confirm to activate.')
+   return <div className="pm-draft" data-draft={slot}>
+    <div><strong>{w.draftCard} · {slot===-1?add:'•••• '+cards[slot].last4}</strong><small>{msg}</small></div>
+    <div className="pm-flex">
+     <button className="outline" disabled={busy||loading} onClick={()=>editDraft(slot)}>{w.edit}</button>
+     <button className="outline" disabled={busy||loading} onClick={()=>{if(window.confirm(t('Qaralama silinsin?','Taslak silinsin mi?','Delete this draft?')))change('discard',slot)}}>{w.removeCard}</button>
+    </div>
+   </div>
+ }
  const [check,confirm]=useState(false)
  const replace=t('Kartı dəyiş','Kartı değiştir','Replace card')
  const add=t('Kart əlavə et','Kart ekle','Add card')
  const warn=t('Bu kartla açılmış, hələ ödənilməmiş sorğular dayandırılacaq. Davam edilsin?','Bu kart için henüz ödenmemiş talepler durdurulacak. Devam edilsin mi?','Unpaid requests using this card will be blocked. Continue?')
  function save(e){
   e.preventDefault()
-  if(busy||!check||(editing>=0&&!window.confirm(warn)))return
+  if(busy||!filled||(check&&editing>=0&&!window.confirm(warn)))return
   const values=new FormData(e.currentTarget)
-  run('recipient',{...(editing===-1?{op:'add'}:{op:'replace',slot:editing}),revision:data.revision,number:values.get('number'),name:values.get('owner')})
+  const operation=!check?{op:'draft',slot:editing}:editing===-1?{op:'add',allowDraft:true}:{op:'replace',slot:editing,allowDraft:true}
+  run('recipient',{...operation,revision:data.revision,number:values.get('number'),name:values.get('owner')})
+ }
+ function changed(e){
+   const {number,owner}=e.currentTarget.elements
+   mark(!!(number.value.trim()||owner.value.trim()))
+   if(e.target.name)confirm(false)
  }
  function change(op,slot){
   if(busy)return
@@ -885,23 +921,28 @@ function ReceivingCard({data,pick:t,busy,run,w}){
  }
  return <section className="panel pad stack wallet-dir pm-deck">
   <div className="pm-bar"><h2>{w.deck} · {cards.length}/{data.cardLimit}</h2>
-   {editing===null&&cards.length<data.cardLimit&&<button className="primary" disabled={busy} data-add-card onClick={()=>set(-1)}>＋ {add}</button>}</div>
+   {editing===null&&!data.draft&&cards.length<data.cardLimit&&<button className="primary" disabled={busy||loading} data-add-card onClick={()=>set(-1)}>＋ {add}</button>}</div>
   <p>{t('Hər müştəriyə yeni depozit sorğusunda növbəti aktiv kart göstərilir. Son kartdan sonra sıra yenidən başlayır.','Her müşteriye yeni yatırma talebinde sıradaki etkin kart gösterilir. Son karttan sonra sıra başa döner.','Each customer gets the next active card on a new deposit request. The list repeats after the last card.')}</p>
+  {notice&&<small role="status">{notice}</small>}
+  {editing===null&&data.draft&&draftRow(data.draft,-1)}
   {editing===null?cards.map((card,i)=><div key={i} className="pm-card-row" data-slot={i}>
     <div className="pm-card-chip"><span>{i+1}</span><strong>•••• {card.last4}</strong><b className={card.enabled?'green':''}>{card.enabled?w.visible:w.hidden}</b></div>
     <div className="pm-flex">
      {cards.length>1&&<><button className="outline" aria-label={w.up} disabled={busy||!i} onClick={()=>change('up',i)}>↑</button>
      <button className="outline" aria-label={w.down} disabled={busy||i===cards.length-1} onClick={()=>change('down',i)}>↓</button></>}
-     <button className="outline" data-replace disabled={busy} onClick={()=>set(i)}>{replace}</button>
+     {!card.draft&&<button className="outline" data-replace disabled={busy||loading} onClick={()=>set(i)}>{replace}</button>}
      <button className="outline" disabled={busy} onClick={()=>change(card.enabled?'pause':'resume',i)}>{card.enabled?t('Dayandır','Durdur','Pause'):t('Aktiv et','Etkinleştir','Resume')}</button>
      <button className="outline" disabled={busy} onClick={()=>change('remove',i)}>{w.removeCard}</button>
     </div>
-  </div>):<form autoComplete="off" className="stack wallet-form" onSubmit={save}>
+    {card.draft&&draftRow(card.draft,i)}
+  </div>):<form autoComplete="off" className="stack wallet-form" onChange={changed} onSubmit={save}>
     <strong>{editing===-1?add:replace+' · •••• '+cards[editing].last4}</strong>
-    <label>{w.bankLabel}<input name="number" type="password" required inputMode="numeric" autoComplete="new-password" minLength={16} maxLength={19} placeholder="•••• •••• •••• ••••" onChange={()=>confirm(false)}/></label>
-    <label>{t('Alıcının bankda görünən adı','Bankadaki alıcı adı','Recipient name as shown by bank')}<input name="owner" required autoComplete="off" maxLength={90} onChange={()=>confirm(false)}/></label>
-    <label className="row"><input type="checkbox" checked={check} onChange={e=>confirm(e.target.checked)}/>{t('Müştərilərə yalnız kart nömrəsi göstəriləcək. Təsdiqləyirəm.','Müşterilere yalnızca kart numarasının gösterilmesini onaylıyorum.','I confirm that only the card number will be displayed to customers.')}</label>
-    <div className="pm-flex"><button type="submit" disabled={!check||busy} className="primary">{w.save}</button><button type="button" className="outline" onClick={()=>{set(null);confirm(false)}}>{w.close}</button></div>
+    <label>{w.bankLabel}<input name="number" type="password" defaultValue={draft?.number||''} inputMode="numeric" autoComplete="new-password" maxLength={96} placeholder="•••• •••• •••• ••••"/></label>
+    <small>{t('Yalnız kart nömrəsini yazın. CVV, PIN və son istifadə tarixini daxil etməyin.','Yalnızca kart numarasını girin. CVV, PIN veya son kullanma tarihi girmeyin.','Enter only the card number. Omit CVV, PIN and expiry date.')}</small>
+    <label>{t('Alıcının adı (istəyə bağlı)','Alıcı adı (isteğe bağlı)','Recipient name (optional)')}<input name="owner" defaultValue={draft?.name||''} autoComplete="off" maxLength={90}/></label>
+    <label className="row"><input type="checkbox" checked={check} onChange={e=>confirm(e.target.checked)}/>{t('Kart nömrəsini yoxladım və depozitlər üçün istifadəsini təsdiq edirəm.','Kart numarasını kontrol ettim ve yatırımlar için kullanımını onaylıyorum.','I checked the card number and approve its use for deposits.')}</label>
+    <small>{t('Natamam və ya səhv nömrələr yalnız qaralama kimi saxlanılır.','Eksik veya hatalı numaralar yalnızca taslak olarak kaydedilir.','Incomplete or incorrect numbers are saved as drafts only.')}</small>
+    <div className="pm-flex"><button type="submit" disabled={!filled||busy} className="primary">{check?w.save:t('Qaralama saxla','Taslağı kaydet','Save draft')}</button><button type="button" className="outline" disabled={busy} onClick={()=>{set(null);fill(null);mark(false);confirm(false)}}>{w.close}</button></div>
   </form>}
  </section>
 }

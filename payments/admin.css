@@ -661,3 +661,6 @@
 .pm-limit-grid label span{white-space:nowrap;font-size:12px;color:var(--muted);background:var(--soft);border:1px solid var(--line);border-radius:11px;padding:0 14px}
 .pm-limit-grid label span:focus-within{border-color:var(--green)}
 .pm-limit-grid label span input{background:none;border:none;min-width:0;width:100%;font-size:18px;padding:13px 0;outline:none}
+.pm-draft{display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:12px;padding:14px 16px;flex:1 1 100%;background:#d8ac5010;border:1px solid #d8ac5033;border-radius:13px}
+.pm-draft strong{font-size:14px;color:#eab968}
+.pm-draft small{margin-top:5px}

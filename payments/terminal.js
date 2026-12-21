@@ -108,7 +108,7 @@ const checkout = (() => {
     const summary = `${nav()}
       <div class="op-funds">
       <div><span>${data.signed?w.available:w.fundLabel}</span><strong>${data.signed?esc(selectedBalance()):'AZN'}</strong></div>
-      <div><span>${w.fixedRate}</span><small>${w.minOut}</small></div></div>`
+      <div><span>${w.fixedRate}</span></div></div>`
     surface(`${summary}
    <div class="op-grid"><div class="op-rail"><div class="op-tabs" aria-label="${w.pick}">${keys.concat('saved')
      .map((k) => tab(k, (k === 'saved' ? icon('star') : '') + w[k], state.tab === k))
@@ -552,7 +552,7 @@ async function mountReturns(page=0,focusId=null) {
  const tag=s=>payStatus(w,s)
  const esc=text
  root.innerHTML=`${nav}<div class="ox-out-grid"><div class="ox-request"><section class="return-summary"><small>${w.available}</small><strong>${money(balance.cents)}</strong>
- <div>${w.reserved} · ${money(balance.reserved)}</div><small>${w.minOut}</small></section>
+ <div>${w.reserved} · ${money(balance.reserved)}</div></section>
  ${sources.length?`<form class="return-form">
  <label>${w.sourceCredit}<select required name="credit">${sources.map(s=>`<option value="${s.request}">${s.asset==='USDT'?'USDT · '+esc(s.network):w.card} ${esc(s.masked)} · ${money(s.available)} · #${s.request.slice(0,8)}</option>`).join('')}</select></label>
  <label class="op-money">${w.amount}<span><input name="amount" required inputmode="decimal" maxlength="10" placeholder="0.00" autocomplete="off"><b>AZN</b></span></label>
@@ -610,7 +610,7 @@ async function mountReturns(page=0,focusId=null) {
     button.setAttribute('aria-pressed',String(n>0&&n===target))
    }
    form.querySelector('[type=submit]').disabled=n<5000||n>limit||n>100000000
-   root.querySelector('#returnBalance').textContent=n>limit||n>100000000?w.insufficient:n<5000?w.minOut:(sources[credit.selectedIndex].asset==='USDT'? (n/170).toFixed(6)+' USDT · '+w.fixedRate+' · ':'')+w.remaining+' · '+money(Number(balance.cents)-n)
+   root.querySelector('#returnBalance').textContent=!amount.value.trim()?'':n>limit||n>100000000?w.insufficient:n<5000?w.lowWithdrawal:(sources[credit.selectedIndex].asset==='USDT'? (n/170).toFixed(6)+' USDT · '+w.fixedRate+' · ':'')+w.remaining+' · '+money(Number(balance.cents)-n)
   }
   form.oninput=sync
   form.onclick=e=>{
