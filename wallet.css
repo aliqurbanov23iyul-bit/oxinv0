@@ -64,8 +64,30 @@ header button.deposit b{display:none}
 @media(max-width:409px){header a.logo{display:none}}
 
 header .account #accounts{max-height:calc(100dvh - 84px)}
-#accounts .displayPicker{display:grid;gap:7px;font-size:13px;padding:0 3px 8px;text-align:left}
-#accounts .displayPicker select{font:inherit;font-weight:600;color:inherit;background:var(--tile);border:1px solid var(--line);border-radius:12px;padding:0 10px;width:100%;min-width:0;height:44px;color-scheme:dark}
-#accounts .displayPicker option{background:#191c1b;color:white}
-#accounts .displayPicker small{font-size:11px;color:var(--muted);white-space:normal}
-#accounts .equivalent:not(:empty){display:block;color:var(--accent);font-size:12px;margin-top:4px;overflow-wrap:anywhere}
+
+#accounts .currencyBox{margin-top:6px}
+#accounts #changeCurrency,#accounts .coinList button:not([hidden]),#currencyPanel label{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;text-align:left;font-size:13px;background:var(--tile);border-radius:12px;padding:9px 12px}
+#accounts #changeCurrency b,#accounts .coinList strong{margin-left:auto;font-variant-numeric:tabular-nums}
+#accounts #changeCurrency .ico{width:17px;color:var(--accent)}
+#changeCurrency[aria-expanded=true] .ico:last-child{transform:rotate(180deg)}
+#currencyPanel{margin-top:8px}
+#currencyPanel[hidden],#accounts .coinList button[hidden]{display:none}
+#currencyPanel label{border:1px solid var(--line)}
+#currencyPanel input{width:100%;min-width:0;color:inherit;background:transparent;border:none;font-size:16px}
+#accounts .coinList{margin:7px 0;overflow:auto;max-height:min(36dvh,294px);overscroll-behavior:contain;scrollbar-width:thin}
+#accounts .coinList button:not([hidden]){background:transparent;min-height:54px;padding:8px;gap:8px}
+#accounts .coinList button[aria-pressed=true]:not([hidden]){background:#26cf8721;color:var(--accent)}
+#accounts .coinList button:hover:not([hidden]){background:#80808022}
+#accounts .walletCoin{width:32px;height:32px;border-radius:50%;object-fit:cover;flex:none;box-shadow:0 0 0 1px #8883;display:grid;place-items:center;background:hsl(var(--tone,160) 35% 28%);color:white;font-size:12px}
+#accounts .coinList span{min-width:0;display:grid;gap:3px}
+#accounts .coinList small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--muted);font-size:11px}
+#accounts .coinList strong{font-size:12px;max-width:43%;overflow-wrap:anywhere}
+#accounts .coinList .ico{width:15px;flex:none}
+#accounts .coinList [aria-pressed=false] .ico{visibility:hidden}
+#accounts .currencyBox button:focus-visible,#currencyPanel label:focus-within{outline:2px solid var(--accent);outline-offset:-2px}
+@media(prefers-reduced-motion:no-preference){
+ #accounts .coinList button{animation:coin-enter .28s cubic-bezier(.2,.74,.29,1) calc(var(--i)*28ms) both}
+ #accounts .walletCoin,#changeCurrency .ico:last-child{transition:transform .29s ease}
+ #accounts button:hover .walletCoin{transform:rotate(-9deg) scale(1.1)}
+ @keyframes coin-enter{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:none}}
+}

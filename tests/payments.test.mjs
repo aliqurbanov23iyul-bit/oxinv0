@@ -41,6 +41,8 @@ test('AZN transfer requests', async t=>{
  const azn=async()=>Number((await api('balance',u)).data.cents)
  assert.equal(await azn(),0)
  assert.equal((await api('balance','')).status,401)
+ await pool.query("INSERT INTO ox_currency_balances(uid,currency,minor) SELECT id,'EUR',1234 FROM ox_login_users WHERE email='test@example.invalid'")
+ assert.deepEqual((await api('balance',u)).data.balances,{EUR:'1234'})
  const before=await balance()
  const key=crypto.randomUUID(),r=await create(key),id=r.data.id
  assert.equal(r.status,200)

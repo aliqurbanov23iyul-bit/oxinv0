@@ -45,7 +45,7 @@ async function migrate() {
     await c.query(
       'CREATE TABLE IF NOT EXISTS ox_azn_migrations(name text PRIMARY KEY, applied timestamptz DEFAULT now())',
     )
-    for (const name of ['001_manual.sql','002_wallet_directory.sql','003_credits.sql','004_returns.sql']) {
+    for (const name of ['001_manual.sql','002_wallet_directory.sql','003_credits.sql','004_returns.sql','005_currencies.sql']) {
       if ((await c.query('SELECT 1 FROM ox_azn_migrations WHERE name=$1', [name])).rowCount) continue
       await c.query(readFileSync(join(process.cwd(), 'api/_payments/migrations', name), 'utf8'))
       await c.query('INSERT INTO ox_azn_migrations(name) VALUES($1)', [name])

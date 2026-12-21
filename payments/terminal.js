@@ -25,8 +25,8 @@ const checkout = (() => {
     state = {
       view: key === 'history' ? 'history' : 'catalog',
       page: 0,
-      currency: walletMode === 'real' ? 'USD' : 'AZN',
-      tab: walletMode === 'real' ? 'crypto' : 'all',
+      currency: walletMode === 'real' && accountCode==='USD' ? 'USD' : 'AZN',
+      tab: walletMode === 'real' && accountCode==='USD' ? 'crypto' : 'all',
       q: '',
       sort: 'standard',
       data: null,
@@ -89,6 +89,7 @@ const checkout = (() => {
     const usd = state.currency === 'USD'
     const summary = `<div class="op-bar">${nav()}</div>
     <div class="op-funds"><span>${oxLabel('Balansı artır','Bakiye yükle','Add funds')} · ${state.currency}</span><strong>${data.signed ? esc(selectedBalance()) : ''}</strong>
+    ${walletMode==='real' && state.currency!==accountCode ? `<small>${oxLabel('Seçilmiş hesab','Seçili hesap','Selected account')} · ${accountCode} — ${oxLabel('Depozit yalnız göstərilən valyutanın balansına əlavə olunur.','Yatırılan tutar sadece belirtilen para biriminin bakiyesine eklenir.','Only the deposit currency balance is credited.')}</small>` : ''}
     <div class="op-currency" role="group" aria-label="${oxLabel('Valyuta','Para birimi','Currency')}">
     ${['AZN','USD'].map(code=>`<button data-currency="${code}" aria-pressed="${state.currency===code}"><b>${code==='AZN'?'₼':'$'}</b>${code}</button>`).join('')}
     </div></div>`
