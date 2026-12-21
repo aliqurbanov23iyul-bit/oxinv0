@@ -64,6 +64,8 @@ test('AZN transfer requests', async t=>{
  assert.equal(r.status,200)
  assert.equal(r.data.identifier,process.env.OX_RECEIVING_CARD)
  process.env.OX_RECEIVING_NAME='CHANGED'
+ assert.equal((await pending(id)).status,409)
+ assert.equal(await azn(),0)
  assert.equal((await api('request',u,{id})).data.identifier,undefined)
  process.env.OX_RECEIVING_NAME='TEST RECIPIENT'
 

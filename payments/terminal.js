@@ -243,10 +243,11 @@ const checkout = (() => {
     const done = final(r.status),
       good = r.status === 'approved'
     if(good && r.credited)refreshWallet()
-    const title = r.status === 'created' ? w.confirmTitle : w[r.status]
+    const title = r.status === 'created' ? (r.identifier?w.confirmTitle:w.disabled) : w[r.status]
     const content =
       r.status === 'created'
-        ? OXPay.confirmation(r.method, w, lang, r)
+        ? r.identifier ? OXPay.confirmation(r.method, w, lang, r) :
+          `<div class="op-empty" role="alert">${oxLabel('Əvvəlki rekvizitlərdən istifadə etməyin. Artıq ödəmisinizsə, sorğu ID-si ilə dəstəyə müraciət edin.','Önceki alıcı bilgilerini kullanmayın. Ödeme yaptıysanız talep kimliğiyle destek alın.','Do not use the previous details. If you already paid, contact support with the request ID.')}<button class="op-link" data-tab="history">${w.history}</button></div>`
         : `<div class="op-proof"><section class="op-result ${done ? 'is-final' : ''}">
     <div class="op-orb op-${r.status}">${done ? icon(good ? 'check' : r.status === 'expired' ? 'clock' : 'close') : '<i></i>'}</div>
     <strong>${money(r.cents)}</strong><span>${esc(r.method.title[lang])} ${esc(r.method.network)}</span>
@@ -269,7 +270,7 @@ const checkout = (() => {
     try {
       if (state.view === 'record' && !final(state.record.status)) {
         const r = await api('request', { id: state.record.id })
-        if (seq === generation && !state.busy && r.status !== state.record.status) display(r)
+        if (seq === generation && !state.busy && (r.status !== state.record.status || (r.identifier??null) !== (state.record.identifier??null))) display(r)
       } else if (state.view === 'catalog' && state.data) {
         const data = await api('catalog')
         if (
@@ -288,7 +289,10 @@ const checkout = (() => {
         }
       }
     } catch (e) {
-      if (seq === generation) failure(e)
+      if(seq===generation && !state.busy){
+        if(state.record?.status==='created' && state.record.identifier)display({...state.record,identifier:null,recipient:null})
+        failure(e)
+      }
     } finally {
       old.refreshing = false
     }
@@ -340,7 +344,11 @@ const checkout = (() => {
     }
     if (action === 'copy') {
       try {
-        await navigator.clipboard.writeText(state.record.identifier)
+        const token=generation
+        const latest=await api('request',{id:state.record.id})
+        if(token!==generation || state.busy)return
+        if(latest.status!=='created'||!latest.identifier||latest.identifier!==state.record.identifier)return display(latest)
+        await navigator.clipboard.writeText(latest.identifier)
         btn.textContent = w.copied
         setTimeout(() => (btn.textContent = w.copy), 1600)
       } catch {
@@ -396,7 +404,10 @@ const checkout = (() => {
         if (seq === generation) display(r)
       }
     } catch (e) {
-      if (seq === generation) failure(e)
+      if(seq===generation){
+        if(state.record?.status==='created' && e.code==='disabled')display({...state.record,identifier:null,recipient:null})
+        failure(e)
+      }
     } finally {
       old.busy = false
       if (old === state && root) {

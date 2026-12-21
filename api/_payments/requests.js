@@ -81,13 +81,14 @@ async function move(pool, actor, request, status, member = null, reference = nul
     if (status === 'pending') {
       const m = (
         await c.query(
-          `SELECT m.enabled,(to_jsonb(m)-'position'-'recommended'=r.snapshot-'position'-'recommended') AS unchanged
+          `SELECT r.recipient_hash,m.enabled,(to_jsonb(m)-'position'-'recommended'=r.snapshot-'position'-'recommended') AS unchanged
     FROM ox_azn_requests r JOIN ox_azn_methods m ON m.id=r.method WHERE r.id=$1 AND r.uid=$2 FOR SHARE OF m`,
           [request, member.id],
         )
       ).rows[0]
       if (!m) fail('missing', 404)
-      if (!m.enabled || !m.unchanged) fail('disabled', 409)
+      const target=recipient()
+      if (!target || recipientHash(target)!==m.recipient_hash || !m.enabled || !m.unchanged) fail('disabled', 409)
     }
     // PostgreSQL rechecks this predicate after waiting on another decision.
     const result = await c.query(
@@ -103,7 +104,9 @@ async function detail(pool, request, member) {
   await expire(pool, request)
   const row = (
     await pool.query(
-      `SELECT ${columns},recipient_hash,(SELECT COALESCE(sum(available),0)::text FROM ox_azn_available c WHERE c.uid=r.uid) AS "balanceAznCents",EXISTS(SELECT 1 FROM ox_azn_credits WHERE request=r.id) AS credited,(SELECT jsonb_agg(jsonb_build_object('status',event,'at',at,'actor',actor) ORDER BY seq)
+      `SELECT ${columns},recipient_hash,
+  EXISTS(SELECT 1 FROM ox_azn_methods m WHERE m.id=r.method AND m.enabled AND
+    to_jsonb(m)-'position'-'recommended'=r.snapshot-'position'-'recommended') AS usable,(SELECT COALESCE(sum(available),0)::text FROM ox_azn_available c WHERE c.uid=r.uid) AS "balanceAznCents",EXISTS(SELECT 1 FROM ox_azn_credits WHERE request=r.id) AS credited,(SELECT jsonb_agg(jsonb_build_object('status',event,'at',at,'actor',actor) ORDER BY seq)
   FROM ox_azn_events WHERE request=r.id) AS events FROM ox_azn_requests r WHERE id=$1 AND ($2::uuid IS NULL OR uid=$2)`,
       [request, member?.id || null],
     )
@@ -111,8 +114,9 @@ async function detail(pool, request, member) {
   if (!row) fail('missing', 404)
   if (member && row.status==='created') {
     const target=recipient()
-    if(target && recipientHash(target)===row.recipient_hash){row.identifier=target.number; row.recipient=target.name}
+    if(row.usable && target && recipientHash(target)===row.recipient_hash){row.identifier=target.number; row.recipient=target.name}
   }
+  delete row.usable
   delete row.recipient_hash
   return row
 }
