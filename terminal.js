@@ -222,7 +222,7 @@ function renderWallet(){
 }
 async function refreshWallet(){
  if (!walletReady || !oxMember) return
- refreshAZN()
+ const aznReady=refreshAZN()
  const request=++walletRefresh
  try{
   const r=await fetch('/api/auth',{cache:'no-store'})
@@ -235,6 +235,7 @@ async function refreshWallet(){
   if(request!==walletRefresh)return
   delete oxMember.balanceUsdCents
  }
+ await aznReady
  renderWallet()
 }
 document.addEventListener('visibilitychange',()=>{

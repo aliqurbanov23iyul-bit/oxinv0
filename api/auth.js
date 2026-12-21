@@ -110,6 +110,21 @@ function names(b){
  if(pair.some(x=>!/^\p{L}[\p{L}\p{M} .’'‐-]{0,59}$/u.test(x)))fail('names')
  return pair
 }
+// The public number is independent of the internal UUID. Keep existing IDs on account linking.
+async function createMember(db,sql,args,google=false){
+ for(let attempt=0;attempt<24;attempt++){
+  const number=10000000+randomInt(1000000)
+  try{
+   const result=await db.query(sql,[...args,number])
+   if(result.rowCount || google)return result
+   // Email signup uses DO NOTHING so a collision cannot abort the signup transaction.
+   if((await db.query('SELECT 1 FROM ox_login_users WHERE email=$1',[args[0]])).rowCount)return result
+  }catch(error){
+   if(!google || error.code!=='23505' || error.constraint!=='ox_unique_member_no')throw error
+  }
+ }
+ fail('conflict',409)
+}
 async function finish(email,purpose,b){
  if(!/^\d{6}$/.test(clean(b.code))||!/^\w{64}$/.test(clean(b.ticket)))fail('badcode')
  const pair=purpose==='signup'?names(b):[]
@@ -123,8 +138,10 @@ async function finish(email,purpose,b){
  return transaction(async c=>{
   const used=await c.query("DELETE FROM ox_login_codes WHERE email=$1 AND purpose=$2 AND digest=$3 AND issued>now()-interval '5 minutes' RETURNING email",[email,purpose,digest])
   if(!used.rowCount)fail('badcode')
-  const q=purpose==='reset'?'UPDATE ox_login_users SET password_hash=$2 WHERE email=$1 RETURNING id':'INSERT INTO ox_login_users(email,password_hash,first_name,last_name) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING RETURNING id'
-  const u=(await c.query(q,[email,stored,...pair])).rows[0]
+  const result=purpose==='reset'
+   ?await c.query('UPDATE ox_login_users SET password_hash=$2 WHERE email=$1 RETURNING id',[email,stored])
+   :await createMember(c,'INSERT INTO ox_login_users(email,password_hash,first_name,last_name,member_no) VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING RETURNING id',[email,stored,...pair])
+  const u=result.rows[0]
   if(!u)fail('badcode')
   if(purpose==='reset')await c.query('DELETE FROM ox_login_sessions WHERE uid=$1',[u.id])
   return u.id
@@ -154,11 +171,11 @@ async function googleLogin(b,cookies){
  if(u.rowCount)return u.rows[0].id
  // Only Google-hosted verified addresses may link an existing password account.
  if(!email.endsWith('@gmail.com')&&!p.hd)fail('external',409)
- const created=await pool.query(`INSERT INTO ox_login_users(email,google_sub,first_name,last_name)
- VALUES($1,$2,$3,$4) ON CONFLICT(email) DO UPDATE SET google_sub=excluded.google_sub,
+ const created=await createMember(pool,`INSERT INTO ox_login_users(email,google_sub,first_name,last_name,member_no)
+ VALUES($1,$2,$3,$4,$5) ON CONFLICT(email) DO UPDATE SET google_sub=excluded.google_sub,
  first_name=CASE WHEN ox_login_users.first_name='' THEN excluded.first_name ELSE ox_login_users.first_name END,
  last_name=CASE WHEN ox_login_users.last_name='' THEN excluded.last_name ELSE ox_login_users.last_name END
- WHERE ox_login_users.google_sub IS NULL OR ox_login_users.google_sub=excluded.google_sub RETURNING id`,[email,p.sub,first,last])
+ WHERE ox_login_users.google_sub IS NULL OR ox_login_users.google_sub=excluded.google_sub RETURNING id`,[email,p.sub,first,last],true)
  if(!created.rowCount)fail('conflict',409)
  return created.rows[0].id
 }
@@ -205,7 +222,7 @@ async function dashboard(req){
  AND (NOT $1::boolean OR r.state='pending') AND ($2='' OR strpos(lower(concat_ws(' ',u.member_no::text,u.first_name,u.last_name,COALESCE(u.username,'ox_'||u.member_no::text))),$2)>0)
  ORDER BY CASE WHEN $4='requests' THEN r.requested_at END DESC,
  CASE WHEN $4='finance' THEN u.usd_balance_cents END DESC,
- u.member_no DESC LIMIT 21 OFFSET $3`,[pending,search,page*20,scope])).rows
+ u.created_at DESC, u.member_no DESC LIMIT 21 OFFSET $3`,[pending,search,page*20,scope])).rows
  const daily=req.query.overview==='1'?(await pool.query(`
  WITH counts AS (
    SELECT (created_at AT TIME ZONE 'Asia/Baku')::date AS d, count(*)::int AS n

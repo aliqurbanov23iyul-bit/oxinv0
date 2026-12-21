@@ -898,3 +898,22 @@ dialog:has(#ox-pay) #details {
 .op-status.op-paid{color:#45df99}.op-status.op-review{color:#ffcb74}
 #ox-return .op-main:disabled{opacity:.45}
 @media(max-width:480px){.op-nav button{padding-inline:6px!important;font-size:12px!important;min-width:0}.op-nav button .ico{display:none}}
+
+#ox-pay .op-currency{flex:1 0 100%;display:grid;grid-template-columns:1fr 1fr;gap:5px;background:var(--bg,#111);padding:4px;border-radius:14px}
+#ox-pay .op-currency button{display:flex;align-items:center;justify-content:center;gap:9px;border:1px solid transparent;min-height:44px;border-radius:11px;color:var(--muted);font-size:15px;font-weight:650}
+#ox-pay .op-currency b{font-size:18px}
+#ox-pay .op-currency button[aria-pressed=true]{color:var(--accent);background:#24c87918;border-color:#24c87970}
+#ox-pay .op-currency button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+
+#ox-pay .op-funds{margin:12px clamp(12px,3vw,24px);padding:12px;background:var(--tile)}
+#ox-pay .op-entry:only-child,#ox-pay .op-entry:first-child:nth-last-child(2):has(+ .op-wallet-list){grid-column:1/-1}
+#ox-pay .op-proof .op-balance-note{margin:14px 0;line-height:1.45}
+#ox-pay .op-meta small{line-height:1.4}
+#ox-pay .op-tabs button:only-child{grid-column:1/-1;margin:0}
+@media(max-width:700px){
+ #ox-pay .op-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));overflow:visible}
+ #ox-pay .op-tabs button{margin:0;justify-content:center;min-width:0;white-space:normal;padding:6px;font-size:12px}
+ #ox-pay .op-funds{margin:8px 12px}
+ #ox-pay .op-rail{padding-top:4px}
+ #ox-pay .op-money input{font-size:22px}
+}

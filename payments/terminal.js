@@ -25,7 +25,8 @@ const checkout = (() => {
     state = {
       view: key === 'history' ? 'history' : 'catalog',
       page: 0,
-      tab: 'all',
+      currency: walletMode === 'real' ? 'USD' : 'AZN',
+      tab: walletMode === 'real' ? 'crypto' : 'all',
       q: '',
       sort: 'standard',
       data: null,
@@ -46,11 +47,11 @@ const checkout = (() => {
       const data = await api('catalog')
       if (seq !== generation) return
       state.data = data
-      if(data.signed)refreshAZN().then(()=>{
+      if(data.signed)refreshWallet().then(()=>{
         const amount=root?.querySelector('.op-funds strong')
-        if(amount && state.data===data)amount.textContent=aznAmount
+        if(amount && state.data===data)amount.textContent=selectedBalance()
       })
-      if (!data.methods.some((m) => m.recommended)) state.tab = 'all'
+      if (state.currency === 'USD') state.tab = 'crypto'
       if (state.view === 'history') return historyPage(0)
       list()
     } catch (e) {
@@ -77,15 +78,22 @@ const checkout = (() => {
     dialog.scrollTop = 0
     if (focus) root.querySelector(focus)?.focus({ preventScroll: true })
   }
+  function selectedBalance(){
+    return state.currency === 'USD' ? usdLabel() : aznAmount
+  }
   function list() {
     generation++
     state.view = 'catalog'
     state.record = null
     const { data, q, sort } = state
-    const summary = `<div class="op-bar">${nav()}</div><div class="op-funds"><span>${oxLabel('Balansı artır','Bakiye yükle','Add funds')} · AZN</span><strong>${data.signed ? esc(aznAmount) : ''}</strong></div>`
+    const usd = state.currency === 'USD'
+    const summary = `<div class="op-bar">${nav()}</div>
+    <div class="op-funds"><span>${oxLabel('Balansı artır','Bakiye yükle','Add funds')} · ${state.currency}</span><strong>${data.signed ? esc(selectedBalance()) : ''}</strong>
+    <div class="op-currency" role="group" aria-label="${oxLabel('Valyuta','Para birimi','Currency')}">
+    ${['AZN','USD'].map(code=>`<button data-currency="${code}" aria-pressed="${state.currency===code}"><b>${code==='AZN'?'₼':'$'}</b>${code}</button>`).join('')}
+    </div></div>`
     surface(`${summary}
-   <div class="op-grid"><div class="op-rail"><div class="op-tabs" aria-label="${w.pick}">${keys
-     .concat('saved')
+   <div class="op-grid"><div class="op-rail"><div class="op-tabs" aria-label="${w.pick}">${(usd ? ['crypto'] : keys.concat('saved'))
      .map((k) => tab(k, (k === 'saved' ? icon('star') : '') + w[k], state.tab === k))
      .join('')}</div>
     <div class="op-other"><button data-pay="transfer">${U('transfer')}${icon('right')}</button></div></div>
@@ -105,6 +113,7 @@ const checkout = (() => {
       data: { favorites, methods },
     } = state
     let rows = methods.filter((m) => {
+      if(state.currency !== 'AZN' || m.kind !== 'card' || m.asset !== 'AZN') return false
       const included =
         tab === 'saved'
           ? favorites.includes(m.id)
@@ -124,6 +133,10 @@ const checkout = (() => {
     const target = root.querySelector('.op-matches')
     const wallets = ['all','crypto'].includes(tab) ? (state.data.wallets || []).filter(m=>
       norm([m.asset,m.network,networkName[m.network]||'',w.crypto].join(' ')).includes(norm(q))) : []
+    if (!wallets.length && tab==='crypto' && !q) {
+      target.innerHTML = `<div class="op-empty" role="status">${state.currency} · ${oxLabel('Kripto qəbulu hələ qoşulmayıb','Kripto yatırma henüz etkin değil','Crypto deposits are not enabled yet')}</div>`
+      return
+    }
     target.innerHTML = rows.length || wallets.length
       ? rows
           .map((m) => {
@@ -135,7 +148,7 @@ const checkout = (() => {
     <button class="op-star" aria-label="${esc((saved ? w.unstar : w.star) + ' · ' + m.title[lang] + ' ' + m.network)}" aria-pressed="${saved}" data-star="${m.id}">${icon('star')}</button></div>`
           })
           .join('') + (wallets.length ? `<section class="op-wallet-list"><p>${oxLabel('Önizləmə · Kripto qəbulu bağlıdır','Önizleme · Kripto alımı kapalı','Preview · Crypto deposits unavailable')}</p>${wallets.map(m=>`<div class="op-wallet-item">${logo(m)}<span><strong>${esc(m.asset)}</strong> · ${esc(m.network)}</span><code>${esc(m.masked)}</code></div>`).join('')}</section>` : '')
-      : `<div class="op-empty">${tab==='card'&&!methods.length?w.offline:''}${tab === 'card'&&!methods.length?'':tab === 'saved' && !favorites.length ? w.noStars : w.empty}<button class="op-link" data-op="all">${w.all}</button></div>`
+      : `<div class="op-empty">${tab==='card'&&!methods.length?w.offline:''}${tab === 'card'&&!methods.length?'':tab === 'saved' && !favorites.length ? w.noStars : w.empty}<button class="op-link" data-op="all">${state.currency==="USD"?w.crypto:w.all}</button></div>`
     target.scrollTop = 0
   }
   function top(title) {
@@ -144,25 +157,18 @@ const checkout = (() => {
   function select(id, keep = false) {
     const { methods, signed } = state.data
     const m = methods.find((x) => x.id === id)
-    if (!m || !state.data.configured) return
+    if (!m || !state.data.configured || state.currency!=='AZN' || m.kind!=='card' || m.asset!=='AZN') return
     generation++
     state.view = 'amount'
     state.origin = 'catalog'
     state.method = m
     state.key = crypto.randomUUID()
-    const assets = [...new Set(methods.filter((x) => x.kind === 'crypto').map((x) => x.asset))]
-    const options = methods.filter((x) => x.kind === 'crypto' && x.asset === m.asset)
     const value =
       Math.max(m.minimum, keep ? cents(root.querySelector('#op-amount')?.value || '') : 2500) / 100
     surface(
       top(w.details) +
         `<div class="op-proof"><section>${artwork(m, w, lang)}<p>${esc(m.description[lang])}</p></section>
-  <section>${
-    m.kind === 'crypto'
-      ? `<div class="op-choices"><label>${w.asset}<select id="op-asset">${assets.map((x) => `<option ${x === m.asset ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></label>
-   <label>${w.network}<select id="op-network">${options.map((x) => `<option value="${x.id}" ${x.id === id ? 'selected' : ''}>${esc(x.network)}</option>`).join('')}</select></label></div>`
-      : `<div class="op-name">${logo(m)}<strong>${esc(m.title[lang])}</strong></div>`
-  }
+  <section>
    <label class="op-money">${w.amount}<span><input id="op-amount" inputmode="decimal" maxlength="10" autocomplete="off" value="${value}"><b>AZN</b></span></label>
    <small id="op-min">${w.min} · ${money(m.minimum)}</small>
    <div class="op-presets">${[...new Set([m.minimum, 1000, 2500, 5000, 10000].filter((n) => n >= m.minimum))]
@@ -274,7 +280,7 @@ const checkout = (() => {
         ) {
           state.data = data
           if ((!data.methods.length && !data.wallets?.length) || !root.querySelector('.op-matches')) {
-            state.tab = 'all'
+            state.tab = state.currency==='USD' ? 'crypto' : 'all'
             list()
           } else results()
         }
@@ -297,6 +303,16 @@ const checkout = (() => {
     if (state.busy) return
     const d = btn.dataset,
       action = d.op
+    if (d.currency && ['AZN','USD'].includes(d.currency)) {
+      if (state.currency===d.currency) return
+      state.currency=d.currency
+      state.tab=d.currency==='USD'?'crypto':'all'
+      state.q=''
+      state.sort='standard'
+      list()
+      root.querySelector('[data-currency="'+d.currency+'"]').focus({preventScroll:true})
+      return
+    }
     if (d.tab === 'history') return historyPage(0)
     if (d.tab === 'catalog' || action === 'again' || action === 'reload') {
       state.view = 'catalog'
@@ -305,7 +321,7 @@ const checkout = (() => {
     if (d.page) return historyPage(Number(d.page))
     if (action === 'back') return back()
     if (d.tab || action === 'all') {
-      state.tab = d.tab || 'all'
+      state.tab = state.currency==='USD' ? 'crypto' : d.tab || 'all'
       state.q = ''
       root.querySelector('#op-search').value = ''
       results()
@@ -355,6 +371,7 @@ const checkout = (() => {
           display(record)
         }
       } else if (['create', 'pending', 'cancelled'].includes(action)) {
+        if(action==='create' && state.currency!=='AZN')return
         const payload =
           action === 'create'
             ? {
