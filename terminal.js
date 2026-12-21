@@ -539,6 +539,11 @@ function updateFeed(){
  plot.setAttribute('aria-label',asset().symbol+' · '+feedBadge.textContent)
  for(const button of all('[data-direction]'))button.disabled=live&&!ready
 }
+feed.onPrice=id=>{
+ if(document.hidden || id!==pref.symbol)return
+ queueChart()
+ $('#quote').textContent=price(current())
+}
 let pulseTimer
 function pulse() {
   clearTimeout(pulseTimer)

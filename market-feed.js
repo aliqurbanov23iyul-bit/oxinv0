@@ -51,7 +51,7 @@ class ExchangeFeed extends SyntheticFeed {
       if(event.channel!=='trade'||!Array.isArray(event.data))return
       for(const id of this.pairs){
         const rows=event.data.filter(x=>x.symbol===id.replace('-','/')).map(x=>[Date.parse(x.timestamp),x.price,x.trade_id])
-        if(rows.length)this.ingest(id,rows)
+        if(rows.length){this.ingest(id,rows);this.onPrice?.(id)}
       }
     }
   }
