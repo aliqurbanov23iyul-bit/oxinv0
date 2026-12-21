@@ -149,6 +149,7 @@ try {
   await p.waitForURL('**/az/terminal')
   await p.waitForFunction(() => !!oxMember)
   const cash = await p.locator('#cash').textContent()
+  await p.locator('#walletView button').filter({hasText:'Deriv hesabını bağla'}).waitFor({state:'attached',timeout:6000})
   await a.goto(l.base + '/admin#/methods')
   await a.fill('#pw', l.admin.password)
   await a.click('#submitBtn')

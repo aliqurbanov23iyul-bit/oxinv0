@@ -88,6 +88,7 @@ export async function lab() {
   const endpoints = {
     '/api/auth': require('../api/auth.js'),
     '/api/payments': require('../api/payments.js'),
+    '/api/deriv/callback': require('../api/deriv/callback.js'),
   }
   const pool = new db.Pool()
   const server = createServer(async (req, res) => {
@@ -100,7 +101,7 @@ export async function lab() {
         for await (const chunk of req) chunks.push(chunk)
         req.body = chunks.length ? JSON.parse(Buffer.concat(chunks)) : null
         req.query = Object.fromEntries(url.searchParams)
-        if (req.headers.origin === base) req.headers.origin = domain
+        if (req.headers.origin === base) req.headers.origin = name==='/api/deriv/callback'?'https://www.oxinvo.com':domain
         res.status = (code) => {
           res.statusCode = code
           return res

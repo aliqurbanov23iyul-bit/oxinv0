@@ -5,6 +5,36 @@ test('AZN transfer requests', async t=>{
  delete process.env.OX_RECEIVING_CARD
  const l=await lab();t.after(l.close)
  const {api,post,pool}=l,u=l.customer.cookie,a=l.admin.cookie
+ await t.test('Deriv login session, state, PKCE and disconnect',async()=>{
+  const handler=(await import('../api/deriv/callback.js')).default
+  const call=async(action,query={},cookie=u)=>{
+   const res={status(n){this.n=n;return this},setHeader(k,v){this[k]=v},json(x){this.data=x},end(){}}
+   await handler({method:action?'POST':'GET',headers:{cookie,origin:'https://www.oxinvo.com','x-ox':'1'},body:{action,lang:'en'},query},res)
+   return res
+  }
+  assert.equal((await call('start',{},a)).n,401)
+  const params=new URL((await call('start')).data.url).searchParams
+  assert.equal(params.get('scope'),'trade')
+  const q={state:params.get('state'),code:'fake-code'}
+  assert.match((await call(null,q,a)).Location,/failed/)
+  assert.match((await call(null,{...q,state:'x'.repeat(43)})).Location,/failed/)
+  const original=global.fetch
+  let calls=0
+  try{
+   global.fetch=async(url,{body})=>{
+    calls++
+    const {createHash}=await import('node:crypto')
+    assert.equal(createHash('sha256').update(body.get('code_verifier')).digest('base64url'),params.get('code_challenge'))
+    return Response.json({access_token:'dummy',expires_in:600,scope:'trade'})
+   }
+   assert.match((await call(null,q)).Location,/en\/terminal\?deriv=linked/)
+   assert.match((await call(null,q)).Location,/failed/)
+   assert.equal(calls,1)
+   assert.deepEqual((await call('status')).data,{connected:true})
+   await call('disconnect')
+   assert.deepEqual((await call('status')).data,{connected:false})
+  }finally{global.fetch=original}
+ })
  await t.test('Admin broker storage never activates real trading',async()=>{
    const key='example-only-123'
    assert.equal((await api('brokerStatus',u)).status,401)

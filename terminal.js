@@ -640,6 +640,7 @@ document.addEventListener('keydown', (e) => {
   refreshWallet()
   renderWallet()
   if(!user)return
+  derivLink(pick)
   pref.avatar=savedAvatar=read('avatar.'+user.id,'initial')
   renderAvatar()
   if(dialog.open&&['profile','personal','start','avatar','settings','realAccount'].includes(panel))redrawPanel()
@@ -660,3 +661,44 @@ document.addEventListener('keydown', (e) => {
 })()
 
 
+function derivLink(t){
+ const line=document.createElement('small'),btn=document.createElement('button')
+ line.style.cssText='grid-column:1/-1;line-height:1.4'
+ line.setAttribute('role','status')
+ btn.type='button'
+ btn.style.cssText='grid-column:1/-1;border:1px solid var(--accent);color:var(--accent);border-radius:11px;padding:11px;min-height:44px'
+ $('#backToDemo').before(line,btn)
+ const url=new URL(location.href)
+ const failed=url.searchParams.get('deriv')==='failed'
+ if(url.searchParams.has('deriv')){
+  url.searchParams.delete('deriv')
+  history.replaceState(history.state,'',url)
+  walletMode='real'
+  renderWallet()
+ }
+ let next='status'
+ async function run(action){
+  btn.disabled=true
+  try{
+   const r=await fetch('/api/deriv/callback',{method:'POST',headers:{'Content-Type':'application/json','X-OX':'1'},
+    body:JSON.stringify({action,lang:document.documentElement.lang}),signal:AbortSignal.timeout(12000)})
+   if(!r.ok)throw Error()
+   const data=await r.json()
+   if(action==='start'){
+    if(new URL(data.url).origin!=='https://auth.deriv.com')throw Error()
+    location.assign(data.url)
+    return
+   }
+   next=data.connected?'disconnect':'start'
+   line.textContent=(data.connected?t('Deriv bağlıdır. ','Deriv bağlı. ','Deriv linked. '):failed&&action==='status'?t('Bağlantı alınmadı. ','Bağlantı kurulamadı. ','Link failed. '):'')+
+    t('Real ticarət bağlıdır. OXINVO balansı köçürülmür.','Gerçek işlemler kapalı. OXINVO bakiyesi aktarılmaz.','Live trading disabled. OXINVO funds stay separate.')
+   btn.textContent=data.connected?t('Bağlantını kəs','Bağlantıyı kes','Disconnect'):t('Deriv hesabını bağla','Deriv hesabını bağla','Connect Deriv')
+  }catch{
+   next='status'
+   line.textContent=t('Deriv bağlantısı yoxlanmadı','Deriv bağlantısı kontrol edilemedi','Could not check Deriv connection')
+   btn.textContent=t('Yenilə','Yenile','Retry')
+  }finally{btn.disabled=false}
+ }
+ btn.onclick=()=>run(next)
+ run('status')
+}
