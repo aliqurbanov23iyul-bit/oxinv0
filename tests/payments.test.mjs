@@ -59,6 +59,21 @@ test('AZN transfer requests', async t=>{
  assert.equal(snapshot.usdCents,'0')
  assert.equal(snapshot.cents,'0')
  assert.match(snapshot.memberNo,/^\d{8}$/)
+ const directory=(params={})=>api('adminBalances',a,params)
+ const listed=async()=> (await directory({q:snapshot.memberNo})).data.items[0]
+ await t.test('Only admin sessions can view customer balances',async()=>{
+   for(const cookie of ['',u])assert.equal((await api('adminBalances',cookie)).status,401)
+   assert.equal((await directory({sort:'invalid'})).status,422)
+   assert.equal((await directory({page:-1})).status,422)
+   const row=await listed()
+   assert.equal(row.available,snapshot.cents)
+   assert.deepEqual(row.others,snapshot.balances)
+   assert.equal(row.usd,snapshot.usdCents)
+   assert.equal(row.member,snapshot.memberNo)
+   assert.deepEqual(Object.keys(row).sort(),['available','created','credited','member','name','others','paid','reserved','usd','username'])
+   assert.equal((await directory({filter:'funded',q:'@'+row.username})).data.total,1)
+   assert.equal((await directory({q:'nonexisting-person'})).data.total,0)
+ })
  const before=await balance()
  const key=crypto.randomUUID(),r=await create(key),id=r.data.id
  assert.equal(r.status,200)
@@ -74,6 +89,7 @@ test('AZN transfer requests', async t=>{
  assert.equal((await api('manage',u)).status,401)
  assert.equal((await api('inspect',a,{id})).data.identifier,undefined)
  assert.equal((await pending(id)).status,200)
+ assert.equal((await listed()).available,'0')
  assert.notEqual((await decide(id)).status,200)
  const both=await Promise.all([decide(id,'BANK001'),decide(id,'BANK002')])
  assert.deepEqual(both.map(x=>x.status).sort(),[200,409])
@@ -95,8 +111,14 @@ test('AZN transfer requests', async t=>{
    assert.deepEqual(results.map(x=>x.status).sort(),[200,409])
    const pendingReturn=results.find(x=>x.status===200).data
    assert.equal(await azn(),5000)
+   const held=(await directory({filter:'reserved'})).data
+   assert.equal(held.total,1)
+   assert.equal(held.available,'5000')
+   assert.equal(held.reserved,'7500')
+   assert.equal(held.items[0].credited,'12500')
    assert.equal((await post('cancelReturn',u,{id:pendingReturn.id,status:'cancelled'})).status,200)
    assert.equal(await azn(),12500)
+   assert.equal((await listed()).reserved,'0')
    const ret=(await post('withdraw',u,body)).data
    assert.equal((await post('withdraw',u,body)).data.id,ret.id)
    const move=(status,reference)=>post('returnDecision',a,{id:ret.id,status,...(reference?{reference,source:'BANK-ORIGIN-1'}:{})})
@@ -105,6 +127,9 @@ test('AZN transfer requests', async t=>{
    assert.equal((await move('review')).status,200)
    assert.equal((await move('paid','RETURN01')).status,200)
    assert.equal((await move('paid','RETURN02')).status,409)
+   assert.equal((await listed()).paid,'7500')
+   assert.equal((await listed()).available,'5000')
+   assert.equal((await listed()).reserved,'0')
    const reused=(await create()).data.id
    await pending(reused)
    assert.equal((await decide(reused,'return01')).status,409)
@@ -171,6 +196,7 @@ test('AZN transfer requests', async t=>{
  await send(repeat.id,txid)
  assert.equal((await approve(repeat.id,txid,source)).status,409)
  assert.equal((await api('balance',u)).data.cents,String(baseline+5100))
+ assert.equal((await listed()).available,String(baseline+5100))
  const payout=(cents,other={})=>post('withdraw',u,{key:crypto.randomUUID(),credit:r.id,cents,...other})
  assert.equal((await payout(4999)).status,422)
  assert.equal((await payout(5000,{address:source})).status,422)
@@ -269,5 +295,20 @@ test('AZN transfer requests', async t=>{
    assert.equal(ok.data.cards.at(-1).last4,'0002')
    assert.equal(ok.data.draft,undefined)
    assert.equal((await open(-1)).status,404)
+ })
+ await t.test('Admin balance totals include all pages and preserve currency precision',async()=>{
+   await pool.query(`INSERT INTO ox_login_users(email,google_sub,first_name,username,usd_balance_cents)
+      SELECT 'wallet-'||i||'@example.invalid','wallet-'||i,'ŞƏBNƏM','wallet_'||i,
+        CASE WHEN i=22 THEN 9007199254740991::bigint ELSE i END
+      FROM generate_series(1,22) i`)
+   const first=(await directory({q:'şəbnəm',sort:'usd'})).data
+   const second=(await directory({q:'@wallet_',sort:'usd',page:1})).data
+   assert.equal(first.total,22)
+   assert.equal(first.items.length,20)
+   assert.equal(second.items.length,2)
+   assert.equal(first.items[0].usd,'9007199254740991')
+   assert.equal(first.usd,'9007199254741222')
+   assert.equal(first.usd,second.usd)
+   assert.equal(new Set([...first.items,...second.items].map(m=>m.member)).size,22)
  })
 })

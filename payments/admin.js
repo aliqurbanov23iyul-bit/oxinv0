@@ -326,7 +326,103 @@ function Record({ r, w, lang, decide, busy }) {
     w[answer]
   )) : /* @__PURE__ */ React.createElement("div", { className: "pm-flex" }, r.status === "pending" && /* @__PURE__ */ React.createElement("button", { className: "outline", disabled: busy, onClick: () => decide("under_review") }, w.review), /* @__PURE__ */ React.createElement("button", { className: "outline danger", onClick: () => set("rejected") }, w.reject), /* @__PURE__ */ React.createElement("button", { className: "primary", onClick: () => set("approved") }, w.approve))));
 }
+function walletAmount(value, code, en) {
+  const digits = code === "JPY" || code === "KRW" ? 0 : code === "KWD" ? 3 : 2;
+  const raw = String(value).padStart(digits + 1, "0");
+  const major = digits ? raw.slice(0, -digits) : raw;
+  const grouped = major.replace(/\B(?=(\d{3})+(?!\d))/g, en ? "," : " ");
+  return grouped + (digits ? (en ? "." : ",") + raw.slice(-digits) : "") + " " + code;
+}
+function CustomerBalances({ en, go }) {
+  const t = (az, eng) => en ? eng : az;
+  const [query, setQuery] = useState(() => new URLSearchParams(location.hash.split("?")[1] || "").get("user")?.slice(0, 80) || "");
+  const [page, setPage] = useState(0), [filter, setFilter] = useState("all"), [sort, setSort] = useState("azn");
+  const [open, setOpen] = useState(null), [refresh, update] = useState(0);
+  const [data, setData] = useState(null), [error, setError] = useState(false), [busy, setBusy] = useState(true);
+  const locale = en ? "en-GB" : "az-AZ";
+  const azn = (v) => walletAmount(v, "AZN", en);
+  const usd = (v) => walletAmount(v, "USD", en);
+  const moneyLabels = [t("Mövcud balans", "Available"), t("Çıxarış üçün ayrılıb", "Reserved for withdrawal"), t("USD balansı", "USD balance")];
+  const filters = [["all", t("Hamısı", "All")], ["funded", t("Balansı olanlar", "With funds")], ["reserved", t("Çıxarış gözləyənlər", "Pending withdrawals")]];
+  const search = t("Ad, istifadəçi adı və ya ID", "Name, username or ID");
+  const reload = () => update((v) => v + 1);
+  function reset() {
+    setPage(0);
+    setOpen(null);
+    setData(null);
+  }
+  useEffect(() => {
+    let stopped = false, loading = false;
+    async function read() {
+      if (loading || stopped) return;
+      loading = true;
+      setBusy(true);
+      try {
+        const result = await OXPay.api("adminBalances", { q: query.trim(), page, sort, filter });
+        if (stopped) return;
+        if (page && page * 20 >= result.total) {
+          setPage(Math.max(0, Math.ceil(result.total / 20) - 1));
+          return;
+        }
+        setData(result);
+        setError(false);
+      } catch (err) {
+        if (stopped) return;
+        setData(null);
+        if (err.status === 401 || err.status === 403) return location.reload();
+        setError(true);
+      } finally {
+        loading = false;
+        if (!stopped) setBusy(false);
+      }
+    }
+    const initial = setTimeout(read, query ? 250 : 0);
+    const tick = setInterval(() => {
+      if (!document.hidden) read();
+    }, 3e4);
+    const resume = () => {
+      if (!document.hidden) read();
+    };
+    document.addEventListener("visibilitychange", resume);
+    return () => {
+      stopped = true;
+      clearTimeout(initial);
+      clearInterval(tick);
+      document.removeEventListener("visibilitychange", resume);
+    };
+  }, [query, filter, page, sort, refresh]);
+  const pages = Math.ceil((data?.total || 0) / 20);
+  return /* @__PURE__ */ React.createElement("div", { className: "pm-admin cb-view" }, /* @__PURE__ */ React.createElement("div", { className: "pm-bar" }, /* @__PURE__ */ React.createElement("div", { className: "cb-stamp" }, /* @__PURE__ */ React.createElement("i", null), t("Real hesablar", "Real accounts"), data && /* @__PURE__ */ React.createElement("span", null, " · ", t("Yeniləndi", "Updated"), " ", new Date(data.updated).toLocaleTimeString(locale, { timeZone: "Asia/Baku", hour12: false }))), /* @__PURE__ */ React.createElement("button", { className: "outline", onClick: reload, disabled: busy }, /* @__PURE__ */ React.createElement(Refresh, null), t("Yenilə", "Refresh"))), /* @__PURE__ */ React.createElement("div", { className: "cb-totals" }, moneyLabels.map((label, i) => /* @__PURE__ */ React.createElement("div", { key: i, className: "panel" }, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("span", null, ["₼", "↗", "$"][i]), label), /* @__PURE__ */ React.createElement("strong", null, data ? [azn(data.available), azn(data.reserved), usd(data.usd)][i] : "—")))), /* @__PURE__ */ React.createElement("section", { className: "panel cb-panel", "aria-busy": busy }, /* @__PURE__ */ React.createElement("div", { className: "cb-tools" }, /* @__PURE__ */ React.createElement("div", { className: "pm-bar" }, /* @__PURE__ */ React.createElement("h2", null, t("Müştərilər", "Customers"), " ", data && /* @__PURE__ */ React.createElement("small", null, data.total)), /* @__PURE__ */ React.createElement("small", null, t("Cəmlər seçilmiş filtrə və axtarışa uyğundur.", "Totals reflect your search and filters."))), /* @__PURE__ */ React.createElement("div", { className: "cb-search" }, /* @__PURE__ */ React.createElement("label", null, /* @__PURE__ */ React.createElement(Search, null), /* @__PURE__ */ React.createElement("input", { type: "search", "aria-label": search, value: query, placeholder: search, maxLength: 80, onChange: (e) => {
+    reset();
+    setQuery(e.target.value);
+  } })), /* @__PURE__ */ React.createElement("select", { value: sort, "aria-label": t("Sıralama", "Sort"), onChange: (e) => {
+    reset();
+    setSort(e.target.value);
+  } }, /* @__PURE__ */ React.createElement("option", { value: "azn" }, t("Mövcud AZN", "Available AZN"), " ↓"), /* @__PURE__ */ React.createElement("option", { value: "usd" }, "USD ↓"), /* @__PURE__ */ React.createElement("option", { value: "reserved" }, t("Ayrılmış AZN", "Reserved AZN"), " ↓"), /* @__PURE__ */ React.createElement("option", { value: "new" }, t("Ən yeni hesablar", "Newest accounts")))), /* @__PURE__ */ React.createElement("div", { className: "cb-filters" }, filters.map(([key, label]) => /* @__PURE__ */ React.createElement("button", { key, "aria-pressed": filter === key, onClick: () => {
+    if (filter !== key) {
+      reset();
+      setFilter(key);
+    }
+  } }, label)))), error ? /* @__PURE__ */ React.createElement("div", { role: "alert", className: "pm-alert" }, t("Balanslar yüklənmədi.", "Could not load balances."), /* @__PURE__ */ React.createElement("button", { className: "outline", onClick: reload }, t("Yenidən cəhd et", "Retry"))) : !data ? /* @__PURE__ */ React.createElement("div", { className: "cb-empty", role: "status" }, t("Yüklənir…", "Loading…")) : !data.items.length ? /* @__PURE__ */ React.createElement("div", { className: "cb-empty" }, t("Müştəri tapılmadı", "No customers found"), (query || filter !== "all") && /* @__PURE__ */ React.createElement("button", { className: "outline", onClick: () => {
+    reset();
+    setQuery("");
+    setFilter("all");
+  } }, t("Hamısını göstər", "Show all"))) : /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("div", { className: "cb-line cb-head" }, /* @__PURE__ */ React.createElement("span", null, t("Müştəri", "Customer")), moneyLabels.map((label) => /* @__PURE__ */ React.createElement("span", { key: label }, label))), data.items.map((m) => {
+    const expanded = open === m.member;
+    const name = m.name || m.username;
+    return /* @__PURE__ */ React.createElement("div", { className: "cb-account", key: m.member }, /* @__PURE__ */ React.createElement("button", { className: "cb-line cb-row", "data-balance": m.member, "aria-expanded": expanded, onClick: () => setOpen(expanded ? null : m.member) }, /* @__PURE__ */ React.createElement("span", { className: "cb-identity" }, /* @__PURE__ */ React.createElement("b", null, name.slice(0, 1).toLocaleUpperCase(locale)), /* @__PURE__ */ React.createElement("span", null, /* @__PURE__ */ React.createElement("strong", null, name), /* @__PURE__ */ React.createElement("small", null, "#", m.member, m.name ? " · @" + m.username : ""))), [azn(m.available), azn(m.reserved), usd(m.usd)].map((v, i) => /* @__PURE__ */ React.createElement("span", { key: i, className: "cb-amount cb-" + i }, /* @__PURE__ */ React.createElement("small", null, moneyLabels[i]), v)), /* @__PURE__ */ React.createElement(Next, null)), expanded && /* @__PURE__ */ React.createElement("div", { className: "cb-details" }, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("small", null, t("Təsdiqlənmiş depozitlər", "Approved deposits")), azn(m.credited)), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("small", null, t("Ödənilmiş çıxarışlar", "Paid withdrawals")), azn(m.paid)), Object.entries(m.others).map(([code, v]) => /* @__PURE__ */ React.createElement("div", { key: code }, /* @__PURE__ */ React.createElement("small", null, code), walletAmount(v, code, en))), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("small", null, t("Qeydiyyat", "Registered")), new Date(m.created).toLocaleDateString(locale, { timeZone: "Asia/Baku" })), /* @__PURE__ */ React.createElement("button", { className: "outline", onClick: () => go("profiles?user=" + m.member) }, t("Profilə bax", "View profile"), " ", /* @__PURE__ */ React.createElement(Next, null))));
+  }), pages > 1 && /* @__PURE__ */ React.createElement("div", { className: "pm-bar cb-pages" }, /* @__PURE__ */ React.createElement("button", { className: "outline", disabled: !page || busy, onClick: () => {
+    setData(null);
+    setOpen(null);
+    setPage(page - 1);
+  } }, /* @__PURE__ */ React.createElement(Back, null), t("Əvvəlki", "Previous")), /* @__PURE__ */ React.createElement("span", null, page + 1, " / ", pages), /* @__PURE__ */ React.createElement("button", { className: "outline", disabled: page + 1 >= pages || busy, onClick: () => {
+    setData(null);
+    setOpen(null);
+    setPage(page + 1);
+  } }, t("Növbəti", "Next"), /* @__PURE__ */ React.createElement(Next, null))))));
+}
 function PaymentAdmin(props) {
+  if (props.id === "balances") return /* @__PURE__ */ React.createElement(CustomerBalances, { ...props });
   return props.id === "withdrawals" ? /* @__PURE__ */ React.createElement(ReturnAdmin, { ...props }) : /* @__PURE__ */ React.createElement(PaymentCatalog, { ...props });
 }
 function PaymentCatalog({ id, en, go, Dialog }) {

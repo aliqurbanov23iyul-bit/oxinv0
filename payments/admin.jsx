@@ -461,7 +461,135 @@ function Record({ r, w, lang, decide, busy }) {
     </div>
   )
 }
-export function PaymentAdmin(props){return props.id==='withdrawals'?<ReturnAdmin {...props}/>:<PaymentCatalog {...props}/>}
+// Keep ledger values as integer strings, including totals larger than a JS safe integer.
+function walletAmount(value,code,en){
+  const digits=code==='JPY'||code==='KRW'?0:code==='KWD'?3:2
+  const raw=String(value).padStart(digits+1,'0')
+  const major=digits?raw.slice(0,-digits):raw
+  const grouped=major.replace(/\B(?=(\d{3})+(?!\d))/g,en?',':'\u202f')
+  return grouped+(digits?(en?'.':',')+raw.slice(-digits):'')+' '+code
+}
+
+function CustomerBalances({en,go}){
+  const t=(az,eng)=>en?eng:az
+  const [query,setQuery]=useState(()=>new URLSearchParams(location.hash.split('?')[1]||'').get('user')?.slice(0,80)||'')
+  const [page,setPage]=useState(0),[filter,setFilter]=useState('all'),[sort,setSort]=useState('azn')
+  const [open,setOpen]=useState(null),[refresh,update]=useState(0)
+  const [data,setData]=useState(null),[error,setError]=useState(false),[busy,setBusy]=useState(true)
+  const locale=en?'en-GB':'az-AZ'
+  const azn=v=>walletAmount(v,'AZN',en)
+  const usd=v=>walletAmount(v,'USD',en)
+  const moneyLabels=[t('Mövcud balans','Available'),t('Çıxarış üçün ayrılıb','Reserved for withdrawal'),t('USD balansı','USD balance')]
+  const filters=[['all',t('Hamısı','All')],['funded',t('Balansı olanlar','With funds')],['reserved',t('Çıxarış gözləyənlər','Pending withdrawals')]]
+  const search=t('Ad, istifadəçi adı və ya ID','Name, username or ID')
+  const reload=()=>update(v=>v+1)
+  function reset(){
+    setPage(0)
+    setOpen(null)
+    setData(null)
+  }
+  useEffect(()=>{
+    let stopped=false,loading=false
+    async function read(){
+      if(loading||stopped)return
+      loading=true
+      setBusy(true)
+      try{
+        const result=await OXPay.api('adminBalances',{q:query.trim(),page,sort,filter})
+        if(stopped)return
+        if(page&&page*20>=result.total){
+          setPage(Math.max(0,Math.ceil(result.total/20)-1))
+          return
+        }
+        setData(result)
+        setError(false)
+      }catch(err){
+        if(stopped)return
+        setData(null)
+        if(err.status===401||err.status===403)return location.reload()
+        setError(true)
+      }finally{
+        loading=false
+        if(!stopped)setBusy(false)
+      }
+    }
+    const initial=setTimeout(read,query?250:0)
+    const tick=setInterval(()=>{if(!document.hidden)read()},30000)
+    const resume=()=>{if(!document.hidden)read()}
+    document.addEventListener('visibilitychange',resume)
+    return ()=>{
+      stopped=true
+      clearTimeout(initial)
+      clearInterval(tick)
+      document.removeEventListener('visibilitychange',resume)
+    }
+  },[query,filter,page,sort,refresh])
+  const pages=Math.ceil((data?.total||0)/20)
+  return <div className="pm-admin cb-view">
+    <div className="pm-bar">
+      <div className="cb-stamp"><i/>{t('Real hesablar','Real accounts')}
+       {data&&<span> · {t('Yeniləndi','Updated')} {new Date(data.updated).toLocaleTimeString(locale,{timeZone:'Asia/Baku',hour12:false})}</span>}
+      </div>
+      <button className="outline" onClick={reload} disabled={busy}><Refresh/>{t('Yenilə','Refresh')}</button>
+    </div>
+    <div className="cb-totals">
+      {moneyLabels.map((label,i)=><div key={i} className="panel">
+        <div><span>{['₼','↗','$'][i]}</span>{label}</div>
+        <strong>{data?[azn(data.available),azn(data.reserved),usd(data.usd)][i]:'—'}</strong>
+      </div>)}
+    </div>
+    <section className="panel cb-panel" aria-busy={busy}>
+      <div className="cb-tools">
+        <div className="pm-bar"><h2>{t('Müştərilər','Customers')} {data&&<small>{data.total}</small>}</h2>
+          <small>{t('Cəmlər seçilmiş filtrə və axtarışa uyğundur.','Totals reflect your search and filters.')}</small>
+        </div>
+        <div className="cb-search">
+          <label><Search/><input type="search" aria-label={search} value={query} placeholder={search} maxLength={80} onChange={e=>{reset();setQuery(e.target.value)}}/></label>
+          <select value={sort} aria-label={t('Sıralama','Sort')} onChange={e=>{reset();setSort(e.target.value)}}>
+            <option value="azn">{t('Mövcud AZN','Available AZN')} ↓</option>
+            <option value="usd">USD ↓</option>
+            <option value="reserved">{t('Ayrılmış AZN','Reserved AZN')} ↓</option>
+            <option value="new">{t('Ən yeni hesablar','Newest accounts')}</option>
+          </select>
+        </div>
+        <div className="cb-filters">{filters.map(([key,label])=><button key={key} aria-pressed={filter===key} onClick={()=>{if(filter!==key){reset();setFilter(key)}}}>{label}</button>)}</div>
+      </div>
+      {error?<div role="alert" className="pm-alert">{t('Balanslar yüklənmədi.','Could not load balances.')}<button className="outline" onClick={reload}>{t('Yenidən cəhd et','Retry')}</button></div>
+       :!data?<div className="cb-empty" role="status">{t('Yüklənir…','Loading…')}</div>
+       :!data.items.length?<div className="cb-empty">{t('Müştəri tapılmadı','No customers found')}{(query||filter!=='all')&&<button className="outline" onClick={()=>{reset();setQuery('');setFilter('all')}}>{t('Hamısını göstər','Show all')}</button>}</div>
+       :<>
+        <div className="cb-line cb-head"><span>{t('Müştəri','Customer')}</span>{moneyLabels.map(label=><span key={label}>{label}</span>)}</div>
+        {data.items.map(m=>{
+          const expanded=open===m.member
+          const name=m.name||m.username
+          return <div className="cb-account" key={m.member}>
+            <button className="cb-line cb-row" data-balance={m.member} aria-expanded={expanded} onClick={()=>setOpen(expanded?null:m.member)}>
+              <span className="cb-identity"><b>{name.slice(0,1).toLocaleUpperCase(locale)}</b><span><strong>{name}</strong><small>#{m.member}{m.name?' · @'+m.username:''}</small></span></span>
+              {[azn(m.available),azn(m.reserved),usd(m.usd)].map((v,i)=><span key={i} className={'cb-amount cb-'+i}><small>{moneyLabels[i]}</small>{v}</span>)}
+              <Next/>
+            </button>
+            {expanded&&<div className="cb-details">
+              <div><small>{t('Təsdiqlənmiş depozitlər','Approved deposits')}</small>{azn(m.credited)}</div>
+              <div><small>{t('Ödənilmiş çıxarışlar','Paid withdrawals')}</small>{azn(m.paid)}</div>
+              {Object.entries(m.others).map(([code,v])=><div key={code}><small>{code}</small>{walletAmount(v,code,en)}</div>)}
+              <div><small>{t('Qeydiyyat','Registered')}</small>{new Date(m.created).toLocaleDateString(locale,{timeZone:'Asia/Baku'})}</div>
+              <button className="outline" onClick={()=>go('profiles?user='+m.member)}>{t('Profilə bax','View profile')} <Next/></button>
+            </div>}
+          </div>
+        })}
+        {pages>1&&<div className="pm-bar cb-pages">
+          <button className="outline" disabled={!page||busy} onClick={()=>{setData(null);setOpen(null);setPage(page-1)}}><Back/>{t('Əvvəlki','Previous')}</button>
+          <span>{page+1} / {pages}</span>
+          <button className="outline" disabled={page+1>=pages||busy} onClick={()=>{setData(null);setOpen(null);setPage(page+1)}}>{t('Növbəti','Next')}<Next/></button>
+        </div>}
+      </>}
+    </section>
+  </div>
+}
+
+export function PaymentAdmin(props){
+  if(props.id==='balances')return <CustomerBalances {...props}/>
+  return props.id==='withdrawals'?<ReturnAdmin {...props}/>:<PaymentCatalog {...props}/>}
 function PaymentCatalog({ id, en, go, Dialog }) {
   const pageType = {
     methods: 'manage',

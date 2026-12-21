@@ -60,7 +60,7 @@ async function fits(page, stage) {
         problems.push('Missing manual review label')
     }
     for (const el of document.querySelectorAll(
-      'html,dialog[open],dialog[open]:has(#ox-pay) .drawerHead,#ox-pay,.op-proof,.op-entry,.op-choices,.op-bar,.op-results,.op-foot,.op-money,.ox-chain,.ox-address,.ox-send,.ox-address code,.ox-digits,.ox-bank,.ox-ledger,.ox-row,.ox-receipt,.ox-out-grid,.return-form,.op-top,.op-heading,.pm-admin,.pm-panel,.pm-method,.pm-editor,.pm-record,.pm-transaction,.pm-tg,.pm-preview,.op-ref',
+      'html,dialog[open],dialog[open]:has(#ox-pay) .drawerHead,#ox-pay,.op-proof,.op-entry,.op-choices,.op-bar,.op-results,.op-foot,.op-money,.ox-chain,.ox-address,.ox-send,.ox-address code,.ox-digits,.ox-bank,.ox-ledger,.ox-row,.ox-receipt,.ox-out-grid,.return-form,.op-top,.op-heading,.cb-view,.cb-row,.cb-totals,.cb-search,.cb-tools,.pm-admin,.pm-panel,.pm-method,.pm-editor,.pm-record,.pm-transaction,.pm-tg,.pm-preview,.op-ref',
     )) {
       if (!el.clientWidth) continue
       if (el.scrollWidth > el.clientWidth + 1)
@@ -244,8 +244,39 @@ try {
   await press(p,'.return-form [type=submit]')
   await wait(p,'[data-cancel-return]')
   await wait(p,'.ox-waiting .ox-pulse')
+  await a.goto(l.base+'/admin#/finance')
+  await press(a,'button.primary:has-text("Müştəri balansları")')
+  await wait(a,'.cb-row')
+  const member=(await l.api('balance',l.customer.cookie)).data.memberNo
+  const account=a.locator('[data-balance="'+member+'"]')
+  assert.match(await account.locator('.cb-0').innerText(),/15,00 AZN/)
+  assert.match(await account.locator('.cb-1').innerText(),/50,00 AZN/)
+  await account.click()
+  await wait(a,'.cb-details')
+  assert.match(await a.innerText('.cb-details'),/65,00 AZN/)
+  await photo(a,'balances-wide')
+  await sweep(a,'balances')
+  await size(a,360)
+  await photo(a,'balances-phone')
+  await a.fill('.cb-search input','nobody-matches-here')
+  await wait(a,'.cb-empty button')
+  await a.fill('.cb-search input','#'+member)
+  await wait(a,'.cb-row')
+  assert.equal(await a.locator('.cb-row').count(),1)
+  await a.locator('.cb-filters button').last().click()
+  await wait(a,'.cb-row')
+  await press(a,'.cb-row')
+  await press(a,'.cb-details button')
+  await wait(a,'button.cb-open')
+  await press(a,'button.cb-open')
+  await wait(a,'.cb-row')
+  assert.equal(await a.inputValue('.cb-search input'),member)
+  await size(a,1440)
+  console.log('PASS admin balance lookup, reservations and profile link')
   await press(p,'[data-cancel-return]')
   await wait(p,'.op-cancelled')
+  await press(a,'.cb-view .pm-bar button')
+  await a.waitForFunction(()=>document.querySelector('.cb-row .cb-0')?.innerText.includes('65,00 AZN'))
   console.log('PASS request, minimum, reserve, cancel')
   for (const lang of ['az','en','tr']){
     await size(p,360)
@@ -294,7 +325,7 @@ try {
   await press(p,'[data-op=pending]')
   await wait(p,'.op-pending')
   console.log('PASS USDT')
-  await a.reload()
+  await a.goto(l.base+'/admin#/transactions')
   await wait(a,'[data-request]')
   await press(a,'[data-request]')
   await a.getByRole('button',{name:'Təsdiqlə',exact:true}).click()

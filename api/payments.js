@@ -6,7 +6,7 @@ const requests = require('./_payments/requests')
 
 const returns = require('./_payments/returns')
 const adminActions = new Set([
-  'returnQueue','returnDecision','bindSource',
+  'adminBalances','returnQueue','returnDecision','bindSource',
   'manage', 'recipient', 'recipientDraft', 'depositLimits',
   'wallet',
   'save',
@@ -47,6 +47,8 @@ module.exports = async (req, res) => {
         case 'catalog':
         case 'manage':
           return reply(await catalog(pool, user, admin))
+        case 'adminBalances':
+          return reply(await require('./_payments/balances').adminBalances(pool,req.query))
         case 'balance':
           return reply(await returns.balance(pool,user))
         case 'returnQueue':
