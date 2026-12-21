@@ -6,10 +6,11 @@ const { parse, id } = require('./catalog')
 
 async function balance(pool,user){
  const {rows}=await pool.query(`SELECT COALESCE(sum(available),0)::text cents,
+ (SELECT usd_balance_cents::text FROM ox_login_users WHERE id=$1) AS "usdCents",
  COALESCE((SELECT jsonb_object_agg(currency,minor::text) FROM ox_currency_balances WHERE uid=$1),'{}'::jsonb) AS balances,
  COALESCE(sum(reserved),0)::text reserved, COALESCE(sum(paid),0)::text paid
  FROM ox_azn_available WHERE uid=$1`,[user.id])
- return {currency:'AZN',...rows[0]}
+ return {currency:'AZN',memberNo:String(user.member_no),...rows[0]}
 }
 async function list(pool,user,query){
  const page=parse(z.coerce.number().int().min(0).max(100000),query.page||0)

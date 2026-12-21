@@ -47,10 +47,7 @@ const checkout = (() => {
       const data = await api('catalog')
       if (seq !== generation) return
       state.data = data
-      if(data.signed)refreshWallet().then(()=>{
-        const amount=root?.querySelector('.op-funds strong')
-        if(amount && state.data===data)amount.textContent=selectedBalance()
-      })
+      if(data.signed)refreshWallet()
       if (state.currency === 'USD') state.tab = 'crypto'
       if (state.view === 'history') return historyPage(0)
       list()
@@ -78,6 +75,10 @@ const checkout = (() => {
     dialog.scrollTop = 0
     if (focus) root.querySelector(focus)?.focus({ preventScroll: true })
   }
+  document.addEventListener('oxinvo:balances',()=>{
+    const amount=root?.querySelector('.op-funds strong')
+    if(amount && state?.data?.signed)amount.textContent=selectedBalance()
+  })
   function selectedBalance(){
     return state.currency === 'USD' ? usdLabel() : aznAmount
   }
@@ -241,7 +242,7 @@ const checkout = (() => {
     state.record = r
     const done = final(r.status),
       good = r.status === 'approved'
-    if(good && r.credited)refreshAZN()
+    if(good && r.credited)refreshWallet()
     const title = r.status === 'created' ? w.confirmTitle : w[r.status]
     const content =
       r.status === 'created'
@@ -452,7 +453,7 @@ async function mountReturns(page=0) {
   root.querySelectorAll('button,input,select').forEach(el=>el.disabled=true)
   try{
    await post(action,params)
-   refreshAZN()
+   refreshWallet()
    if(active())mountReturns()
   }catch(e){
    if(!active())return

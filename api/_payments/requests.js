@@ -45,7 +45,7 @@ async function create(member, b) {
         input.method,
       ])
     ).rows[0]
-    if (!m) fail('disabled', 409)
+    if (!m || m.kind !== 'card' || m.asset !== 'AZN') fail('disabled', 409)
     if (input.cents < m.minimum) fail('minimum', 422)
     const n = (
       await c.query(

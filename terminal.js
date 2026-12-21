@@ -187,7 +187,7 @@ function usdLabel(){
  const cents=oxMember?.balanceUsdCents
  return Number.isSafeInteger(cents) ? usd(cents/100) : '—'
 }
-let aznAmount='—',aznSeq=0,otherBalances=null,accountCode='AZN'
+let aznAmount='—',otherBalances=null,accountCode='AZN'
 const walletCodes='AZN USD EUR TRY GBP RUB GEL AED CAD CHF JPY AUD CNY SAR KZT UAH INR SEK NOK NZD PLN SGD DKK KRW BYN CZK HKD HUF ILS KGS KWD MDL PKR QAR RON RSD TMT UZS'.split(' ')
 const walletFlags={AZN:'az',USD:'us',EUR:'eu',TRY:'tr',GBP:'gb',RUB:'ru',CAD:'ca',CHF:'ch',JPY:'jp',AUD:'au',SAR:'sa',INR:'in',SEK:'se',NOK:'no',NZD:'nz',SGD:'sg'}
 const azCurrencyNames={
@@ -260,20 +260,6 @@ currencyBox.onkeydown=e=>{
  const next=list.indexOf(e.target)+(e.key==='ArrowDown'?1:-1)
  ;(list[next]||coinSearch).focus()
 }
-async function refreshAZN(){
- if(!oxMember)return
- const seq=++aznSeq
- try{
-  const res=await fetch('/api/payments?action=balance',{cache:'no-store'})
-  if(!res.ok)throw Error()
-  const data=await res.json()
-  if(seq!==aznSeq)return
-  if(data.currency!=='AZN'||!/^\d+$/.test(data.cents)||!Number.isSafeInteger(Number(data.cents)))throw Error()
-  otherBalances=data.balances??null
-  aznAmount=OX.num(Number(data.cents)/100,2)+' ₼'
- }catch{if(seq!==aznSeq)return;otherBalances=null;aznAmount='—'}
- renderWallet()
-}
 function renderWallet(){
  const real=walletMode!=='demo',azn=accountCode==='AZN'
  const available=usd(engine.available(book))
@@ -305,22 +291,38 @@ function renderWallet(){
  document.body.classList.toggle('view-real',real)
 }
 async function refreshWallet(){
- if (!walletReady || !oxMember) return
- const aznReady=refreshAZN()
+ if(!walletReady || !oxMember)return
  const request=++walletRefresh
+ const validMinor=v=>typeof v==='string' && /^\d+$/.test(v) && Number.isSafeInteger(Number(v))
  try{
-  const r=await fetch('/api/auth',{cache:'no-store'})
-  if(!r.ok) throw Error()
-  const {user}=await r.json()
+  const res=await fetch('/api/payments?action=balance',{cache:'no-store',signal:AbortSignal.timeout(10000)})
   if(request!==walletRefresh)return
-  if(!user || user.id!==oxMember.id){location.reload();return}
-  oxMember.balanceUsdCents=user.balanceUsdCents
+  if(res.status===401){
+   const auth=await fetch('/api/auth',{cache:'no-store',signal:AbortSignal.timeout(8000)})
+   if(auth.ok){
+    const {user}=await auth.json()
+    if(request===walletRefresh && user?.id!==oxMember.id){location.reload();return}
+   }
+   throw Error()
+  }
+  if(!res.ok)throw Error()
+  const data=await res.json()
+  if(request!==walletRefresh)return
+  if(data.memberNo && data.memberNo!==String(oxMember.memberNo)){location.reload();return}
+  if(!data.memberNo || data.currency!=='AZN'|| !validMinor(data.cents) || !validMinor(data.usdCents) ||
+    !data.balances || typeof data.balances!=='object' || Array.isArray(data.balances) ||
+    !Object.values(data.balances).every(validMinor))throw Error()
+  otherBalances=data.balances
+  oxMember.balanceUsdCents=Number(data.usdCents)
+  aznAmount=OX.num(Number(data.cents)/100,2)+' ₼'
  }catch{
   if(request!==walletRefresh)return
+  otherBalances=null
   delete oxMember.balanceUsdCents
+  aznAmount='—'
  }
- await aznReady
  renderWallet()
+ document.dispatchEvent(new Event('oxinvo:balances'))
 }
 document.addEventListener('visibilitychange',()=>{
  if(!document.hidden&&walletMode!=='demo')refreshWallet()
@@ -351,7 +353,7 @@ realEntry.onclick=()=>switchWallet('real')
 $('#fundAZN').onclick=()=>{
  if(walletMode==='real' && accountCode==='AZN' && oxMember)openPanel('deposit')
 }
-setInterval(()=>{if(walletMode==='real'&&!document.hidden)refreshAZN()},15000)
+setInterval(()=>{if(!document.hidden && (walletMode==='real'||!accounts.hidden||document.querySelector('.op-funds')))refreshWallet()},15000)
 document.addEventListener('click', (e) => {
   if (!e.target.closest('.account')) accountMenu(false)
 })
@@ -611,7 +613,7 @@ document.addEventListener('keydown', (e) => {
     walletMode=last.mode==='real'?'real':'demo'
    }
   }
-  refreshAZN()
+  refreshWallet()
   renderWallet()
   if(!user)return
   pref.avatar=savedAvatar=read('avatar.'+user.id,'initial')

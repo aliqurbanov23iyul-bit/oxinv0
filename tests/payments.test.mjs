@@ -31,6 +31,18 @@ test('AZN transfer requests', async t=>{
  })
  process.env.OX_RECEIVING_CARD='4242424242424242'
  process.env.OX_RECEIVING_NAME='TEST RECIPIENT'
+ await t.test('wallet network and account isolation',async()=>{
+   const rev=(await api('manage',a)).data.revision
+   const wallet={asset:'USDT',address:'T'+'a'.repeat(33),network:'ERC20',visible:true,revision:rev,memo:''}
+   assert.equal((await post('wallet',a,wallet)).status,422)
+   const fake={method:initialCatalog.methods[0].id,cents:1000,key:crypto.randomUUID(),revision:rev}
+   assert.equal((await post('create',u,{...fake,network:'TRC20',txid:'test'})).status,422)
+   const id=(await pool.query("UPDATE ox_azn_methods SET asset='USD' WHERE id=$1 RETURNING id",[fake.method])).rows[0].id
+   try{
+     assert.equal((await post('create',u,fake)).status,409)
+   }finally{await pool.query("UPDATE ox_azn_methods SET asset='AZN' WHERE id=$1",[id])}
+   assert.equal((await api('balance',u)).data.cents,'0')
+ })
  const c=await cat()
  assert.equal(c.methods.length,1)
  const method=c.methods[0].id
@@ -42,7 +54,11 @@ test('AZN transfer requests', async t=>{
  assert.equal(await azn(),0)
  assert.equal((await api('balance','')).status,401)
  await pool.query("INSERT INTO ox_currency_balances(uid,currency,minor) SELECT id,'EUR',1234 FROM ox_login_users WHERE email='test@example.invalid'")
- assert.deepEqual((await api('balance',u)).data.balances,{EUR:'1234'})
+ const snapshot=(await api('balance',u)).data
+ assert.deepEqual(snapshot.balances,{EUR:'1234'})
+ assert.equal(snapshot.usdCents,'0')
+ assert.equal(snapshot.cents,'0')
+ assert.match(snapshot.memberNo,/^\d{8}$/)
  const before=await balance()
  const key=crypto.randomUUID(),r=await create(key),id=r.data.id
  assert.equal(r.status,200)
@@ -50,6 +66,7 @@ test('AZN transfer requests', async t=>{
  process.env.OX_RECEIVING_NAME='CHANGED'
  assert.equal((await api('request',u,{id})).data.identifier,undefined)
  process.env.OX_RECEIVING_NAME='TEST RECIPIENT'
+
  assert.equal((await create(key)).data.id,id)
  assert.equal((await create(undefined,499)).status,422)
  assert.equal((await api('manage',u)).status,401)
