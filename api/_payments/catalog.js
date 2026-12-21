@@ -44,7 +44,7 @@ const schema = z
     ]),
     enabled: z.boolean(),
     recommended: z.boolean(),
-    minimum: z.int().min(500).max(100000000),
+    minimum: z.int().min(1).max(100000000),
   })
   .refine((m) => (m.kind === 'crypto' ? networks[m.asset]?.includes(m.network) : m.network === ''))
 const parse = (schema, value) => {
@@ -57,7 +57,7 @@ async function catalog(pool, user, admin) {
   // A single statement keeps ordering and the optimistic revision in the same snapshot.
   const data = (
     await pool.query(
-      `SELECT revision,receiving_card,
+      `SELECT revision,receiving_card,usdt_minimum AS "usdtMinimum",
  COALESCE((SELECT jsonb_agg(w) FROM ox_wallet_directory w WHERE visible OR $1),'[]') AS wallets,
  COALESCE((SELECT jsonb_agg(m ORDER BY position,id) FROM ox_azn_methods m WHERE enabled OR $1),'[]') AS methods,
  COALESCE((SELECT jsonb_agg(method) FROM ox_azn_favorites WHERE uid=$2),'[]') AS favorites
@@ -66,15 +66,34 @@ async function catalog(pool, user, admin) {
     )
   ).rows[0]
   data.wallets = require('./wallets').present(data.wallets,networks,admin)
-  const target = require('./recipient').read(data.receiving_card)
+  const directory = require('./recipient')
+  const cards = directory.list(data.receiving_card)
+  const target = cards.find(c=>c.enabled)
   delete data.receiving_card
   const funding=require('./funding')
   data.usdt = data.wallets.filter(m=>m.asset==='USDT' && funding.networks.includes(m.network) && m.accepting).map(m=>m.network)
   data.configured = !!target
   if(admin && target) data.last4 = target.number.slice(-4)
-  if (admin) Object.assign(data, { networks, logos })
+  if (admin) Object.assign(data, { networks, logos, cardLimit:directory.limit, cards:cards.map(({number,enabled})=>({last4:number.slice(-4),enabled})) })
   else data.signed = Boolean(user)
   return data
+}
+async function limits(body){
+  const input=parse(z.strictObject({
+    action:z.literal('depositLimits'),revision,usdtMinimum:z.int().min(1).max(99999999),
+    methods:z.array(z.strictObject({id,minimum:z.int().min(1).max(100000000)})).max(500)
+  }),body)
+  if(new Set(input.methods.map(m=>m.id)).size!==input.methods.length)fail('invalid',422)
+  await transaction(async c=>{
+    const update=await c.query('UPDATE ox_azn_config SET usdt_minimum=$1, revision=revision+1 WHERE revision=$2',[input.usdtMinimum,input.revision])
+    if(!update.rowCount)fail('stale',409)
+    const result=await c.query(`UPDATE ox_azn_methods m SET minimum=p.minimum
+      FROM jsonb_to_recordset($1::jsonb) AS p(id uuid,minimum integer)
+      WHERE m.id=p.id AND m.kind='card' AND m.asset='AZN'`,[JSON.stringify(input.methods)])
+    if(result.rowCount!==input.methods.length)fail('invalid',422)
+    await c.query("INSERT INTO ox_azn_events(actor,event,detail) VALUES('admin','catalog.limits',$1)",
+      [{...input,revision:input.revision+1}])
+  })
 }
 async function storeLogo(c, value) {
   if (!value.startsWith('data:')) {
@@ -169,4 +188,4 @@ async function favorite(pool, user, b) {
   else await pool.query('DELETE FROM ox_azn_favorites WHERE uid=$1 AND method=$2', [user.id, method])
   return { ok: true }
 }
-module.exports = { networks, catalog, change, favorite, fields, id, parse, logos }
+module.exports = { limits, networks, catalog, change, favorite, fields, id, parse, logos }

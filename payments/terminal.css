@@ -242,3 +242,62 @@ dialog:has(.op-scope) #details{padding:0}
 }
 @media(prefers-reduced-motion:reduce){dialog:has(.op-scope),dialog:has(.op-scope) *,dialog:has(.op-scope) *::after{animation:none!important;transition:none!important}}
 .reduced dialog:has(.op-scope),.reduced dialog:has(.op-scope) *,.reduced dialog:has(.op-scope) *::after{animation:none!important;transition:none!important}
+
+/* Short menus keep methods in view, with search and filters available on demand. */
+.ox-pick{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.ox-pick button{display:none;width:42px;height:42px;border-radius:14px;background:#ffffff0b;place-items:center;color:#bce2d1}
+.ox-simple .ox-pick button{display:grid}
+.ox-simple:not(.ox-show-tools) :is(.op-rail,.op-filters){display:none}
+.ox-simple:not(.ox-show-tools) .op-results{grid-template-columns:1fr;gap:11px}
+.ox-simple.ox-show-tools .ox-pick button{background:#173b2b;color:var(--op-green)}
+.ox-net-chip{display:inline-block;vertical-align:2px;font-size:11px;letter-spacing:.02em;font-weight:650;color:#aeefdd;background:#21423a;padding:3px 7px;border-radius:6px;margin-left:4px}
+.ox-chain{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:center;padding:0 var(--g) var(--g);gap:var(--g);animation:ox-arrive .28s ease-out}
+.ox-address{background:radial-gradient(ellipse at 0% -20%,#24695280,transparent 65%),linear-gradient(130deg,#102824,#151c1d 85%);border:1px solid #8dedbc35;border-radius:22px;padding:21px;display:grid;justify-items:center;gap:12px;min-width:0;container-type:inline-size}
+.ox-chain-head,.ox-addr-actions{width:100%;display:flex;gap:12px;align-items:center}
+.ox-chain-head .op-logo{width:42px;flex:none}
+.ox-chain-head>div{display:grid}
+.ox-chain-head strong{font-size:17px;line-height:1.3}
+.ox-chain-head .ox-network{margin-left:auto;text-align:right}
+.ox-network strong{color:#8df8ca}
+.ox-net-note{padding:9px 4px;width:100%;border-radius:11px;text-align:center;color:#f2d397;background:#f5bd5612;font-size:12px;line-height:1.4}
+.ox-address>.op-qr{width:166px;border-radius:14px}
+.ox-address>span{font-size:12px;color:#bcd3cd}
+.ox-address code{user-select:all;display:grid;text-align:center;color:#e8f6f2;letter-spacing:.035em;font:540 clamp(12px,5.6cqi,17px)/1.48 ui-monospace,monospace;margin-top:-7px}
+.ox-address code b{color:#87ffd0}
+.ox-addr-actions button{display:flex;align-items:center;justify-content:center;gap:8px;padding:10px;font-size:14px;min-height:46px;font-weight:600;border-radius:13px;border:1px solid #72ffba40;color:#a1ffcf;background:#153f32}
+.ox-addr-actions svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.ox-addr-actions [data-op=copy]{flex:1}
+.ox-addr-actions button:is(:hover,.ox-copied){background:#23563f}
+.ox-addr-actions [data-op=qr]{display:none;color:#f1fff9;background:#ffffff0a}
+.ox-send{min-width:0}
+.ox-usdt-total{display:grid;gap:4px;margin-bottom:15px}
+.ox-usdt-total strong{font-size:32px;letter-spacing:-.04em}
+.ox-usdt-total span{color:#8aebbd}
+#details .ox-send .ox-hash{margin:22px 0 18px}
+#details .ox-send #ox-txid{width:100%;min-width:0;min-height:48px;padding-inline:13px;font:14px monospace;background:#090d0e}
+#details .ox-send #ox-txid:focus{border-color:#78e8ab;outline:none}
+#details .ox-send #ox-txid[aria-invalid=true]{border-color:#e18b7e}
+#ox-pay{container-name:paydesk}
+@container paydesk (max-width:690px){
+ .ox-chain{grid-template-columns:minmax(0,1fr);gap:14px}
+ .ox-address{gap:10px;padding:14px;border-radius:18px}
+ .ox-chain-head .op-logo{width:34px}
+ .ox-chain-head strong{font-size:15px}
+ .ox-addr-actions [data-op=qr]{display:flex}
+ .ox-address:not(.ox-expanded) .op-qr{display:none}
+ .ox-address.ox-expanded .op-qr{animation:ox-arrive .25s ease-out;scroll-margin-top:75px}
+ .ox-addr-actions [aria-expanded=true]{border-color:#9dffc4;color:#9dffc4}
+ .ox-usdt-total{display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap;margin-bottom:8px}
+ .ox-usdt-total small{flex-basis:100%}
+ .ox-usdt-total strong{font-size:23px}
+ .ox-usdt-total span{margin-left:auto;font-size:14px}
+ #details .ox-send .ox-hash{margin:12px 0}
+ #details .ox-send #ox-txid{font-size:16px}
+ #ox-pay .op-funds{display:grid;gap:8px;padding:14px 16px}
+ #ox-pay .op-funds>div:first-child{display:flex;align-items:center;justify-content:space-between;gap:8px}
+ #ox-pay .op-funds strong{font-size:21px}
+ #ox-pay .op-funds>div+div{font-size:12px}
+ #ox-pay .op-grid{padding-top:10px}
+ #ox-pay .op-entry [data-usdt],#ox-pay .op-entry [data-select]{padding:13px}
+ #details .ox-pick h3{font-size:18px}
+}

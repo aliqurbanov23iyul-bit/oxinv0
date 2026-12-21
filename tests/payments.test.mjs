@@ -183,4 +183,59 @@ test('AZN transfer requests', async t=>{
  assert.equal((await paid(source,'e'.repeat(64))).status,200)
  assert.equal((await api('balance',u)).data.cents,String(baseline+100))
 })
+ await t.test('Four cards, per-customer assignment, retries, limits and pauses',async()=>{
+   const customer=(await l.signup('rotation@example.invalid')).cookie
+   const customer2=(await l.signup('separate@example.invalid')).cookie
+   const numbers=['4242424242424242','4000000000000002','5555555555554444','4111111111111111']
+   const manage=async()=> (await api('manage',a)).data
+   const method=initialCatalog.methods[0].id
+   const edit=async(op,fields)=>post('recipient',a,{revision:(await manage()).revision,op,...fields})
+   const add=number=>edit('add',{number,name:'ROTATION OWNER'})
+   assert.equal((await add(numbers[0])).status,200)
+   assert.equal((await add(numbers[0])).status,409)
+   for(const number of numbers.slice(1))assert.equal((await add(number)).status,200)
+   assert.equal((await add(numbers[1])).status,422)
+   const directory=await manage()
+   assert.equal(directory.cards.length,4)
+   assert.equal((await cat()).cards,undefined)
+   for(const data of [directory,await cat(),(await api('audit',a)).data]){
+     assert(!JSON.stringify(data).includes('ROTATION OWNER'))
+     for(const number of numbers)assert(!JSON.stringify(data).includes(number))
+   }
+   const limits=async(minimum,usdtMinimum,actor=a)=>post('depositLimits',actor,{revision:(await manage()).revision,methods:[{id:method,minimum}],usdtMinimum})
+   assert.equal((await limits(125,1000,customer)).status,401)
+   assert.equal((await limits(0,1000)).status,422)
+   assert.equal((await limits(125,1000)).status,200)
+   const issue=async(cookie=customer,cents=125,key=crypto.randomUUID(),id=method)=>post('create',cookie,{key,method:id,cents,revision:(await cat()).revision})
+   assert.equal((await issue(customer,124)).status,422)
+   const key=crypto.randomUUID()
+   const first=(await issue(customer,125,key)).data
+   assert.equal(first.identifier,numbers[0])
+   assert.equal((await issue(customer,125,key)).data.id,first.id)
+   assert.equal((await issue(customer2)).data.identifier,numbers[0])
+   assert.equal((await issue(customer,588,undefined,'ERC20')).status,422)
+   const cryptoReq=(await issue(customer,589,undefined,'ERC20')).data
+   assert(cryptoReq.qr.startsWith('data:image/png;base64,'))
+   const pair=await Promise.all([issue(),issue()])
+   assert.deepEqual(pair.map(r=>r.data.identifier).sort(),numbers.slice(1,3).sort())
+   assert.equal((await issue()).data.identifier,numbers[3])
+   assert.equal((await issue()).data.identifier,numbers[0])
+   assert.equal((await api('request',customer,{id:first.id})).data.identifier,numbers[0])
+   assert.equal((await api('inspect',a,{id:first.id})).data.receivingLast4,'4242')
+   assert.equal((await edit('pause',{slot:1})).status,200)
+   assert.equal((await issue()).data.identifier,numbers[2])
+   const paused=pair.find(x=>x.data.identifier===numbers[1]).data
+   assert.equal((await api('request',customer,{id:paused.id})).data.identifier,undefined)
+   const send=id=>post('update',customer,{id,status:'pending'})
+   assert.equal((await send(paused.id)).status,409)
+   assert.equal((await limits(2500,2500)).status,200)
+   assert.equal((await issue(customer,2499)).status,422)
+   assert.equal((await send(first.id)).status,200)
+   assert.equal((await decide(first.id,'LOWAMOUNT')).status,200)
+   assert.equal((await api('balance',customer)).data.cents,'125')
+   assert.equal((await post('withdraw',customer,{credit:first.id,cents:125,key:crypto.randomUUID()})).status,422)
+   assert.equal((await edit('resume',{slot:1})).status,200)
+   assert.equal((await edit('up',{slot:1})).data.cards[0].last4,'0002')
+   assert.equal((await edit('remove',{slot:0})).data.cards.length,3)
+ })
 })

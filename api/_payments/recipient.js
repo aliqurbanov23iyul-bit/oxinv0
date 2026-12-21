@@ -26,16 +26,54 @@ function validate(n='',s=''){
  const sum=[...number].reduce((r,x,i)=>r+(i%2?+x:x*2-(x>4?9:0)),0)
  return sum%10?null:{number,name}
 }
+const limit=4
+function list(value){
+ const stored=read(value)
+ // Older configurations hold a single encrypted card or use the environment fallback.
+ return !stored?[]:stored.cards || [{...stored,enabled:true}]
+}
+function active(value){return list(value).filter(card=>card.enabled)}
+const revision=z.int().positive(), slot=z.int().min(0).max(limit-1)
+const common={action:z.literal('recipient'),revision}
+const fields={number:z.string().max(32),name:z.string().max(90)}
+const schema=z.union([
+ z.strictObject({...common,op:z.literal('add'),...fields}),
+ z.strictObject({...common,op:z.literal('replace'),slot,...fields}),
+ z.strictObject({...common,op:z.enum(['pause','resume','remove','up','down']),slot}),
+ z.strictObject({...common,enabled:z.boolean(),...fields}),
+])
 async function save(body){
- const parsed=z.strictObject({action:z.literal('recipient'),revision:z.int().positive(),enabled:z.boolean(),number:z.string().max(32),name:z.string().max(90)}).safeParse(body)
+ const parsed=schema.safeParse(body)
  if(!parsed.success)fail('invalid',422)
- const {revision,enabled,number,name}=parsed.data
- const target=validate(number,name)
- if(enabled&&!target)fail('badCard',422)
+ const b=parsed.data
  await transaction(async c=>{
-  const result=await c.query('UPDATE ox_azn_config SET receiving_card=$1,revision=revision+1 WHERE revision=$2',[enabled?seal(target):'off',revision])
-  if(!result.rowCount)fail('stale',409)
-  await c.query("INSERT INTO ox_azn_events(actor,event,detail) VALUES('admin','recipient.change',$1)",[{revision:revision+1,enabled,last4:enabled?target.number.slice(-4):null}])
+  const cfg=(await c.query('SELECT receiving_card FROM ox_azn_config WHERE revision=$1 FOR UPDATE',[b.revision])).rows[0]
+  if(!cfg)fail('stale',409)
+  const cards=list(cfg.receiving_card)
+  // An older admin page cannot accidentally overwrite the whole directory.
+  if(!b.op && cards.length>1)fail('stale',409)
+  const op=b.op || (b.enabled?(cards.length?'replace':'add'):'remove')
+  const i=op==='add'?cards.length:(b.slot??0)
+  if(op!=='add'&&!cards[i])fail('stale',409)
+  const previous=cards[i]?.number.slice(-4)
+  let target=cards[i],position=i
+  if(op==='add'||op==='replace'){
+   if(i>=limit)fail('cardLimit',422)
+   const card=validate(b.number,b.name)
+   if(!card)fail('badCard',422)
+   if(cards.some((v,k)=>k!==i&&v.number===card.number))fail('sameCard',409)
+   target=cards[i]={...card,enabled:cards[i]?.enabled??true}
+  }else if(op==='remove')cards.splice(i,1)
+  else if(op==='pause'||op==='resume')target.enabled=op==='resume'
+  else{
+   position=i+(op==='up'?-1:1)
+   if(!cards[position])fail('invalid',422)
+   cards[i]=cards[position]
+   cards[position]=target
+  }
+  await c.query('UPDATE ox_azn_config SET receiving_card=$1,revision=revision+1 WHERE revision=$2',[cards.length?seal({cards}):'off',b.revision])
+  await c.query("INSERT INTO ox_azn_events(actor,event,detail) VALUES('admin','recipient.change',$1)",
+    [{revision:b.revision+1,op,previous,position:position+1,enabled:op!=='remove'&&target.enabled,last4:target.number.slice(-4)}])
  })
 }
-module.exports={save,read}
+module.exports={save,list,active,limit}

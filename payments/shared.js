@@ -63,8 +63,14 @@
     prev: 'Geri|Geri|Back',
     confirm: 'Köçürməni etdim|Transferi yaptım|I completed the transfer',
     confirmTitle: 'Bank tətbiqindən köçürün|Banka uygulamasından gönderin|Transfer using your banking app',
+    sameNet:'Yalnız bu şəbəkə ilə göndərin|Yalnızca bu ağı kullanın|Send only on this network',
+    cryptoAddress:'Qəbul ünvanı|Alıcı adresi|Deposit address',
+    copyAddress:'Ünvanı kopyala|Adresi kopyala|Copy address',
+    hashTitle:'Köçürmədən sonra TXID-ni daxil edin|Transferden sonra TXID girin|Enter the TXID after sending',
+    sendAmount:'Göndəriləcək məbləğ|Gönderilecek tutar|Amount to send',
+    oneTime:'Hər sorğuda kart dəyişə bilər. Yalnız burada göstərilən nömrəyə köçürün.|Kart her talepte değişebilir. Yalnızca burada gösterilen numaraya gönderin.|The card may change for each request. Use only the number shown here.',
     cardOnly: 'Bank tətbiqində alıcının adını yoxlayın.|Banka uygulamasında alıcının adını kontrol edin.|Check the recipient’s name in your banking app.',
-    qr: 'Sorğunun QR kodu|İstek QR kodu|Request QR code',
+    qr: 'Ünvanın QR kodu|Adresin QR kodu|Address QR code',
     identifier: 'Alıcının kartı|Alıcı kartı|Recipient card',
     copy: 'Kopyala|Kopyala|Copy',
     copied: 'Kopyalandı|Kopyalandı|Copied',
@@ -132,6 +138,7 @@
       (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
     )
   const money = (c) => (c / 100).toFixed(2).replace(/\.00$/, '') + ' AZN'
+  const tokenMin = aznCents => (Math.ceil(aznCents*10/17)/100).toFixed(2)
   const cents = (v) => (/^\d{1,7}([.,]\d{1,2})?$/.test(v) ? Math.round(Number(v.replace(',', '.')) * 100) : 0)
   function logo(m) {
     const network = networkIcon[m.network]
@@ -157,16 +164,31 @@
     </div>`
   }
   function confirmation(m, w, lang, r) {
-    if(m.asset==='USDT' && r.identifier) return `<div class="op-proof"><section>${artwork(m,w,lang,r)}<p>${w.selfOnly}</p><p>${w.fixedRate}</p></section>
-    <section><strong>${(m.units/100).toFixed(2)} USDT · ${text(m.network)}</strong><small>${money(r.cents)}</small>
-    <div class="op-ref"><code dir="ltr">${text(r.identifier)}</code><button data-op="copy">${w.copy}</button></div>
-    <label class="ox-hash">TXID<input id="ox-txid" autocomplete="off" spellcheck="false" required aria-describedby="ox-tx-help" placeholder="Transaction hash"><small id="ox-tx-help" aria-live="polite"></small></label>
-    <div class="op-ctas"><button class="op-main" data-op="pending" disabled>${w.confirm}</button><button class="op-link" data-op="cancelled">${w.cancel}</button></div></section></div>`
+    if(m.asset==='USDT' && r.identifier) {
+      const address=r.identifier, half=Math.ceil(address.length/2)
+      const image=r.qr?.startsWith('data:image/png;base64,')?r.qr:null
+      return `<div class="ox-chain">
+        <section class="ox-address">
+          <div class="ox-chain-head">${logo(m)}<div><strong>USDT</strong><small>Tether</small></div>
+            <div class="ox-network"><strong>${text(m.network)}</strong><small>${text(networkName[m.network])}</small></div></div>
+          <div class="ox-net-note">${w.sameNet} · <b>${text(m.network)}</b></div>
+          ${image?`<div class="op-qr" id="ox-address-qr"><img src="${text(image)}" alt="${w.qr}"></div>`:''}
+          <span>${w.cryptoAddress}</span>
+          <code dir="ltr"><span><b>${text(address.slice(0,6))}</b>${text(address.slice(6,half))}</span><span>${text(address.slice(half,-6))}<b>${text(address.slice(-6))}</b></span></code>
+          <div class="ox-addr-actions"><button data-op="copy" data-label="${w.copyAddress}"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M15 5V4q0-2-3-2H5q-3 0-3 3v7q0 3 3 3"/></svg><span aria-live="polite">${w.copyAddress}</span></button>
+          ${image?`<button data-op="qr" aria-controls="ox-address-qr" aria-label="${w.qr}" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM21 13v4m-7 4h4m3-2v3"/></svg> QR</button>`:''}</div>
+        </section>
+        <section class="ox-send"><div class="ox-usdt-total"><small>${w.sendAmount}</small><strong>${(m.units/100).toFixed(2)} USDT</strong><span>≈ ${money(r.cents)}</span></div>
+         <p>${w.selfOnly}</p>
+         <label class="ox-hash">${w.hashTitle}<input id="ox-txid" dir="ltr" autocomplete="off" autocapitalize="off" spellcheck="false" required aria-describedby="ox-tx-help" placeholder="TXID"><small id="ox-tx-help" aria-live="polite"></small></label>
+         <div class="op-ctas"><button class="op-main" data-op="pending" disabled>${w.confirm}</button><button class="op-link" data-op="cancelled">${w.cancel}</button></div>
+        </section></div>`
+    }
     if(m.kind !== 'card' || m.asset !== 'AZN' || !r.identifier) return `<p role="status">${w.offline}</p>`
     return `<div class="op-proof ox-confirm"><section>${receivingCard(r.identifier,w)}</section>
       <section><div class="op-name">${logo(m)}<div><strong>${text(m.title[lang])}</strong><small>${text(m.description[lang])}</small></div></div>
       <div class="op-total"><small>${w.amount}</small><strong>${money(r.cents)}</strong></div>
-      <p class="ox-verify">${w.cardOnly}</p>
+      <p class="ox-verify">${w.oneTime} ${w.cardOnly}</p>
       <div class="op-ctas"><button class="op-main" data-op="pending">${w.confirm}</button><button class="op-link" data-op="cancelled">${w.cancel}</button></div></section></div>`
   }
   async function api(action, params = {}, post = false) {
@@ -197,6 +219,7 @@
     text,
     money,
     cents,
+    tokenMin,
     logo,
     artwork,
     confirmation,

@@ -114,7 +114,7 @@ const checkout = (() => {
      .map((k) => tab(k, (k === 'saved' ? icon('star') : '') + w[k], state.tab === k))
      .join('')}</div>
     </div>
-   <div class="op-results"><h3>${w.pick}</h3>
+   <div class="op-results"><div class="ox-pick"><h3>${w.pick}</h3><button data-op="filters" aria-label="${w.search}" aria-expanded="false">${icon('search')}</button></div>
    <div class="op-filters"><label>${icon('search')}<input type="search" value="${esc(q)}" autocomplete="off" id="op-search" placeholder="${w.search}" aria-label="${w.search}"></label>
     <select id="op-sort" aria-label="${w.sort}">${['standard', 'low', 'A–Z'].map((k) => `<option value="${k}" ${sort === k ? 'selected' : ''}>${w[k] || k}</option>`).join('')}</select></div>
     ${error()}<div class="op-matches" aria-live="polite"></div>
@@ -128,6 +128,8 @@ const checkout = (() => {
       sort,
       data: { favorites, methods },
     } = state
+    const simple=methods.length+(state.data.usdt?.length||0)<=5&&!q&&tab==='all'&&sort==='standard'
+    root.querySelector('.op-grid').classList.toggle('ox-simple',simple)
     let rows = methods.filter((m) => {
       if(state.currency !== 'AZN' || m.kind !== 'card' || m.asset !== 'AZN') return false
       const included =
@@ -164,7 +166,7 @@ const checkout = (() => {
     ${state.data.configured ? '' : `<small>${oxLabel('Qəbul rekvizitləri hələ təyin edilməyib','Alıcı bilgileri henüz tanımlanmadı','Recipient details are not set yet')}</small>`}</span></button>
     <button class="op-star" aria-label="${esc((saved ? w.unstar : w.star) + ' · ' + m.title[lang] + ' ' + m.network)}" aria-pressed="${saved}" data-star="${m.id}">${icon('star')}</button></div>`
           })
-          .join('') + wallets.map(m=>`<div class="op-entry"><button data-usdt="${esc(m.network)}">${logo(m)}<span class="op-meta"><strong>USDT · ${esc(m.network)}</strong><small>${w.fixedRate}</small><span>${w.min} · 2.95 USDT</span></span>${icon('right')}</button></div>`).join('')
+          .join('') + wallets.map(m=>`<div class="op-entry"><button data-usdt="${esc(m.network)}">${logo(m)}<span class="op-meta"><strong>USDT <b class="ox-net-chip">${esc(m.network)}</b></strong><small>${esc(networkName[m.network])}</small><span>${w.min} · ${OXPay.tokenMin(state.data.usdtMinimum)} USDT</span></span>${icon('right')}</button></div>`).join('')
       : `<div class="op-empty">${tab==='card'&&!methods.length?w.offline:''}${tab === 'card'&&!methods.length?'':tab === 'saved' && !favorites.length ? w.noStars : w.empty}<button class="op-link" data-op="all">${state.currency==="USD"?w.crypto:w.all}</button></div>`
     target.scrollTop = 0
   }
@@ -202,12 +204,14 @@ const checkout = (() => {
     generation++
     state.view='amount'
     state.origin='catalog'
-    state.method={id:network,asset:'USDT',minimum:295}
+    const minimum=Math.ceil(state.data.usdtMinimum*10/17)
+    const units=Math.max(3000,minimum)
+    state.method={id:network,asset:'USDT',minimum}
     state.key=crypto.randomUUID()
     surface(top('USDT · '+esc(network))+`<div class="op-proof"><section>
       <div class="op-art"><img width="50" src="/assets/pay-usdt.svg" alt=""><strong>USDT · ${esc(network)}</strong><span>${w.fixedRate}</span></div><p>${w.selfOnly}</p>
-      </section><section><label class="op-money">${w.amount}<span><input id="op-amount" inputmode="decimal" maxlength="10" autocomplete="off" value="30"><b>USDT</b></span></label>
-      <small id="op-min">${w.min} · 2.95 USDT</small><strong id="ox-equivalent">51 AZN</strong><p>${w.balanceNote}</p>
+      </section><section><label class="op-money">${w.amount}<span><input id="op-amount" inputmode="decimal" maxlength="10" autocomplete="off" value="${units/100}"><b>USDT</b></span></label>
+      <small id="op-min">${w.min} · ${OXPay.tokenMin(state.data.usdtMinimum)} USDT</small><strong id="ox-equivalent">${money(Math.floor((units*17+5)/10))}</strong><p>${w.balanceNote}</p>
       ${error()}${state.data.signed?`<button class="op-main" data-op="create">${w.next}${icon('right')}</button>`:signIn()}</section></div>`,'.op-heading')
   }
   function signIn() {
@@ -312,7 +316,7 @@ const checkout = (() => {
     const done = final(r.status),
       good = r.status === 'approved'
     if(good && r.credited)refreshWallet()
-    const title = r.status==='created'?(!r.identifier?w.disabled:r.method.asset==='USDT'?'USDT · '+r.method.network:w.confirmTitle):
+    const title = r.status==='created'?(!r.identifier?w.disabled:r.method.asset==='USDT'?w.fundLabel+' · USDT':w.confirmTitle):
       good?w.complete:r.status==='pending'?w.waiting:r.status==='under_review'?w.checking:w[r.status]
     const content =
       r.status === 'created'
@@ -331,8 +335,8 @@ const checkout = (() => {
          </section></div>`
     const created=r.status==='created'
     surface(top(created?title:'')+content+
-        `<div class="op-foot"><span>${w.code} · <code>${r.id}</code></span>${created?`<span>${w.timeLeft} <b data-countdown></b></span>`:''}</div>${error()}`,'.op-heading')
-    if(created){clock=setInterval(tick,1000);tick()}
+        `<div class="op-foot"><span>${w.code} · <code>${r.id}</code></span>${created&&r.identifier?`<span>${w.timeLeft} <b data-countdown></b></span>`:''}</div>${error()}`,'.op-heading')
+    if(created && r.identifier){clock=setInterval(tick,1000);tick()}
     root.querySelector('.op-heading').setAttribute('role', 'status')
   }
   async function refresh() {
@@ -391,6 +395,18 @@ const checkout = (() => {
       else btn.insertAdjacentHTML('afterend',`<div class="ox-more"><span>${w.code} · <code>${d.payout}</code></span><button class="op-link" data-pay="withdraw">${w.returnList} →</button></div>`)
       return
     }
+    if(action==='filters'){
+      const opened=root.querySelector('.op-grid').classList.toggle('ox-show-tools')
+      btn.setAttribute('aria-expanded',String(opened))
+      if(opened)root.querySelector('#op-search').focus()
+      return
+    }
+    if(action==='qr'){
+      const opened=btn.closest('.ox-address').classList.toggle('ox-expanded')
+      btn.setAttribute('aria-expanded',String(opened))
+      if(opened)root.querySelector('#ox-address-qr').scrollIntoView({block:'nearest'})
+      return
+    }
     if(d.usdt) return selectToken(d.usdt)
     if(d.kind){state.kind=d.kind;return historyPage(0)}
     if(d.tab==='history')return historyPage(0)
@@ -419,14 +435,26 @@ const checkout = (() => {
     if (action === 'copy') {
       try {
         const token=generation
-        const latest=await api('request',{id:state.record.id})
-        if(token!==generation || state.busy)return
-        if(latest.status!=='created'||!latest.identifier||latest.identifier!==state.record.identifier)return display(latest)
-        await navigator.clipboard.writeText(latest.identifier)
+        async function verified(){
+          const latest=await api('request',{id:state.record.id})
+          if(token!==generation || state.busy)throw Error('closed')
+          if(latest.status!=='created'||!latest.identifier||latest.identifier!==state.record.identifier){
+            display(latest)
+            throw Error('changed')
+          }
+          return latest.identifier
+        }
+        // Start the clipboard write during the tap, and only supply data after verification.
+        if(window.ClipboardItem&&navigator.clipboard?.write){
+          const content=verified().then(v=>new Blob([v],{type:'text/plain'}))
+          content.catch(()=>{})
+          await navigator.clipboard.write([new ClipboardItem({'text/plain':content})])
+        }else await navigator.clipboard.writeText(await verified())
+        if(token!==generation)return
         const label=btn.querySelector('span')||btn
         label.textContent=w.copied
         btn.classList.add('ox-copied')
-        setTimeout(()=>{label.textContent=w.copy;btn.classList.remove('ox-copied')},1800)
+        setTimeout(()=>{label.textContent=btn.dataset.label||w.copy;btn.classList.remove('ox-copied')},1800)
       } catch {
         if(btn.isConnected && root?.querySelector('.op-error'))root.querySelector('.op-error').textContent=w.copyFail
       }

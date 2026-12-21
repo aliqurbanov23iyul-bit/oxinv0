@@ -5,6 +5,22 @@ const { fields, parse, id } = require('./catalog')
 const recipient = require('./recipient')
 const funding=require('./funding')
 const recipientHash = target => require('node:crypto').createHash('sha256').update(target.number+'|'+target.name).digest('hex')
+function assigned(value,hash){
+  return recipient.active(value).find(card=>recipientHash(card)===hash)
+}
+// Called after locking the member and handling retries. Only issued card requests move the cursor.
+async function nextCard(c,uid,value){
+  const cards=recipient.list(value)
+  if(!cards.some(x=>x.enabled))return null
+  const last=(await c.query(`SELECT recipient_hash FROM ox_azn_requests
+    WHERE uid=$1 AND method IS NOT NULL AND snapshot->>'kind'='card'
+    ORDER BY created DESC,id DESC LIMIT 1`,[uid])).rows[0]
+  const previous=last?cards.findIndex(x=>recipientHash(x)===last.recipient_hash):-1
+  for(let step=1;step<=cards.length;step++){
+    const card=cards[(previous+step)%cards.length]
+    if(card.enabled)return card
+  }
+}
 const columns = 'id,member_no::text AS "publicId",snapshot AS method,cents,status,created,expires,changed'
 const active = "('created')"
 async function expire(pool, request = null) {
@@ -30,7 +46,7 @@ async function create(member, b) {
     await c.query('SELECT pg_advisory_xact_lock($1::bigint)', [member.member_no])
     const crypto=funding.networks.includes(input.method)
     const cents=crypto?Math.floor((input.cents*17+5)/10):input.cents
-    if(cents<500||cents>100000000)fail('minimum',422)
+    if(cents<1||cents>100000000)fail('minimum',422)
     const old = (
       await c.query('SELECT id,method,cents,snapshot FROM ox_azn_requests WHERE uid=$1 AND client_key=$2', [
         member.id,
@@ -41,16 +57,17 @@ async function create(member, b) {
       if ((crypto?old.snapshot.network!==input.method||old.snapshot.units!==input.cents:old.method!==input.method)||old.cents!==cents) fail('conflict', 409)
       return old.id
     }
-    const cfg=(await c.query('SELECT receiving_card FROM ox_azn_config WHERE revision=$1 FOR SHARE',[input.revision])).rows[0]
+    const cfg=(await c.query('SELECT receiving_card,usdt_minimum FROM ox_azn_config WHERE revision=$1 FOR SHARE',[input.revision])).rows[0]
     if(!cfg)fail('stale',409)
     let m,target
     if(crypto){
+      if(input.cents*17<cfg.usdt_minimum*10)fail('minimum',422)
       const row=(await c.query("SELECT address FROM ox_wallet_directory WHERE asset='USDT' AND network=$1 AND visible AND accepting FOR SHARE",[input.method])).rows[0]
       if(!row||!funding.valid(input.method,row.address))fail('disabled',409)
       m={id:null,kind:'crypto',asset:'USDT',network:input.method,units:input.cents,address:row.address,rate:170,logo:'usdt',title:{az:'Tether',en:'Tether',tr:'Tether'}}
       target={number:row.address,name:input.method}
     }else{
-      target=recipient.read(cfg.receiving_card)
+      target=await nextCard(c,member.id,cfg.receiving_card)
       m=(await c.query('SELECT '+fields+' FROM ox_azn_methods WHERE id=$1 AND enabled FOR SHARE',[input.method])).rows[0]
       if(!target||!m||m.kind!=='card'||m.asset!=='AZN')fail('disabled',409)
       if(cents<m.minimum)fail('minimum',422)
@@ -64,8 +81,8 @@ async function create(member, b) {
     if (n >= 12) fail('rate', 429)
     return (
       await c.query(
-        'INSERT INTO ox_azn_requests(uid,member_no,method,snapshot,cents,client_key,recipient_hash) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id',
-        [member.id, member.member_no, m.id, m, cents, input.key,recipientHash(target)],
+        'INSERT INTO ox_azn_requests(uid,member_no,method,snapshot,cents,client_key,recipient_hash,created,receiving_last4) VALUES($1,$2,$3,$4,$5,$6,$7,clock_timestamp(),$8) RETURNING id',
+        [member.id, member.member_no, m.id, m, cents, input.key,recipientHash(target),crypto?null:target.number.slice(-4)],
       )
     ).rows[0].id
   })
@@ -101,16 +118,17 @@ async function move(pool, actor, request, status, member = null, input = {}) {
       txid=funding.tx(input.txid)
     }
     if (status === 'pending' && !crypto) {
+      const cfg=(await c.query('SELECT receiving_card FROM ox_azn_config FOR SHARE')).rows[0]
       const m = (
         await c.query(
-          `SELECT r.recipient_hash,m.enabled,(to_jsonb(m)-'position'-'recommended'=r.snapshot-'position'-'recommended') AS unchanged
+          `SELECT r.recipient_hash,m.enabled,(to_jsonb(m)-'position'-'recommended'-'minimum'=r.snapshot-'position'-'recommended'-'minimum') AS unchanged
     FROM ox_azn_requests r JOIN ox_azn_methods m ON m.id=r.method WHERE r.id=$1 AND r.uid=$2 FOR SHARE OF m`,
           [request, member.id],
         )
       ).rows[0]
       if (!m) fail('missing', 404)
-      const target=recipient.read((await c.query('SELECT receiving_card FROM ox_azn_config FOR SHARE')).rows[0].receiving_card)
-      if (!target || recipientHash(target)!==m.recipient_hash || !m.enabled || !m.unchanged) fail('disabled', 409)
+      const target=assigned(cfg.receiving_card,m.recipient_hash)
+      if (!target || !m.enabled || !m.unchanged) fail('disabled', 409)
     }
     // PostgreSQL rechecks this predicate after waiting on another decision.
     const result = await c.query(
@@ -126,20 +144,26 @@ async function detail(pool, request, member) {
   await expire(pool, request)
   const row = (
     await pool.query(
-      `SELECT ${columns},recipient_hash,
+      `SELECT ${columns},recipient_hash,receiving_last4 AS "receivingLast4",
       CASE WHEN r.method IS NULL THEN EXISTS(SELECT 1 FROM ox_wallet_directory WHERE visible AND accepting AND asset='USDT' AND network=r.snapshot->>'network' AND address=r.snapshot->>'address')
-      ELSE EXISTS(SELECT 1 FROM ox_azn_methods m WHERE m.id=r.method AND m.enabled AND to_jsonb(m)-'position'-'recommended'=r.snapshot-'position'-'recommended') END AS usable,payment_tx AS "txid",verified_source AS "origin",(SELECT COALESCE(sum(available),0)::text FROM ox_azn_available c WHERE c.uid=r.uid) AS "balanceAznCents",EXISTS(SELECT 1 FROM ox_azn_credits WHERE request=r.id) AS credited,(SELECT jsonb_agg(jsonb_build_object('status',event,'at',at,'actor',actor) ORDER BY seq)
+      ELSE EXISTS(SELECT 1 FROM ox_azn_methods m WHERE m.id=r.method AND m.enabled AND to_jsonb(m)-'position'-'recommended'-'minimum'=r.snapshot-'position'-'recommended'-'minimum') END AS usable,payment_tx AS "txid",verified_source AS "origin",(SELECT COALESCE(sum(available),0)::text FROM ox_azn_available c WHERE c.uid=r.uid) AS "balanceAznCents",EXISTS(SELECT 1 FROM ox_azn_credits WHERE request=r.id) AS credited,(SELECT jsonb_agg(jsonb_build_object('status',event,'at',at,'actor',actor) ORDER BY seq)
   FROM ox_azn_events WHERE request=r.id) AS events FROM ox_azn_requests r WHERE id=$1 AND ($2::uuid IS NULL OR uid=$2)`,
       [request, member?.id || null],
     )
   ).rows[0]
   if (!row) fail('missing', 404)
   if (member && row.status==='created') {
-    const target=row.method.asset==='USDT'?{number:row.method.address,name:row.method.network}:recipient.read((await pool.query('SELECT receiving_card FROM ox_azn_config')).rows[0].receiving_card)
-    if(row.usable && target && recipientHash(target)===row.recipient_hash){row.identifier=target.number}
+    const target=row.method.asset==='USDT'?{number:row.method.address,name:row.method.network}:assigned((await pool.query('SELECT receiving_card FROM ox_azn_config')).rows[0].receiving_card,row.recipient_hash)
+    if(row.usable && target && recipientHash(target)===row.recipient_hash){
+      row.identifier=target.number
+      if(row.method.asset==='USDT'){
+        // Render the exact receiving address locally. No external QR service.
+        row.qr=await require('qrcode').toDataURL(target.number,{margin:4,scale:6,errorCorrectionLevel:'M'})
+      }
+    }
   }
   delete row.usable
-  if(member){delete row.origin; delete row.method.address}
+  if(member){delete row.receivingLast4; delete row.origin; delete row.method.address}
   delete row.recipient_hash
   return row
 }

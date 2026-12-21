@@ -7,7 +7,7 @@ const requests = require('./_payments/requests')
 const returns = require('./_payments/returns')
 const adminActions = new Set([
   'returnQueue','returnDecision','bindSource',
-  'manage', 'recipient',
+  'manage', 'recipient', 'depositLimits',
   'wallet',
   'save',
   'reorder',
@@ -87,6 +87,9 @@ module.exports = async (req, res) => {
       case 'cancelReturn':
       case 'returnDecision':
         return reply(await returns.move(admin?null:user,b))
+      case 'depositLimits':
+        await require('./_payments/catalog').limits(b)
+        return reply(await catalog(pool,user,true))
       case 'recipient':
         await require('./_payments/recipient').save(b)
         return reply(await catalog(pool,user,true))

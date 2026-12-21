@@ -1,6 +1,12 @@
 import { b as React, I as Search, az as Refresh, Z as Next, _ as Back } from '../admin-v1/vendor-6f7zx9Bj.js'
 const { useState, useEffect, useRef } = React
 const copy = {
+  deck:'Qəbul kartları|Alıcı kartları|Receiving cards',
+  removeCard:'Sil|Sil|Remove',
+  limitTitle:'Minimum depozit|Minimum yatırma|Minimum deposit',
+  limitError:'Müsbət məbləğ yazın. Vergüldən sonra ən çox iki rəqəm ola bilər.|En fazla iki ondalık basamaklı pozitif bir tutar girin.|Enter a positive amount with up to two decimal places.',
+  sameCard:'Bu kart artıq siyahıdadır.|Bu kart zaten listede.|This card is already listed.',
+  cardLimit:'Ən çox 4 kart əlavə edə bilərsiniz.|En fazla 4 kart ekleyebilirsiniz.|You can add up to 4 cards.',
   methods: 'Ödəniş üsulları|Ödeme yöntemleri|Payment methods',
   records: 'Sorğular|İstekler|Requests',
   audit: 'Dəyişikliklər|Değişiklikler|Change log',
@@ -167,13 +173,15 @@ function Editor({ initial, w, lang, save, data, preview, busy }) {
   function prepared() {
     const current = draft({ ...m, minimum: OXPay.cents(amount) })
     if (
-      current.minimum < 500 ||
-      current.minimum > 100000000 ||
       !current.title.az ||
       !current.description.az ||
       !/^[A-Z0-9_-]{1,20}$/.test(current.asset)
     ) {
-      N(w.invalid + ' · ' + w.min + ' 5 AZN')
+      N(w.invalid+' · '+(!current.title.az?w.titleLabel:!current.description.az?w.desc:w.codeLabel))
+      return
+    }
+    if(current.minimum<1||current.minimum>100000000){
+      N(w.limitError)
       return
     }
     N('')
@@ -356,6 +364,7 @@ function Record({ r, w, lang, decide, busy }) {
       <h2>{OXPay.money(r.cents)}</h2>
       <small>{w.code}</small>
       <code>{r.id}</code>
+      {r.receivingLast4&&<strong>{w.deck} · •••• {r.receivingLast4}</strong>}
       {coin && <div className="stack"><strong>{(r.method.units/100).toFixed(2)} USDT · {r.method.network}</strong><small>{w.fixedRate} · {t('Qəbul ünvanı','Alıcı adresi','Receiving address')}</small><code>{r.method.address}</code><small>TXID</small><code>{r.txid}</code></div>}
       {r.origin&&<code>{r.origin}</code>}
       {r.credited&&!r.origin&&!coin&&<div className="stack">
@@ -591,7 +600,7 @@ function PaymentCatalog({ id, en, go, Dialog }) {
                   network: '',
                   enabled: false,
                   recommended: false,
-                  minimum: 500,
+                  minimum: data.methods.find(m=>m.kind==='card')?.minimum ?? 500,
                   logo: 'card',
                   title: blanks(),
                   description: blanks(),
@@ -605,7 +614,7 @@ function PaymentCatalog({ id, en, go, Dialog }) {
       </div>
       <div className="pm-summary">
         <span>{view==="manage"?w.card:w.mode}</span>
-        {view==='manage' && data ? (data.configured ? '•••• '+data.last4 : w.offline) : w.safe}
+        {view==='manage' && data ? (data.configured ? data.cards.filter(c=>c.enabled).length+' / '+data.cardLimit+' · '+w.visible : w.offline) : w.safe}
         {view === 'manage' && data && (
           <small>
             {list.filter((m) => m.enabled).length} / {list.length} {w.active}　·　
@@ -621,6 +630,7 @@ function PaymentCatalog({ id, en, go, Dialog }) {
       )}
       {!data && !err && <div className="panel pad">{w.loading}</div>}
       {view==='manage' && data && <ReceivingCard key={data.revision} {...{data,pick,busy,run,w}}/>}
+      {view==='manage' && data && <DepositLimits key={'min'+data.revision} {...{lang,data,pick,busy,run,w}}/>}
       {view==='manage' && data?.wallets && <WalletDirectory {...{data,pick,busy,run,w}}/>}
       {['manage', 'records'].includes(view) && (
         <div className="panel pm-panel">
@@ -771,7 +781,9 @@ function PaymentCatalog({ id, en, go, Dialog }) {
           {data.map((row) => (
             <div className="pm-log" key={row.seq}>
               <div>
-                {row.event === 'telegram.settings'
+                {row.event==='recipient.change' ? w.deck+' · '+(row.detail.op||'')+' · •••• '+(row.detail.last4||'—')
+                  : row.event==='catalog.limits'? w.limitTitle+' · USDT '+OXPay.money(row.detail.usdtMinimum)+' '+row.detail.methods.map(m=>OXPay.money(m.minimum)).join(' / ')
+                  : row.event === 'telegram.settings'
                   ? 'Telegram · ' + w[row.detail.enabled ? 'visible' : 'hidden']
                   : row.event === 'catalog.reorder'
                     ? w.order
@@ -830,27 +842,67 @@ function PaymentCatalog({ id, en, go, Dialog }) {
   )
 }
 
+function DepositLimits({lang,data,pick:t,busy,run,w}){
+ const cards=data.methods.filter(m=>m.kind==='card'&&m.asset==='AZN')
+ const fields=[...cards.map(m=>({key:m.id,label:m.title[lang]||m.title.az,amount:m.minimum})),
+   {key:'usdt',label:t('USDT · bütün şəbəkələr','USDT · tüm ağlar','USDT · all networks'),amount:data.usdtMinimum}]
+ const [values,V]=useState(()=>Object.fromEntries(fields.map(f=>[f.key,String(f.amount/100)])))
+ const changed=fields.filter(f=>OXPay.cents(values[f.key])!==f.amount)
+ const invalid=changed.some(f=>OXPay.cents(values[f.key])<1||OXPay.cents(values[f.key])>(f.key==='usdt'?99999999:100000000))
+ const submit=e=>{
+  e.preventDefault()
+  if(busy||invalid||!changed.length)return
+  run('depositLimits',{revision:data.revision,usdtMinimum:OXPay.cents(values.usdt),
+    methods:changed.filter(f=>f.key!=='usdt').map(f=>({id:f.key,minimum:OXPay.cents(values[f.key])}))})
+ }
+ return <form className="panel pad stack pm-limits" onSubmit={submit}>
+   <div className="pm-bar"><h2>{w.limitTitle}</h2><small>{t('Yalnız yeni sorğulara tətbiq olunur','Yalnızca yeni taleplere uygulanır','Applies to new requests only')}</small></div>
+   <div className="pm-limit-grid">{fields.map(f=><label key={f.key}>{f.label}
+    <span><input name={'limit-'+f.key} inputMode="decimal" maxLength={10} required value={values[f.key]} onChange={e=>V({...values,[f.key]:e.target.value})}/>AZN</span>
+   </label>)}</div>
+   <div className="pm-flex">{invalid?<span role="alert" className="pm-alert">{w.limitError}</span>:<small>{w.fixedRate} · {w.min} {OXPay.tokenMin(OXPay.cents(values.usdt))} USDT</small>}
+    <button className="primary" disabled={busy||!changed.length||invalid}>{w.save}</button></div>
+ </form>
+}
+
 function ReceivingCard({data,pick:t,busy,run,w}){
- const [editing,set]=useState(!data.configured)
+ const cards=data.cards
+ const [editing,set]=useState(cards.length?null:-1)
  const [check,confirm]=useState(false)
+ const replace=t('Kartı dəyiş','Kartı değiştir','Replace card')
+ const add=t('Kart əlavə et','Kart ekle','Add card')
+ const warn=t('Bu kartla açılmış, hələ ödənilməmiş sorğular dayandırılacaq. Davam edilsin?','Bu kart için henüz ödenmemiş talepler durdurulacak. Devam edilsin mi?','Unpaid requests using this card will be blocked. Continue?')
  function save(e){
   e.preventDefault()
-  if(busy||!check)return
+  if(busy||!check||(editing>=0&&!window.confirm(warn)))return
   const values=new FormData(e.currentTarget)
-  run('recipient',{enabled:true,revision:data.revision,number:values.get('number'),name:values.get('owner')})
+  run('recipient',{...(editing===-1?{op:'add'}:{op:'replace',slot:editing}),revision:data.revision,number:values.get('number'),name:values.get('owner')})
  }
- return <section className="panel pad stack wallet-dir">
-  <div className="pm-bar"><h2>{t('Qəbul kartı','Alıcı kartı','Receiving card')} · AZN</h2>
-  {data.configured && <b className="green">•••• {data.last4}</b>}</div>
-  {editing?<form autoComplete="off" className="stack wallet-form" onSubmit={save}>
-    <label>{t('Kart nömrəsi','Kart numarası','Card number')}<input name="number" type="password" required inputMode="numeric" autoComplete="new-password" minLength={16} maxLength={19} placeholder="•••• •••• •••• ••••" onChange={()=>confirm(false)}/></label>
+ function change(op,slot){
+  if(busy)return
+  if((op==='pause'||op==='remove')&&!window.confirm('•••• '+cards[slot].last4+' · '+(op==='remove'?w.removeCard+'? ':'')+warn))return
+  run('recipient',{op,slot,revision:data.revision})
+ }
+ return <section className="panel pad stack wallet-dir pm-deck">
+  <div className="pm-bar"><h2>{w.deck} · {cards.length}/{data.cardLimit}</h2>
+   {editing===null&&cards.length<data.cardLimit&&<button className="primary" disabled={busy} data-add-card onClick={()=>set(-1)}>＋ {add}</button>}</div>
+  <p>{t('Hər müştəriyə yeni depozit sorğusunda növbəti aktiv kart göstərilir. Son kartdan sonra sıra yenidən başlayır.','Her müşteriye yeni yatırma talebinde sıradaki etkin kart gösterilir. Son karttan sonra sıra başa döner.','Each customer gets the next active card on a new deposit request. The list repeats after the last card.')}</p>
+  {editing===null?cards.map((card,i)=><div key={i} className="pm-card-row" data-slot={i}>
+    <div className="pm-card-chip"><span>{i+1}</span><strong>•••• {card.last4}</strong><b className={card.enabled?'green':''}>{card.enabled?w.visible:w.hidden}</b></div>
+    <div className="pm-flex">
+     {cards.length>1&&<><button className="outline" aria-label={w.up} disabled={busy||!i} onClick={()=>change('up',i)}>↑</button>
+     <button className="outline" aria-label={w.down} disabled={busy||i===cards.length-1} onClick={()=>change('down',i)}>↓</button></>}
+     <button className="outline" data-replace disabled={busy} onClick={()=>set(i)}>{replace}</button>
+     <button className="outline" disabled={busy} onClick={()=>change(card.enabled?'pause':'resume',i)}>{card.enabled?t('Dayandır','Durdur','Pause'):t('Aktiv et','Etkinleştir','Resume')}</button>
+     <button className="outline" disabled={busy} onClick={()=>change('remove',i)}>{w.removeCard}</button>
+    </div>
+  </div>):<form autoComplete="off" className="stack wallet-form" onSubmit={save}>
+    <strong>{editing===-1?add:replace+' · •••• '+cards[editing].last4}</strong>
+    <label>{w.bankLabel}<input name="number" type="password" required inputMode="numeric" autoComplete="new-password" minLength={16} maxLength={19} placeholder="•••• •••• •••• ••••" onChange={()=>confirm(false)}/></label>
     <label>{t('Alıcının bankda görünən adı','Bankadaki alıcı adı','Recipient name as shown by bank')}<input name="owner" required autoComplete="off" maxLength={90} onChange={()=>confirm(false)}/></label>
     <label className="row"><input type="checkbox" checked={check} onChange={e=>confirm(e.target.checked)}/>{t('Müştərilərə yalnız kart nömrəsi göstəriləcək. Təsdiqləyirəm.','Müşterilere yalnızca kart numarasının gösterilmesini onaylıyorum.','I confirm that only the card number will be displayed to customers.')}</label>
-    <div className="pm-flex"><button type="submit" disabled={!check||busy} className="primary">{w.save}</button>{data.configured&&<button type="button" className="outline" onClick={()=>{set(false);confirm(false)}}>{w.close}</button>}</div>
-  </form>:<div className="pm-flex">
-   <button className="primary" onClick={()=>set(true)}>{t('Kartı dəyiş','Kartı değiştir','Replace card')}</button>
-   <button className="outline" disabled={busy} onClick={()=>{if(window.confirm(t('Kartla yeni depozitlər dayandırılsın?','Kartla yeni yatırımlar kapatılsın mı?','Pause new card deposits?')))run('recipient',{enabled:false,number:'',name:'',revision:data.revision})}}>{t('Dayandır','Durdur','Pause')}</button>
-  </div>}
+    <div className="pm-flex"><button type="submit" disabled={!check||busy} className="primary">{w.save}</button><button type="button" className="outline" onClick={()=>{set(null);confirm(false)}}>{w.close}</button></div>
+  </form>}
  </section>
 }
 
