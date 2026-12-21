@@ -10,6 +10,16 @@
     fixedRate:'1 USDT = 1,70 AZN|1 USDT = 1,70 AZN|1 USDT = 1.70 AZN',
     fundLabel:'Depozit|Para yatır|Deposit',
     selfOnly:'Yalnız özünüzə məxsus, geri ödəniş ala bilən şəxsi cüzdandan istifadə edin. Birja hesabından göndərməyin. Şəbəkəni yoxlayın.|Yalnızca size ait, iade alabilen kişisel cüzdanı kullanın. Borsadan göndermeyin. Ağı kontrol edin.|Only use your own wallet that can receive a return. Do not send from an exchange. Check the network.',
+    allActivity:'Hamısı|Tümü|All',
+    waiting:'Ödəniş gözlənilir|Ödeme bekleniyor|Awaiting payment',
+    checking:'Ödəniş yoxlanılır|Ödeme kontrol ediliyor|Checking payment',
+    complete:'Ödəniş təsdiqləndi|Ödeme onaylandı|Payment approved',
+    timeLeft:'Qalan vaxt|Kalan süre|Time left',
+    outDone:'Çıxarış tamamlandı|Çekim tamamlandı|Withdrawal paid',
+    outPending:'Çıxarış gözləyir|Çekim bekleniyor|Withdrawal pending',
+    returnMethod:'İlkin hesab|Kaynak hesap|Original account',
+    recent:'Son əməliyyatlar|Son işlemler|Recent activity',
+    bankLabel:'Kart nömrəsi|Kart numarası|Card number',
     title: 'Ödənişlər|Ödemeler|Payments',
     withdraw: 'Çıxarış|Çekim|Withdraw',
     available: 'Mövcud balans|Kullanılabilir bakiye|Available',
@@ -129,21 +139,35 @@
   }
   function artwork(m, w, lang, record) {
     const title = text(m.title[lang])
-    if (m.kind === 'card') return `<div class="op-art">${logo(m)}<strong>${text(record?.recipient || title)}</strong><span>AZN</span></div>`
+    if (m.kind === 'card') return `<div class="op-art">${logo(m)}<strong>${text(title)}</strong><span>AZN</span></div>`
     return `<div class="op-art">${logo(m)}<strong>${title}</strong><span>${text(m.kind === 'crypto' ? m.asset + ' · ' + m.network : w.wallet)}</span></div>`
+  }
+  function receivingCard(number, w) {
+    const groups=number.replace(/\s/g,'').match(/.{1,4}/g)||[]
+    return `<div class="ox-bank">
+       <svg class="ox-silk" viewBox="0 0 440 270" preserveAspectRatio="none" aria-hidden="true">
+       ${Array.from({length:41},(_,i)=>`<path d="M ${-85+i*4} 290 C ${220+i*2} ${230-i*5} ${280+i*4} ${345-i*6} ${350+i*4} -32" />`).join('')}
+       </svg>
+       <div class="ox-brand"><img src="/assets/wordmark.webp" alt="OXINVO"><b>AZN</b></div>
+       <div class="ox-hardware" aria-hidden="true"><svg viewBox="0 0 48 36"><rect x="1" y="1" width="46" height="34" rx="7" /><path d="M1 12H15L20 6H28L33 12H47M1 24H15L20 30H28L33 24H47M15 12V24M33 12V24M24 1V6M24 30V35M1 18H15M33 18H47"/></svg>
+       <svg viewBox="0 0 24 24"><path d="M4 9q2 3 0 6m4-9q4 6 0 12m4-14q6 8 0 16m4-18q8 10 0 20"/></svg></div>
+       <div class="ox-cardfoot"><span>${w.bankLabel}</span>
+       <button type="button" data-op="copy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" height="13" width="13" rx="3"/><path d="M15 5V4q0-2-3-2H5q-3 0-3 3v7q0 3 3 3"/></svg><span aria-live="polite">${w.copy}</span></button></div>
+       <div class="ox-digits" dir="ltr">${groups.map(v=>`<span>${text(v)}</span>`).join(' ')}</div>
+    </div>`
   }
   function confirmation(m, w, lang, r) {
     if(m.asset==='USDT' && r.identifier) return `<div class="op-proof"><section>${artwork(m,w,lang,r)}<p>${w.selfOnly}</p><p>${w.fixedRate}</p></section>
     <section><strong>${(m.units/100).toFixed(2)} USDT · ${text(m.network)}</strong><small>${money(r.cents)}</small>
     <div class="op-ref"><code dir="ltr">${text(r.identifier)}</code><button data-op="copy">${w.copy}</button></div>
-    <label class="ox-hash">TXID<input id="ox-txid" autocomplete="off" spellcheck="false" required maxlength="66" placeholder="Transaction hash"></label>
-    <div class="op-ctas"><button class="op-main" data-op="pending">${w.confirm}</button><button class="op-link" data-op="cancelled">${w.cancel}</button></div></section></div>`
+    <label class="ox-hash">TXID<input id="ox-txid" autocomplete="off" spellcheck="false" required aria-describedby="ox-tx-help" placeholder="Transaction hash"><small id="ox-tx-help" aria-live="polite"></small></label>
+    <div class="op-ctas"><button class="op-main" data-op="pending" disabled>${w.confirm}</button><button class="op-link" data-op="cancelled">${w.cancel}</button></div></section></div>`
     if(m.kind !== 'card' || m.asset !== 'AZN' || !r.identifier) return `<p role="status">${w.offline}</p>`
-    return `<div class="op-proof"><section>${artwork(m, w, lang, r)}<p>${w.cardOnly}</p></section>
-   <section><div class="op-name">${logo(m)}<div><strong>${text(m.title[lang])}</strong><small>${text(m.kind === 'crypto' ? m.asset + ' · ' + m.network : m.description[lang])}</small></div></div>
-   <div class="op-total"><small>${w.amount}</small><strong>${money(r.cents)}</strong></div>
-   ${r.identifier ? `<small>${w.identifier}</small><div class="op-ref"><code>${text(r.identifier)}</code><button type="button" data-op="copy">${w.copy}</button></div>` : ''}
-   <div class="op-ctas"><button class="op-main" data-op="pending">${w.confirm}</button><button class="op-link" data-op="cancelled">${w.cancel}</button></div></section></div>`
+    return `<div class="op-proof ox-confirm"><section>${receivingCard(r.identifier,w)}</section>
+      <section><div class="op-name">${logo(m)}<div><strong>${text(m.title[lang])}</strong><small>${text(m.description[lang])}</small></div></div>
+      <div class="op-total"><small>${w.amount}</small><strong>${money(r.cents)}</strong></div>
+      <p class="ox-verify">${w.cardOnly}</p>
+      <div class="op-ctas"><button class="op-main" data-op="pending">${w.confirm}</button><button class="op-link" data-op="cancelled">${w.cancel}</button></div></section></div>`
   }
   async function api(action, params = {}, post = false) {
     const response = await fetch(

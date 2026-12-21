@@ -372,3 +372,32 @@
 .op-ref code {
   flex: 1;
 }
+
+/* Receiving card; the admin preview uses the same layout with masked digits. */
+.ox-bank{
+  isolation:isolate;position:relative;width:100%;max-width:460px;aspect-ratio:1.66;
+  display:flex;flex-direction:column;align-items:stretch;justify-content:space-between;
+  padding:6%;overflow:hidden;border-radius:20px;container-type:inline-size;
+  border:1px solid #97ffca4d;box-shadow:0 24px 40px -21px #000d,inset 0 1px 0 #fff2;
+  color:#fff;text-align:left;
+  background:radial-gradient(100% 100% at 101% 15%,#56f6ab63,transparent 63%),radial-gradient(85% 100% at 4% 109%,#12ae754d,transparent 78%),linear-gradient(122deg,#173e38,#061e20 52%,#116147);
+}
+.ox-bank::after{position:absolute;inset:0;content:"";background:linear-gradient(110deg,transparent 34%,#ffffff15 50%,transparent 66%);pointer-events:none;background-size:350% 100%;background-position:0% 0;animation:ox-glint 1.55s ease-out}
+.ox-bank::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(0deg,#00130e7a,transparent 65%)}
+.ox-silk{position:absolute;top:0;left:0;width:100%;height:100%;z-index:-1;fill:none;stroke:#92ffcc;stroke-width:.72;opacity:.36;mask-image:linear-gradient(30deg,transparent 25%,black 92%)}
+.ox-brand,.ox-cardfoot,.ox-hardware,.ox-digits{display:flex;align-items:center;justify-content:space-between}
+.ox-brand img{width:33%;height:auto;filter:brightness(0) invert(1)}
+.ox-brand b{border:1px solid #ffffff44;background:#0928214a;font:650 3.3cqi/1 Inter,sans-serif;letter-spacing:.09em;border-radius:100px;padding:1.7% 3.6%}
+.ox-hardware{justify-content:flex-start;gap:3%;margin-top:auto;margin-bottom:6%}
+.ox-hardware svg:first-child{width:13%;fill:#edcd89;stroke:#7c612f;stroke-width:1.1}
+.ox-hardware svg:first-child path{fill:none}
+.ox-hardware svg+svg,.ox-cardfoot svg{width:7.5%;fill:none;stroke:#f2fff8;stroke-width:1.7;stroke-linecap:round}
+.ox-cardfoot{min-height:36px;margin-bottom:1%}
+.ox-cardfoot>span{color:#d2ece1;font-size:clamp(10px,3.4cqi,14px);font-weight:500;letter-spacing:.02em}
+.ox-cardfoot [data-op=copy]{display:flex;align-items:center;gap:6px;background:#041c1677;border:1px solid #ffffff35;padding:6px 11px;border-radius:100px;color:white;font-size:clamp(11px,3.35cqi,14px);min-height:33px;transition:background .2s}
+.ox-cardfoot [data-op=copy]:is(:hover,.ox-copied){background:#11694e}
+.ox-cardfoot svg{width:15px;height:15px}
+.ox-digits{user-select:all;font:550 6.38cqi/1.18 ui-monospace,Consolas,monospace;font-variant-numeric:tabular-nums;letter-spacing:.045em;text-shadow:0 2px 4px #00180c66;white-space:nowrap}
+.op-proof.ox-confirm section:first-child{padding:0;background:none;border:none;min-height:0}
+.ox-confirm .ox-verify{padding:0 0 16px}
+@keyframes ox-glint{from{background-position:100% 0}to{background-position:0% 0}}

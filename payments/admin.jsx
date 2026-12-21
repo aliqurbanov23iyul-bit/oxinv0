@@ -845,7 +845,7 @@ function ReceivingCard({data,pick:t,busy,run,w}){
   {editing?<form autoComplete="off" className="stack wallet-form" onSubmit={save}>
     <label>{t('Kart nömrəsi','Kart numarası','Card number')}<input name="number" type="password" required inputMode="numeric" autoComplete="new-password" minLength={16} maxLength={19} placeholder="•••• •••• •••• ••••" onChange={()=>confirm(false)}/></label>
     <label>{t('Alıcının bankda görünən adı','Bankadaki alıcı adı','Recipient name as shown by bank')}<input name="owner" required autoComplete="off" maxLength={90} onChange={()=>confirm(false)}/></label>
-    <label className="row"><input type="checkbox" checked={check} onChange={e=>confirm(e.target.checked)}/>{t('Bu kartın və adın müştərilərə göstərilməsini təsdiqləyirəm.','Bu kartın ve adın müşterilere gösterilmesini onaylıyorum.','I confirm this card and name may be shown to customers.')}</label>
+    <label className="row"><input type="checkbox" checked={check} onChange={e=>confirm(e.target.checked)}/>{t('Müştərilərə yalnız kart nömrəsi göstəriləcək. Təsdiqləyirəm.','Müşterilere yalnızca kart numarasının gösterilmesini onaylıyorum.','I confirm that only the card number will be displayed to customers.')}</label>
     <div className="pm-flex"><button type="submit" disabled={!check||busy} className="primary">{w.save}</button>{data.configured&&<button type="button" className="outline" onClick={()=>{set(false);confirm(false)}}>{w.close}</button>}</div>
   </form>:<div className="pm-flex">
    <button className="primary" onClick={()=>set(true)}>{t('Kartı dəyiş','Kartı değiştir','Replace card')}</button>

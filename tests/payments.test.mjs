@@ -136,6 +136,13 @@ test('AZN transfer requests', async t=>{
  const create=async(method,cents)=>post('create',u,{method,cents,revision:await rev(),key:crypto.randomUUID()})
  const old=(await create(ready.data.methods[0].id,5000)).data
  assert.equal(old.identifier,card.number)
+ assert.equal(Object.hasOwn(old,'recipient'),false)
+ assert.equal(JSON.stringify(old).includes(card.name),false)
+ const onlyDeposits=await api('statement',u,{kind:'deposit'})
+ assert(onlyDeposits.data.items.length && onlyDeposits.data.items.every(x=>x.kind==='deposit'))
+ const onlyReturns=await api('statement',u,{kind:'return'})
+ assert(onlyReturns.data.items.length && onlyReturns.data.items.every(x=>x.kind==='return'))
+ assert.equal((await api('statement',u,{kind:'invalid'})).status,422)
  assert(!JSON.stringify(await api('audit',a)).includes(card.number))
  assert.equal((await post('recipient',a,card)).status,409)
  await post('recipient',a,{...card,number:'4000000000000002',revision:await rev()})

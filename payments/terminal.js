@@ -1,4 +1,21 @@
 'use strict'
+function payHeading(w) {
+  $('#drawerTitle').innerHTML=`<img src="/assets/mark.svg" alt="OXINVO">${w.title}<span data-environment="manual">${w.mode}</span>`
+}
+function payNav(w,page) {
+  return `<div class="op-bar"><div class="op-nav">${[['deposit',w.fundLabel],['withdraw',w.withdraw],['history',w.history]].map(([key,label])=>
+    `<button type="button" data-pay="${key}" aria-pressed="${page===key}">${icon(key)}${label}</button>`).join('')}</div></div>`
+}
+function paySymbol(status) {
+  const ok=status==='approved'||status==='paid', waiting=['pending','under_review','created','review'].includes(status)
+  return `<div aria-hidden="true" class="ox-seal ${ok?'ox-ok':waiting?'ox-pulse':'ox-ended'}">
+    ${ok?'<svg viewBox="0 0 64 64"><path d="M16 33l11 11 22-24" pathLength="1"/></svg>':waiting?'<i></i><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="16"/><path d="M24 14v10l7 4"/></svg>':icon(status==='expired'?'clock':'close')}
+  </div>`
+}
+function payStatus(w,s) {
+  return `<span class="op-status op-${s}">${['approved','paid'].includes(s)?paySymbol(s):'<i></i>'}${w[s]}</span>`
+}
+let clearReturnWatch=()=>{}
 const checkout = (() => {
   const { api, post, money, cents, logo, artwork, networkName } = OXPay
   const keys = ['all', 'crypto', 'card']
@@ -9,11 +26,13 @@ const checkout = (() => {
     lang,
     w,
     state,
-    timer,
+    timer,clock,
     generation = 0
-  const tab = (key, label, pressed) => `<button data-tab="${key}" aria-pressed="${pressed}">${label}</button>`
+  const tab = (key, label, pressed) => `<button type="button" data-tab="${key}" aria-pressed="${pressed}">${label}</button>`
   function stop() {
+    clearReturnWatch()
     clearInterval(timer)
+    clearInterval(clock)
     root = null
     generation++
   }
@@ -35,8 +54,7 @@ const checkout = (() => {
     root.addEventListener('click', click)
     root.addEventListener('change', change)
     root.addEventListener('input', input)
-    $('#drawerTitle').innerHTML =
-      `<img src="/assets/mark.svg" alt="OXINVO">${w.title}<span data-environment="manual">${w.mode}</span>`
+    payHeading(w)
     launch()
     timer = setInterval(refresh, 3500)
   }
@@ -66,11 +84,10 @@ const checkout = (() => {
     if (el) el.innerHTML = msg + ' ' + html
     else root.innerHTML = `<div class="op-empty" role="alert">${msg}${html}</div>`
   }
-  function nav(active = false) {
-    return `<div class="op-nav">${tab('catalog', w.fundLabel, !active)}${tab('history', icon('history') + w.history, active)}<button type="button" data-pay="withdraw">${icon("withdraw")}${w.withdraw}</button></div>`
-  }
+  const nav=(history=false)=>payNav(w,history?'history':'deposit')
   const error = () => '<div class="op-error" role="alert"></div>'
   function surface(html, focus) {
+    clearInterval(clock)
     root.innerHTML = html
     dialog.scrollTop = 0
     if (focus) root.querySelector(focus)?.focus({ preventScroll: true })
@@ -87,13 +104,13 @@ const checkout = (() => {
     state.view = 'catalog'
     state.record = null
     const { data, q, sort } = state
-    const usd = state.currency === 'USD'
-    const summary = `<div class="op-bar">${nav()}</div>
-    <div class="op-funds"><span>${oxLabel('Balansı artır','Bakiye yükle','Add funds')} · ${state.currency}</span><strong>${data.signed ? esc(selectedBalance()) : ''}</strong>
-    ${walletMode==='real' && state.currency!==accountCode ? `<small>${oxLabel('Seçilmiş hesab','Seçili hesap','Selected account')} · ${accountCode} — ${oxLabel('Depozit yalnız göstərilən valyutanın balansına əlavə olunur.','Yatırılan tutar sadece belirtilen para biriminin bakiyesine eklenir.','Only the deposit currency balance is credited.')}</small>` : ''}
-    <small>${w.fixedRate} · ${w.minOut}</small></div>`
+
+    const summary = `${nav()}
+      <div class="op-funds">
+      <div><span>${data.signed?w.available:w.fundLabel}</span><strong>${data.signed?esc(selectedBalance()):'AZN'}</strong></div>
+      <div><span>${w.fixedRate}</span><small>${w.minOut}</small></div></div>`
     surface(`${summary}
-   <div class="op-grid"><div class="op-rail"><div class="op-tabs" aria-label="${w.pick}">${(usd ? ['crypto'] : keys.concat('saved'))
+   <div class="op-grid"><div class="op-rail"><div class="op-tabs" aria-label="${w.pick}">${keys.concat('saved')
      .map((k) => tab(k, (k === 'saved' ? icon('star') : '') + w[k], state.tab === k))
      .join('')}</div>
     </div>
@@ -152,7 +169,7 @@ const checkout = (() => {
     target.scrollTop = 0
   }
   function top(title) {
-    return `<div class="op-top"><button class="op-link" data-op="back">${icon('left')}${state.origin === 'history' ? w.history : w.back}</button></div><h3 class="op-heading" tabindex="-1">${title}</h3>`
+    return `<div class="op-top"><button class="op-link" data-op="back">${icon('left')}${state.origin === 'history' ? w.history : w.back}</button></div>` + (title ? `<h3 class="op-heading" tabindex="-1">${title}</h3>` : "")
   }
   function select(id, keep = false) {
     const { methods, signed } = state.data
@@ -197,6 +214,15 @@ const checkout = (() => {
     return `<div class="op-login">${w.login}<a class="op-main" href="${OX.url('index')}?account=login">${w.signIn}</a></div>`
   }
   function input(e) {
+    if (e.target.id === 'ox-txid') {
+      const hash=e.target.value.trim().replace(/^0x/i,'')
+      const valid=/^[a-f0-9]{64}$/i.test(hash)&&!/^0+$/.test(hash)
+      const invalid=!!e.target.value&&!valid
+      e.target.setAttribute('aria-invalid',String(invalid))
+      root.querySelector('#ox-tx-help').textContent=invalid?w.badTx:''
+      root.querySelector('[data-op=pending]').disabled=!valid
+      return
+    }
     if (e.target.id === 'op-search') {
       state.q = e.target.value
       results()
@@ -234,21 +260,50 @@ const checkout = (() => {
       hour: '2-digit',
       minute: '2-digit',
     })
-  const status = (s) => `<span class="op-status op-${s}">${w[s]}</span>`
-  async function historyPage(page) {
-    const seq = ++generation
-    state.page = page
-    state.view = 'history'
-    state.record = null
-    try {
-      const data = state.data.signed ? await api('statement', { page }) : null
-      if (seq !== generation) return
-      surface(`<div class="op-bar">${nav(true)}</div><div class="op-history">
-    ${data ? data.items.map((r) => r.kind==='return' ? `<button data-pay="withdraw"><span class="op-logo">${icon('withdraw')}</span><span><strong>${w.withdraw} · AZN</strong><small>${date(r.created)} · #${r.id.slice(0,8)}</small></span><span>${money(r.cents)}${status(r.status)}</span>${icon('right')}</button>` : `<button data-record="${r.id}">${logo(r.method)}<span><strong>${esc(r.method.title[lang])} ${esc(r.method.network)}</strong><small>${date(r.created)} · #${r.id.slice(0, 8)}</small></span><span>${money(r.cents)}${status(r.status)}</span>${icon('right')}</button>`).join('') || `<div class="op-empty">${w.noHistory}</div>` : signIn()}
-    <div class="op-pages">${page ? `<button class="op-link" data-page="${page - 1}">${w.prev}</button>` : ''}<button class="op-link" data-tab="history">${w.refreshList}</button>${data?.more ? `<button class="op-link" data-page="${page + 1}">${w.more}</button>` : ''}</div></div>${error()}`)
-    } catch (e) {
-      if (seq === generation) failure(e)
-    }
+  function historyRow(r){
+    const outbound=r.kind==='return'
+    const label=outbound?w.withdraw:w.fundLabel
+    const asset=r.method?.asset==='USDT'?'USDT · '+esc(r.method.network):w.card
+    return `<button class="ox-row" ${outbound?'aria-expanded="false" data-payout="'+r.id+'"':'data-record="'+r.id+'"'}>
+      <span class="ox-type ${outbound?'out':''}">${icon(outbound?'withdraw':'deposit')}</span>
+      <span class="ox-event"><strong>${label}</strong><small>${asset}</small></span>
+      <span class="ox-date">${date(r.created)}<small>#${r.id.slice(0,8)}</small></span>
+      ${payStatus(w,r.status)}
+      <strong class="ox-amount">${money(r.cents)}</strong>${icon('right')}
+    </button>`
+  }
+  async function historyPage(page,quiet=false) {
+    const seq=quiet?generation:++generation
+    state.page=page
+    state.view='history'
+    state.record=null
+    const kind=state.kind||'all'
+    if(!quiet)surface(`${nav(true)}<div class="op-load" role="status"><i></i>${w.loading}</div>`)
+    try{
+      const data=state.data.signed ? await api('statement',{page,kind}) : null
+      if(seq!==generation)return
+      const signature=JSON.stringify(data)
+      if(quiet && (signature===state.signature||state.busy))return
+      state.signature=signature
+      const scroll=dialog.scrollTop
+      const activeId=document.activeElement?.dataset.record
+      const filters=[['all',w.allActivity],['deposit',w.fundLabel],['return',w.withdraw]]
+      surface(`${nav(true)}<div class="op-history">
+        <div class="ox-history-head"><h3>${w.history}</h3><button class="op-link" data-page="${page}">↻ &nbsp;${w.refreshList}</button></div>
+        ${data?`<div class="ox-filters">${filters.map(([k,l])=>`<button data-kind="${k}" aria-pressed="${kind===k}">${l}</button>`).join('')}</div>
+        <div class="ox-ledger">${data.items.map(historyRow).join('')||`<div class="op-empty">${icon('history')}${w.noHistory}</div>`}</div>
+        ${page||data.more?`<div class="op-pages"><button class="op-link" data-page="${page-1}" ${!page?'disabled':''}>${w.prev}</button><span>${page+1}</span><button class="op-link" data-page="${page+1}" ${!data.more?'disabled':''}>${w.more}</button></div>`:''}`:signIn()}
+        ${error()}</div>`)
+      if(quiet){dialog.scrollTop=scroll;if(activeId)root.querySelector('[data-record="'+activeId+'"]')?.focus({preventScroll:true})}
+    }catch(e){if(seq===generation&&!quiet)failure(e)}
+  }
+  function tick(){
+    const el=root?.querySelector('[data-countdown]')
+    if(!el||!state.record)return
+    const seconds=Math.max(0,Math.ceil((Date.parse(state.record.expires)-Date.now())/1000))
+    el.textContent=[Math.floor(seconds/60),seconds%60].map(v=>String(v).padStart(2,'0')).join(':')
+    el.classList.toggle('urgent',seconds<60)
+    if(!seconds){clearInterval(clock);refresh()}
   }
   function display(r) {
     generation++
@@ -257,23 +312,27 @@ const checkout = (() => {
     const done = final(r.status),
       good = r.status === 'approved'
     if(good && r.credited)refreshWallet()
-    const title = r.status === 'created' ? (!r.identifier?w.disabled:r.method.asset==='USDT'?'USDT · '+r.method.network:w.confirmTitle) : w[r.status]
+    const title = r.status==='created'?(!r.identifier?w.disabled:r.method.asset==='USDT'?'USDT · '+r.method.network:w.confirmTitle):
+      good?w.complete:r.status==='pending'?w.waiting:r.status==='under_review'?w.checking:w[r.status]
     const content =
       r.status === 'created'
         ? r.identifier ? OXPay.confirmation(r.method, w, lang, r) :
           `<div class="op-empty" role="alert">${oxLabel('Əvvəlki rekvizitlərdən istifadə etməyin. Artıq ödəmisinizsə, sorğu ID-si ilə dəstəyə müraciət edin.','Önceki alıcı bilgilerini kullanmayın. Ödeme yaptıysanız talep kimliğiyle destek alın.','Do not use the previous details. If you already paid, contact support with the request ID.')}<button class="op-link" data-tab="history">${w.history}</button></div>`
-        : `<div class="op-proof"><section class="op-result ${done ? 'is-final' : ''}">
-    <div class="op-orb op-${r.status}">${done ? icon(good ? 'check' : r.status === 'expired' ? 'clock' : 'close') : '<i></i>'}</div>
-    <strong>${money(r.cents)}</strong><span>${esc(r.method.title[lang])} ${esc(r.method.network)}</span>
-    <p>${good ? (r.credited ? w.credited : w.receipt) : done ? w.closed : w.wait}</p></section>
-    <section><strong>${w.timeline}</strong><ol class="op-steps">${r.events.map((ev) => `<li><span>${w[ev.status]}</span><small>${date(ev.at)}</small></li>`).join('')}</ol>
-    ${done ? `<button class="op-main" data-op="again">${w.again}</button>` : `<button class="op-main" data-tab="history">${w.history}</button>`}</section></div>`
-    surface(
-      top(title) +
-        content +
-        `<div class="op-foot"><span>${w.code} · ${r.id}</span>${r.status!=='created' ? '' : `<span>${w.expires} · ${date(r.expires)}</span>`}</div>${error()}`,
-      '.op-heading',
-    )
+        : `<div class="ox-receipt">
+         <section class="op-result op-${r.status}" role="status">${paySymbol(r.status)}
+           <h3 tabindex="-1" class="op-heading">${title}</h3>
+           <strong>${money(r.cents)}</strong>
+           <small>${esc(r.method.title[lang])} ${esc(r.method.network)}</small>
+           <p>${good?(r.credited?w.credited:w.receipt):done?w.closed:w.wait}</p>
+         </section>
+         <section class="ox-timeline"><strong>${w.timeline}</strong>
+           <ol class="op-steps">${r.events.map(ev=>`<li class="step-${ev.status}"><span>${w[ev.status]||w['origin.verified']}</span><small>${date(ev.at)}</small></li>`).join('')}</ol>
+           ${done?`<button class="op-main" data-op="again">${w.again}</button>`:`<button class="op-main" data-tab="history">${w.history}</button>`}
+         </section></div>`
+    const created=r.status==='created'
+    surface(top(created?title:'')+content+
+        `<div class="op-foot"><span>${w.code} · <code>${r.id}</code></span>${created?`<span>${w.timeLeft} <b data-countdown></b></span>`:''}</div>${error()}`,'.op-heading')
+    if(created){clock=setInterval(tick,1000);tick()}
     root.querySelector('.op-heading').setAttribute('role', 'status')
   }
   async function refresh() {
@@ -282,7 +341,9 @@ const checkout = (() => {
       old = state
     old.refreshing = true
     try {
-      if (state.view === 'record' && !final(state.record.status)) {
+      if(state.view==='history'&&state.data?.signed&&root.querySelector('.op-history')){
+        await historyPage(state.page,true)
+      } else if (state.view === 'record' && !final(state.record.status)) {
         const r = await api('request', { id: state.record.id })
         if (seq === generation && !state.busy && (r.status !== state.record.status || (r.identifier??null)!==(state.record.identifier??null))) display(r)
       } else if (state.view === 'catalog' && state.data) {
@@ -323,8 +384,16 @@ const checkout = (() => {
     if (state.busy) return
     const d = btn.dataset,
       action = d.op
+    if(d.payout){
+      const opened=btn.getAttribute('aria-expanded')==='true'
+      btn.setAttribute('aria-expanded',String(!opened))
+      if(opened)btn.nextElementSibling?.remove()
+      else btn.insertAdjacentHTML('afterend',`<div class="ox-more"><span>${w.code} · <code>${d.payout}</code></span><button class="op-link" data-pay="withdraw">${w.returnList} →</button></div>`)
+      return
+    }
     if(d.usdt) return selectToken(d.usdt)
-    if (d.tab === 'history') return historyPage(0)
+    if(d.kind){state.kind=d.kind;return historyPage(0)}
+    if(d.tab==='history')return historyPage(0)
     if (d.tab === 'catalog' || action === 'again' || action === 'reload') {
       state.view = 'catalog'
       return launch()
@@ -354,10 +423,12 @@ const checkout = (() => {
         if(token!==generation || state.busy)return
         if(latest.status!=='created'||!latest.identifier||latest.identifier!==state.record.identifier)return display(latest)
         await navigator.clipboard.writeText(latest.identifier)
-        btn.textContent = w.copied
-        setTimeout(() => (btn.textContent = w.copy), 1600)
+        const label=btn.querySelector('span')||btn
+        label.textContent=w.copied
+        btn.classList.add('ox-copied')
+        setTimeout(()=>{label.textContent=w.copy;btn.classList.remove('ox-copied')},1800)
       } catch {
-        notify(w.copyFail)
+        if(btn.isConnected && root?.querySelector('.op-error'))root.querySelector('.op-error').textContent=w.copyFail
       }
       return
     }
@@ -424,31 +495,35 @@ const checkout = (() => {
   return { mount, stop, back }
 })()
 
-async function mountReturns(page=0) {
+async function mountReturns(page=0,focusId=null) {
  const root=$('#ox-return')
  if(!root)return
  const {api,post,words,cents,money,text}=OXPay
  const w=words(oxLabel)
+ clearReturnWatch()
+ payHeading(w)
+ const nav=payNav(w,'withdraw')
  const seq=crypto.randomUUID()
  root.dataset.seq=seq
- const active=()=>root.isConnected&&root.dataset.seq===seq
+ const active=()=>dialog.open&&root.isConnected&&root.dataset.seq===seq
  const date=v=>new Date(v).toLocaleString(OX.format,{dateStyle:'short',timeStyle:'short'})
- root.innerHTML='<p role="status">'+w.loading+'</p>'
+ root.onclick=null
+ root.innerHTML=nav+'<div class="op-load" role="status"><i></i>'+w.loading+'</div>'
  let data
  try{data=await api('myReturns',{page})}
  catch(e){
   if(!active())return
-  root.innerHTML=e.status===401?'<p>'+w.login+'</p><a class="op-main" href="'+OX.url('index')+'?account=login">'+w.signIn+'</a>':'<p role="alert">'+w.service+'</p><button type="button" class="op-link">'+w.retry+'</button>'
-  const retry=root.querySelector('button')
+  root.innerHTML=nav+'<div class="op-empty">'+(e.status===401?'<p>'+w.login+'</p><a class="op-main" href="'+OX.url('index')+'?account=login">'+w.signIn+'</a>':'<p role="alert">'+w.service+'</p><button type="button" class="op-link">'+w.retry+'</button>')+'</div>'
+  const retry=root.querySelector('.op-empty button')
   if(retry)retry.onclick=()=>mountReturns(page)
   return
  }
  if(!active())return
  const {balance,sources,items,more}=data
  sources.sort((a,b)=>b.available-a.available)
- const tag=(s)=>'<span class="op-status op-'+s+'">'+w[s]+'</span>'
+ const tag=s=>payStatus(w,s)
  const esc=text
- root.innerHTML=`<section class="return-summary"><small>${w.available}</small><strong>${money(balance.cents)}</strong>
+ root.innerHTML=`${nav}<div class="ox-out-grid"><div class="ox-request"><section class="return-summary"><small>${w.available}</small><strong>${money(balance.cents)}</strong>
  <div>${w.reserved} · ${money(balance.reserved)}</div><small>${w.minOut}</small></section>
  ${sources.length?`<form class="return-form">
  <label>${w.sourceCredit}<select required name="credit">${sources.map(s=>`<option value="${s.request}">${s.asset==='USDT'?'USDT · '+esc(s.network):w.card} ${esc(s.masked)} · ${money(s.available)} · #${s.request.slice(0,8)}</option>`).join('')}</select></label>
@@ -456,45 +531,58 @@ async function mountReturns(page=0) {
  <div class="returnShortcuts"><button type="button" data-ratio="25">25%</button><button type="button" data-ratio="50">50%</button><button type="button" data-ratio="100">${oxLabel('Hamısı','Tümü','Max')}</button></div>
  <small id="returnBalance" role="status"></small><p>${w.returnInfo}</p>
  <button type="submit" class="op-main" disabled>${w.returnSend}</button></form>`:`<p>${w.noCredit}</p>`}
- <div role="alert" class="op-error"></div>
+ <div role="alert" class="op-error"></div></div>
+ <div class="ox-out-list">
  <div class="return-head"><strong>${w.returnList}</strong><button class="op-link" type="button" data-reload>${w.refreshList}</button></div>
  ${items.map(item=>`<section class="return-item"><div class="return-head"><strong>${money(item.cents)}</strong>${tag(item.status)}</div>
- <small>${date(item.created)} · #${esc(item.id.slice(0,8))}</small>
- <small>${w.sourceCredit} · #${esc(item.credit.slice(0,8))}</small>
- ${item.status==='pending'?`<button class="op-link" data-cancel-return="${item.id}">${w.cancel}</button>`:''}</section>`).join('')||'<p>'+w.returnNone+'</p>'}
- <div class="return-head">${page?'<button class="op-link" data-prev>'+w.prev+'</button>':''}${more?'<button class="op-link" data-more>'+w.more+'</button>':''}</div>`
+ <small>${item.network?'USDT · '+esc(item.network):w.card} · ${date(item.created)}</small>
+ <small>${w.code} · #${esc(item.id.slice(0,8))}</small>
+ ${item.status==='pending'?`<button class="op-link" data-cancel-return="${item.id}">${w.cancel}</button>`:''}</section>`).join('')||'<div class="op-empty">'+icon('history')+w.returnNone+'</div>'}
+ <div class="return-head">${page?'<button class="op-link" data-prev>'+w.prev+'</button>':''}${more?'<button class="op-link" data-more>'+w.more+'</button>':''}</div></div></div>`
+ const focusItem=focusId&&items.find(r=>r.id===focusId)
+ if(focusItem){
+   const list=root.querySelector('.ox-out-list')
+   if(['pending','review','paid'].includes(focusItem.status)){
+     const settled=focusItem.status==='paid'
+     const title=settled?w.outDone:focusItem.status==='review'?w.review:w.outPending
+     list.insertAdjacentHTML('afterbegin',`<div class="${settled?'ox-paid':'ox-waiting'}" role="status">${paySymbol(focusItem.status)}<strong>${title}</strong> ${money(focusItem.cents)}</div>`)
+   }
+   list.scrollIntoView({block:'nearest',behavior:reduced()?'instant':'smooth'})
+ }
  const form=root.querySelector('form')
  let busy=false,key=crypto.randomUUID()
  async function send(action,params){
   if(busy)return
   busy=true
+  root.insertAdjacentHTML('beforeend',`<div class="op-progress" role="status"><i></i>${w.processing}</div>`)
   root.querySelectorAll('button,input,select').forEach(el=>el.disabled=true)
   try{
-   await post(action,params)
+   const response=await post(action,params)
    refreshWallet()
-   if(active())mountReturns()
+   if(active())mountReturns(0,response.id||params.id)
   }catch(e){
    if(!active())return
    busy=false
+   root.querySelector('.op-progress')?.remove()
    root.querySelectorAll('button,input,select').forEach(el=>el.disabled=false)
-   if(form)form.oninput()
+   if(form)form.oninput(true)
    root.querySelector('[role=alert]').textContent=w[e.code]||w.service
   }
  }
  if(form){
   const {credit,amount}=form.elements
-  function sync(){
-   key=crypto.randomUUID()
+  function sync(retry){
+   if(retry!==true)key=crypto.randomUUID()
    const n=cents(amount.value)
    const limit=Number(sources[credit.selectedIndex].available)
-   amount.setAttribute('aria-invalid',String(!!amount.value&&(n<5000||n>limit)))
+   amount.setAttribute('aria-invalid',String(!!amount.value&&(n<5000||n>limit||n>100000000)))
    for(const button of form.querySelectorAll('[data-ratio]')){
     const target=Math.floor(limit*Number(button.dataset.ratio)/100)
-    button.disabled=target<5000
+    button.disabled=target<5000||target>100000000
     button.setAttribute('aria-pressed',String(n>0&&n===target))
    }
-   form.querySelector('[type=submit]').disabled=n<5000||n>limit
-   root.querySelector('#returnBalance').textContent=n>limit?w.insufficient:n<5000?w.minOut:(sources[credit.selectedIndex].asset==='USDT'? (n/170).toFixed(6)+' USDT · '+w.fixedRate+' · ':'')+w.remaining+' · '+money(Number(balance.cents)-n)
+   form.querySelector('[type=submit]').disabled=n<5000||n>limit||n>100000000
+   root.querySelector('#returnBalance').textContent=n>limit||n>100000000?w.insufficient:n<5000?w.minOut:(sources[credit.selectedIndex].asset==='USDT'? (n/170).toFixed(6)+' USDT · '+w.fixedRate+' · ':'')+w.remaining+' · '+money(Number(balance.cents)-n)
   }
   form.oninput=sync
   form.onclick=e=>{
@@ -506,10 +594,29 @@ async function mountReturns(page=0) {
   form.onsubmit=e=>{
    e.preventDefault()
    const n=cents(amount.value)
-   if(!busy && n>=5000 && n<=Number(sources[credit.selectedIndex].available))send('withdraw',{key,credit:credit.value,cents:n})
+   if(!busy && n>=5000 && n<=100000000 && n<=Number(sources[credit.selectedIndex].available))send('withdraw',{key,credit:credit.value,cents:n})
   }
   sync()
  }
+ let polling=false
+ const watcher=setInterval(async()=>{
+  if(!active()){clearInterval(watcher);return}
+  if(busy||polling||document.hidden)return
+  polling=true
+  try{
+    const next=await api('myReturns',{page})
+    if(!active()||busy||root.querySelector('form:focus-within')||form?.elements.amount.value)return
+    next.sources.sort((a,b)=>b.available-a.available)
+    if(JSON.stringify(next)!==JSON.stringify(data)){
+      const changed=next.items.find(r=>r.status==='paid'&&items.some(x=>x.id===r.id&&x.status!=='paid'))
+      refreshWallet()
+      await mountReturns(page,changed?.id||focusId)
+    }
+  }catch(e){
+    if(active()&&e.status===401)mountReturns(page)
+  }finally{polling=false}
+ },5000)
+ clearReturnWatch=()=>clearInterval(watcher)
  root.onclick=e=>{
   const b=e.target.closest('button')
   if(!b||busy)return

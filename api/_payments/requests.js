@@ -136,7 +136,7 @@ async function detail(pool, request, member) {
   if (!row) fail('missing', 404)
   if (member && row.status==='created') {
     const target=row.method.asset==='USDT'?{number:row.method.address,name:row.method.network}:recipient.read((await pool.query('SELECT receiving_card FROM ox_azn_config')).rows[0].receiving_card)
-    if(row.usable && target && recipientHash(target)===row.recipient_hash){row.identifier=target.number; row.recipient=target.name}
+    if(row.usable && target && recipientHash(target)===row.recipient_hash){row.identifier=target.number}
   }
   delete row.usable
   if(member){delete row.origin; delete row.method.address}

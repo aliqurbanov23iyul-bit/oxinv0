@@ -45,12 +45,13 @@ async function list(pool,user,query){
 }
 async function statement(pool,user,query){
  const page=parse(z.coerce.number().int().min(0).max(100000),query.page||0)
+ const kind=parse(z.enum(['all','deposit','return']),query.kind||'all')
  const {rows}=await pool.query(`SELECT * FROM (
    SELECT id,cents,created,status,snapshot-'address' AS method,'deposit' AS kind FROM ox_azn_requests WHERE uid=$1
    UNION ALL
-   SELECT r.id,r.cents,r.created,r.status,NULL AS method,'return' AS kind
-   FROM ox_azn_returns r JOIN ox_azn_credits c ON r.credit=c.request WHERE c.uid=$1
- ) entries ORDER BY created DESC,id DESC LIMIT 21 OFFSET $2`,[user.id,page*20])
+   SELECT r.id,r.cents,r.created,r.status,jsonb_build_object('asset',d.snapshot->>'asset','network',d.snapshot->>'network') AS method,'return' AS kind
+   FROM ox_azn_returns r JOIN ox_azn_credits c ON r.credit=c.request JOIN ox_azn_requests d ON d.id=c.request WHERE c.uid=$1
+ ) entries WHERE ($3='all' OR kind=$3) ORDER BY created DESC,id DESC LIMIT 21 OFFSET $2`,[user.id,page*20,kind])
  return {items:rows.slice(0,20),more:rows.length>20}
 }
 async function submit(user,body){

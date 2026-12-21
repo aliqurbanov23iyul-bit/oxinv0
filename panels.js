@@ -66,7 +66,7 @@ function payments(key) {
       .join('') +
     '</div>'
   if (key === 'history' || key === 'deposit') return '<div class="op-scope" id="ox-pay"></div>'
-  if (key === 'withdraw') return head+'<div class="op-scope" id="ox-return"></div>'
+  if (key === 'withdraw') return '<div class="op-scope" id="ox-return"></div>'
   if (key === 'transfer')
     return (
       head +
