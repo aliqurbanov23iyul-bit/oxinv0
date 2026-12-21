@@ -11,13 +11,16 @@ const touches = new Map()
 // Pointer inspection and entry animations reuse the same one-second study snapshot.
 let lastSnapshot
 function studySnapshot(id, start, count, warm, frame, second, studies) {
-  const key = JSON.stringify([id, start, count, warm, frame, second, studies])
+  const key = JSON.stringify([id, start, count, warm, frame, second, studies,feed.live(id)?feed.revision:0])
   if (lastSnapshot?.key === key) return lastSnapshot
   const series = Array.from({ length: count + warm }, (_, i) =>
     feed.bar(id, start + (i - warm) * frame, frame, second),
   )
-  const lines = studies.map(([k, s]) => [k, s, indicator(series, k, s.params).map((row) => row.slice(warm))])
-  lastSnapshot = { key, bars: series.slice(warm), lines }
+  const visible=series.slice(warm).filter(Boolean)
+  const history=series.filter(Boolean)
+  warm=history.length-visible.length
+  const lines = studies.map(([k, s]) => [k, s, indicator(history, k, s.params).map((row) => row.slice(warm))])
+  lastSnapshot = { key, bars: visible, lines }
   return lastSnapshot
 }
 function queueChart() {
@@ -118,11 +121,17 @@ function paintChart() {
     : 0
   const count = N + Math.min(Math.floor((w - anchor) / size) + 1, offsetBars)
   const { bars, lines } = studySnapshot(assetId, first, count, warm, f, t, studies)
+  if(!bars.length || !Number.isFinite(spot)){
+    geo=null
+    ctx.fillStyle='#9aa8aa';ctx.textAlign='center';ctx.font='14px system-ui'
+    ctx.fillText(offsetBars?oxLabel('Tarixçə yoxdur','Geçmiş yok','No history'):quoteWait(),W/2,H/2)
+    return
+  }
   const overlay = lines.filter(([k]) => ['EMA', 'SMA', 'BB'].includes(k))
   const open = walletMode==="real"?[]:book.open.filter((p) => p.asset === assetId)
   const done = walletMode==="real"?null:
     review || (latestClosed && performance.now() - latestClosed.at < 4200 ? latestClosed.position : null)
-  const guides = [...open, ...(done && done.asset === assetId ? [done] : [])].filter(
+  const guides = [...open, ...(done && done.reason!=='void' && done.asset === assetId ? [done] : [])].filter(
     (p) => p.started <= time(w) && p.expires >= time(0),
   )
   let min = Math.min(...bars.map((b) => b.low)),
@@ -237,7 +246,7 @@ function paintChart() {
     }
   for (const [key, s, sets] of overlay) sets.forEach((row, i) => path(row, y, s.color + (i ? 'b0' : ''), 1.5))
   const inspected = cursor
-    ? bars[clamp(Math.round((time(cursor.x) - first) / f), 0, bars.length - 1)]
+    ? bars.reduce((a,b)=>Math.abs(x(b.time)-cursor.x)<Math.abs(x(a.time)-cursor.x)?b:a)
     : bars.at(-1)
   const sel = bars.indexOf(inspected)
   const compact=innerWidth<=930 || matchMedia("(max-height:540px) and (orientation:landscape)").matches
@@ -321,15 +330,9 @@ function paintChart() {
     }
   }
   for(const [title,{Y1,color}] of limits)place(title,5,Y1,color)
-  // Paint the data source and study labels above lines on the chart.
-  if(compact) {
-    ctx.fillStyle='#101818'
-    ctx.fillRect(5,3,116,20)
-    label(T('sim'),11,13,'#b0c6bd')
-  }
   overlay.forEach(([key, s, sets], i) => {
     const line=key+' '+s.params.join(', ')+'   '+price(sets[0][sel])
-    const baseline=(compact?35:16)+i*18
+    const baseline=40+i*18
     ctx.font='11px Inter, sans-serif'
     ctx.fillStyle='#101818ed'
     ctx.fillRect(7,baseline-9,ctx.measureText(line).width+13,18)

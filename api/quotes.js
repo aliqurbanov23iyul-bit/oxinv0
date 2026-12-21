@@ -65,6 +65,19 @@ module.exports=async(req,res)=>{
    return res.status(200).json({date,rates:currencies,source:'CBAR'})
   }catch{return res.status(503).json({error:'unavailable'})}
  }
+ if(interval==='trades' && ['BTC-USD','ETH-USD','SOL-USD'].includes(pair)){
+  try{
+   const data=await cached('trades:'+pair,10000,async()=>{
+    const raw=JSON.parse(await read('https://api.kraken.com/0/public/Trades?pair='+pair.replace('-','')))
+    const rows=Object.values(raw.result).find(Array.isArray)
+    const points=rows.map(r=>[Math.floor(+r[2]*1000),+r[0],+r[6]]).filter(r=>r.every(valid))
+    if(!points.length)throw Error()
+    return {source:'Kraken',interval,points}
+   })
+   res.setHeader('Cache-Control','public, s-maxage=10')
+   return res.status(200).json(data)
+  }catch{return res.status(503).json({error:'unavailable'})}
+ }
  if(typeof pair!=='string'||!/^[A-Z]{3,5}-[A-Z]{3}$/.test(pair)||!['1','5','15','60'].includes(interval))return res.status(400).json({error:'pair'})
  const [a,b]=pair.split('-')
  try{

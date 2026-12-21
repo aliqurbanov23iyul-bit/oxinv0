@@ -115,7 +115,7 @@ function catalog()               {
       seed,
       keywords: [symbol, id, symbol.replace('/', ''), name, category].join(' '),
       icon,
-      source: 'synthetic-v2',
+      source: ['BTC-USD','ETH-USD','SOL-USD'].includes(id)?'Kraken':'synthetic-v2',
       session: '24/7',
     })
   }
@@ -374,6 +374,15 @@ class PracticeEngine                             {
       stop,
       take,
     }
+    if(this.feed.live?.(asset)){
+      const ms=Date.now()
+      if(!this.feed.ready(asset,ms))throw Error('staleQuote')
+      p.source='Kraken'
+      p.session=this.feed.session
+      p.entryMs=ms
+      p.deadlineMs=ms+seconds*1000
+      p.entry=this.feed.last(asset,ms)[1]
+    }
     book.open.unshift(p)
     return p
   }
@@ -381,12 +390,21 @@ class PracticeEngine                             {
     const done           = []
     for (const key of this.checked.keys()) if (!book.open.some((p) => p.id === key)) this.checked.delete(key)
     for (const p of book.open) {
+      if(p.source==='Kraken'){
+        const ms=Date.now()
+        const result=this.feed.result(p,ms,p.id===closeId,this.checked.get(p.id)??p.entryMs)
+        if(!result){this.checked.set(p.id,ms);continue}
+        this.checked.delete(p.id)
+        done.push({...p,...result,note:'',tags:''})
+        continue
+      }
+      const original=this.feed.live?.(p.asset)?(this.legacy??=new SyntheticFeed(this.feed.repo)):this.feed
       let ended = Math.min(p.expires, now)
       if (ended < p.started) continue
       let reason = ended === p.expires ? 'expired' : closeId === p.id ? 'manual' : ''
       if (p.stop || p.take) {
         for (let t = (this.checked.get(p.id) ?? p.started) + 1; t <= ended; t++) {
-          const pnl = gain(p, this.feed.price(p.asset, t))
+          const pnl = gain(p, original.price(p.asset, t))
           if ((p.stop && pnl <= -p.stop) || (p.take && pnl >= p.take)) {
             reason = pnl < 0 ? 'stop' : 'take'
             ended = t
@@ -399,7 +417,7 @@ class PracticeEngine                             {
         continue
       }
       this.checked.delete(p.id)
-      const exit = this.feed.price(p.asset, ended)
+      const exit = original.price(p.asset, ended)
       done.push({ ...p, exit, ended, reason, pnl: reason==='expired' ? expiryResult(p,exit) : gain(p,exit), note: '', tags: '' })
     }
     if (done.length) {

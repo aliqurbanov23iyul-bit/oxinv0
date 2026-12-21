@@ -1,6 +1,6 @@
 'use strict'
 const categories = ['fx','crypto','metal','equity','index','otc']
-const categoryMarks={all:'grid',fx:'swap',crypto:'crypto',metal:'layers',equity:'bars',index:'trend',otc:'candle',favorite:'star',recent:'history',watch:'bookmark',hoursList:'clock'}
+const categoryMarks={all:'grid',kraken:'trend',fx:'swap',crypto:'crypto',metal:'layers',equity:'bars',index:'trend',otc:'candle',favorite:'star',recent:'history',watch:'bookmark',hoursList:'clock'}
 const assetName = (a) => (a.category === 'metal' && a.name !== 'Brent' ? T(a.name) : a.name)
 const coins = ['#566fc2', '#387670', '#6757a3', '#2c7297', '#996545', '#635288']
 function assetIcon(a) {
@@ -33,6 +33,8 @@ function switchAsset(id) {
     .filter((k) => k !== id)
     .slice(0, 4)
   pref.symbol = id
+  updateFeed()
+  renderWallet()
   pref.recent = [id, ...pref.recent.filter((k) => k !== id)].slice(0, 12)
   loadDrawings()
   followPrice()
@@ -72,6 +74,8 @@ function updateQuotes() {
   }
 }
 function spark(values, width = 70, height = 30) {
+  values=values.filter(Number.isFinite)
+  if(values.length<2)return '<span></span>'
   const lo = Math.min(...values),
     range = Math.max(...values) - lo || 1
   const path = values
@@ -158,7 +162,7 @@ function marketPanel() {
   const picker = panel === 'assets'
   const search = `<label class="searchBox">${icon('search')}<input type="search" id="assetSearch" aria-label="${U('search.by.name')}" placeholder="${U('search.by.name')}" value="${esc(searchText)}" autocomplete="off" enterkeyhint="search"></label>`
   const keys = Object.keys(categoryMarks).filter(k => !picker || k !== 'all')
-  const rail = `<div class="filters assetRail">${keys.map(k => `<button data-filter="${k}" aria-pressed="${filter===k}">${icon(categoryMarks[k])}<span>${k==='all'?U(k):T(k)}</span></button>`).join('')}</div>`
+  const rail = `<div class="filters assetRail">${keys.map(k => `<button data-filter="${k}" aria-pressed="${filter===k}">${icon(categoryMarks[k])}<span>${k==='kraken'?'Kraken':k==='all'?U(k):T(k)}</span></button>`).join('')}</div>`
   const results = `<div class="inline split"><small id="matchCount" role="status"></small>
     <select id="sort" aria-label="${T('sort')}">${['default','rateAsc','alpha','change','price'].map(k => `<option value="${k}" ${sort===k?'selected':''}>${T(k==='default'?'rateDesc':k)}</option>`).join('')}</select></div>
     <div id="matches"></div>`
@@ -171,6 +175,8 @@ function renderMarket() {
   const q = normalizeMethod(searchText.trim()),
     t = now()
   const picker = panel === 'assets'
+  feed.connect()
+  for(const id of feed.pairs)feed.load(id,60)
   // A typed symbol can belong to another category. Clearing the search restores the last tab.
   const searching = picker && !!q
   for (const b of all('[data-filter]')) b.setAttribute('aria-pressed', String(!searching && b.dataset.filter === filter))
@@ -183,11 +189,11 @@ function renderMarket() {
     $('#sort').hidden = !searching && filter === 'hoursList'
   }
   let rows = repo.list.filter((a) => {
-    const match = normalizeMethod(a.keywords + ' ' + assetName(a) + ' ' + T(a.category)).includes(q)
+    const match = normalizeMethod((feed.live(a.id)?'Kraken ':'')+a.keywords + ' ' + assetName(a) + ' ' + T(a.category)).includes(q)
     return (
       match &&
       (searching || filter === 'all' ||
-        filter === a.category ||
+        filter === a.category || (filter==='kraken'&&feed.live(a.id)) ||
         (filter === 'favorite' && repo.favorite(a.id)) ||
         (filter === 'recent' && pref.recent.includes(a.id)) ||
         (filter === 'watch' && watchItems().includes(a.id)))
@@ -198,7 +204,7 @@ function renderMarket() {
   if (sort === 'alpha') rows.sort((a, b) => a.symbol.localeCompare(b.symbol))
   if (sort === 'change') rows.sort((a, b) => delta(b.id, t) - delta(a.id, t))
   if (sort === 'price') rows.sort((a, b) => current(b.id, t) - current(a.id, t))
-  $('#matchCount').textContent = picker ? T('sim') + ' · ' + OX.num(rows.length) : OX.num(rows.length) + ' / ' + repo.list.length + ' · 24/7'
+  $('#matchCount').textContent = picker ? (filter==='kraken'&&!searching?'Kraken':T('sim')) + ' · ' + OX.num(rows.length) : OX.num(rows.length) + ' / ' + repo.list.length + ' · 24/7'
   $('#matches').scrollTop=0
   if(filter==='hoursList' && !searching){
     $('#matchCount').textContent='24/7'
@@ -213,7 +219,7 @@ function renderMarket() {
         return `<div class="instrument ${id === pref.symbol ? 'chosen' : ''}">
    <button data-fav="${id}" aria-label="${T('favorite')} ${a.symbol}" aria-pressed="${repo.favorite(id)}">${icon('star')}</button>
    <button class="pick" ${panel === 'market' ? 'data-detail' : 'data-asset'}="${id}" aria-pressed="${id === pref.symbol}">${assetIcon(a)}
-   <span><b>${a.symbol}</b><small><i></i>${a.category === 'fx' ? T(a.category) : assetName(a)}</small></span>
+   <span><b>${a.symbol}</b><small><i></i>${feed.live(id) ? 'Kraken' : a.category === 'fx' ? T(a.category) : assetName(a)}</small></span>
    ${picker ? '' : spark(Array.from({ length: 31 }, (_, i) => current(id, t - (30 - i) * 120)))}
    <span><b data-quote="${id}">${price(current(id, t), id)}</b><small data-ticker="${id}" class="${tone(v)}">${sign(v)}%</small></span><strong class="marketRate" title="${T('rateInfo')}">+${demoRate(id)}%</strong></button>
    ${button(panel === 'market' ? 'bookmark' : 'info', panel === 'market' ? T('watch') : U('market'), panel === 'market' ? `data-watch="${id}" aria-pressed="${watchItems().includes(id)}"` : `data-detail="${id}"`)}
@@ -260,7 +266,7 @@ function assetDetail() {
  <div class="mini" tabindex="0" role="img" aria-label="${T('changeHour')}">${spark(values, 330, 114)}<output></output></div>
  <div class="filters"><button data-fav="${id}" aria-pressed="${repo.favorite(id)}">${icon('star')}${T('favorite')}</button>
  <button data-watch="${id}" aria-pressed="${watchItems().includes(id)}">${icon('bookmark')}${T('watch')}</button></div>
- <dl><dt>${T(a.category)}</dt><dd>${T('sim')}</dd><dt>${T('session')}</dt><dd>${a.session}</dd><dt>${T('changeHour')}</dt><dd>${sign(delta(id, t))}%</dd></dl>
+ <dl><dt>${T(a.category)}</dt><dd>${feed.live(id)?'Kraken':T('sim')}</dd><dt>${T('session')}</dt><dd>${a.session}</dd><dt>${T('changeHour')}</dt><dd>${sign(delta(id, t))}%</dd></dl>
  <button class="primary" data-asset="${id}">${T('openChart')}</button>` + link('bell', T('alert'), 'alert')
   )
 }

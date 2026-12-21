@@ -8,6 +8,7 @@ const esc = (value) =>
     .replaceAll('>', '&gt;')
     .replaceAll('"', '&quot;')
     .replaceAll("'", '&#39;')
+const normalizeMethod=value=>String(value).normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replaceAll('ı','i').replace(/[\s/-]/g,'')
 const now = () => Math.floor(Date.now() / 1000)
 const stamp = (t) => new Date(t * 1000).toLocaleString(OX.format, { dateStyle: 'short', timeStyle: 'medium' })
 const timerText = (s) => OX.pad(Math.floor(s / 60)) + ':' + OX.pad(Math.max(0, s % 60))
@@ -16,8 +17,8 @@ const frameLabel = (s) =>
   ' ' +
   T(s >= 86400 ? 'day' : s >= 3600 ? 'hour' : s >= 60 ? 'min' : 'sec')
 const sideLabel = (s) => U(s)
-const reasonLabel = (r) => (r === 'manual' ? U('closed.manually') : r === 'expired' ? U('time.expired') : T(r))
-const sign = (n, d = 2) => (Math.abs(n) < 0.5 / 10 ** d ? OX.num(0, d) : (n > 0 ? '+' : '') + OX.num(n, d))
+const reasonLabel = (r) => r==='void'?oxLabel('Məlumat kəsildi · məbləğ qaytarıldı','Veri kesildi · tutar iade edildi','Feed interrupted · stake returned'):(r === 'manual' ? U('closed.manually') : r === 'expired' ? U('time.expired') : T(r))
+const sign = (n, d = 2) => !Number.isFinite(n)?'—':(Math.abs(n) < 0.5 / 10 ** d ? OX.num(0, d) : (n > 0 ? '+' : '') + OX.num(n, d))
 const tone = (n) => (n > 0 ? 'pos' : n < 0 ? 'neg' : '')
 const button = (sym, title, attr) =>
   `<button aria-label="${esc(title)}" title="${esc(title)}" ${attr}>${icon(sym)}</button>`
@@ -76,7 +77,7 @@ const appearanceDefaults = () => ({
 })
 const pref = Object.assign(
   {
-    symbol: 'EUR-USD',
+    symbol: 'BTC-USD',
     frame: 5,
     style: 'candle',
     size: 8,
@@ -84,7 +85,7 @@ const pref = Object.assign(
     deadline: 0,
     amount: 100,
     recent: [],
-    tabs: ['BTC-USD', 'XAU-USD', 'OX-01'],
+    tabs: ['ETH-USD', 'XAU-USD', 'OX-01'],
     favorites: [],
     watch: [],
     studies: structuredClone(defaults),
@@ -105,10 +106,10 @@ const oxInitials=()=>esc(oxFull().split(' ').filter(Boolean).slice(0,2).map(n=>A
 const oxNotice=()=>oxMember?oxLabel('Məşq məlumatları və profil şəkli bu brauzerdə saxlanılır.','Alıştırma verileri ve profil resmi bu tarayıcıda saklanır.','Practice data and profile pictures stay in this browser.'):T('profileNote')
 const persist = () => save('preferences', {...pref, avatar:oxMember?read('preferences',{}).avatar||'jade':savedAvatar})
 const repo = new Instruments((id) => pref.favorites.includes(id)),
-  feed = new SyntheticFeed(repo),
+  feed = new ExchangeFeed(repo),
   engine = new PracticeEngine(feed)
 const asset = () => repo.get(pref.symbol),
-  price = (v, id = pref.symbol) => OX.num(v, repo.get(id).precision)
+  price = (v, id = pref.symbol) => Number.isFinite(v)?OX.num(v, repo.get(id).precision):'—'
 const current = (id = pref.symbol, t = now()) => feed.price(id, t)
 const motion = matchMedia('(prefers-reduced-motion: reduce)')
 const reduced = () => pref.reducedMotion || motion.matches
@@ -283,7 +284,7 @@ function renderWallet(){
  }
  $('#realTotal').textContent=active
  $('#walletView div span').textContent=accountCode
- $('#walletView p').textContent=oxLabel('Sintetik qrafik · Yalnız baxış','Sentetik grafik · Yalnızca izleme','Synthetic chart · View only')
+ $('#walletView p').textContent=feed.live(pref.symbol)?oxLabel('Kraken · Yalnız baxış','Kraken · Yalnızca izleme','Kraken · View only'):oxLabel('Sintetik qrafik · Yalnız baxış','Sentetik grafik · Yalnızca izleme','Synthetic chart · View only')
  $('#fundAZN').hidden=!azn
  realEntry.disabled=changeCurrency.disabled=!walletReady
  for(const [id,mode] of [['realWallet','real'],['virtual','demo']]) $('#'+id).setAttribute('aria-pressed',String(walletMode===mode))
@@ -484,7 +485,7 @@ function openPosition(side) {
       renderBook()
       return true
     } catch (e) {
-      notify(T(e.message))
+      notify(e.message==='staleQuote'?quoteWait():T(e.message))
       return changed
     }
   })
@@ -521,10 +522,28 @@ function appearance() {
   queueChart()
 }
 motion.addEventListener('change', appearance)
+const quoteWait=()=>oxLabel('Qiymət gözlənilir','Fiyat bekleniyor','Waiting for price')
+const feedBadge=document.createElement('div')
+feedBadge.id='feedBadge'
+$('.canvas').append(feedBadge)
+function updateFeed(){
+ const id=pref.symbol,live=feed.live(id)
+ if(live || book.open.some(p=>p.source==='Kraken')){
+  feed.connect()
+  if(live){feed.load(id,pref.frame);if(pref.frame!==60)feed.load(id,60)}
+ }
+ const ready=live&&feed.ready(id)
+ feedBadge.textContent=live?'Kraken · '+(ready?oxLabel('Bazar qiyməti','Piyasa fiyatı','Market price'):quoteWait()):oxLabel('Sintetik','Sentetik','Synthetic')
+ feedBadge.classList.toggle('ready',ready)
+ $('.quote small').textContent=live?'Kraken':T('sim')
+ plot.setAttribute('aria-label',asset().symbol+' · '+feedBadge.textContent)
+ for(const button of all('[data-direction]'))button.disabled=live&&!ready
+}
 let pulseTimer
 function pulse() {
   clearTimeout(pulseTimer)
   if (document.hidden) return
+  updateFeed()
   if (book.open.length) transact(() => settle())
   updateClock()
   updateQuotes()
@@ -631,7 +650,7 @@ document.addEventListener('keydown', (e) => {
    }catch{btn.disabled=false;btn.textContent=pick('Yenidən sına','Tekrar dene','Try again')}
   }
   accounts.append(btn)
- }).catch(()=>{ $('#usdAmount').textContent=pick('Əlaqə yoxdur','Bağlantı yok','Unavailable') })
+ }).catch(()=>{ $('#selectedAmount').textContent=pick('Əlaqə yoxdur','Bağlantı yok','Unavailable') })
  window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
 })()
 
