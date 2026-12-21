@@ -49,6 +49,8 @@ module.exports = async (req, res) => {
           return reply(await catalog(pool, user, admin))
         case 'adminBalances':
           return reply(await require('./_payments/balances').adminBalances(pool,req.query))
+        case 'spotState':
+          return reply(await require('./_payments/spot').state(pool,user))
         case 'balance':
           return reply(await returns.balance(pool,user))
         case 'returnQueue':
@@ -83,6 +85,10 @@ module.exports = async (req, res) => {
           fail('invalid')
       }
     switch (action) {
+      case 'spotQuote':
+      case 'spotOrder':
+      case 'spotCheck':
+        return reply(await require('./_payments/spot').handle(pool,user,b))
       case 'bindSource': return reply(await returns.bindSource(b))
       case 'withdraw':
         return reply(await returns.submit(user,b))

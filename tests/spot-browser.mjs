@@ -1,0 +1,66 @@
+import { chromium } from 'playwright-core'
+import assert from 'node:assert/strict'
+import { spotLab } from './spot-lab.mjs'
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium',args:['--disable-gpu']})
+const {l,broker,enable,fund,close,api}=await spotLab()
+const errors=[]
+try {
+  const ctx=await browser.newContext()
+  const [name,value]=l.customer.cookie.split('=')
+  await ctx.addCookies([{name,value,domain:'127.0.0.1',path:'/',secure:true,httpOnly:true}])
+  await ctx.routeWebSocket('**/*',()=>{})
+  await ctx.route('**/*',r=>r.request().url().startsWith(l.base)?r.continue():r.abort())
+  await ctx.route('**/api/quotes?*',r=>r.fulfill({json:{}}))
+  const page=await ctx.newPage()
+  page.setDefaultTimeout(6500)
+  page.on('pageerror',e=>errors.push(e.stack))
+  await fund(15000)
+  const ticket=page.locator('#spotTicket')
+  const review=page.locator('#spotReview')
+  const confirm=page.locator('#spotConfirm')
+  const amount=page.locator('#spotAmount')
+  const fill=async(s)=>{await amount.fill(s);await review.click();await confirm.waitFor()}
+  const open=async(lang,width)=>{
+    await page.setViewportSize({width,height:width>800?900:820})
+    await page.goto(l.base+'/'+lang+'/terminal')
+    await page.click('#balance')
+    await page.locator('#selectedAmount').filter({hasText:'150'}).waitFor()
+    await page.click('#realWallet')
+    await review.waitFor()
+    assert.equal(await page.locator('[data-direction=up]').isVisible(),false)
+    assert.equal(await ticket.evaluate(el=>el.scrollWidth<=el.clientWidth+1),true)
+  }
+  const snap=async name=>{if(process.env.SPOT_SHOTS==='1')await page.screenshot({path:'../'+name+'.png'})}
+  await open('az',1440)
+  assert.equal(await review.isDisabled(),true)
+  assert.equal(broker.calls.length,0)
+  await snap('offline')
+  enable()
+  await page.reload()
+  await review.waitFor()
+  await snap('buy')
+  await fill('50,25')
+  assert.equal((await api('balance')).data.cents,'15000')
+  await snap('confirm')
+  await confirm.click()
+  await page.waitForFunction(()=>document.querySelector('#cash').textContent.includes('99.75'))
+  await page.reload()
+  await page.click('[data-spot-side=sell]')
+  await fill('0.0005025')
+  await confirm.click()
+  await page.waitForFunction(()=>document.querySelector('#cash').textContent.includes('150'))
+  assert.equal((await api('balance')).data.cents,'15000')
+  assert.equal(broker.calls.filter(x=>x.op==='execute').length,2)
+  await page.click('#backToDemo')
+  assert.equal(await page.locator('[data-direction=up]').isVisible(),true)
+  for(const [lang,width] of [['az',390],['tr',320],['en',768]]){
+    await open(lang,width)
+    await fill('5')
+    await snap('mobile-'+lang)
+    await page.click('#spotCancel')
+    await page.click('#backToDemo')
+    assert.equal(await ticket.isVisible(),false)
+  }
+  assert.deepEqual(errors,[])
+  console.log('PASS real wallet flow, disabled venue, buy, reload, sell, demo isolation, AZ/TR/EN and mobile')
+} finally { await browser.close();await close() }

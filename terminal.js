@@ -290,6 +290,14 @@ function renderWallet(){
  for(const [id,mode] of [['realWallet','real'],['virtual','demo']]) $('#'+id).setAttribute('aria-pressed',String(walletMode===mode))
  $('#walletView').hidden=!real
  document.body.classList.toggle('view-real',real)
+ if(real && azn && !window.OxSpot && !document.getElementById('spotScript')){
+  const s=document.createElement('script')
+  s.id='spotScript'
+  s.src='/spot.js?v=1'
+  s.onerror=()=>{s.remove();if(walletMode==='real')notify(oxLabel('Alış və satış yüklənmədi','Alım satım yüklenemedi','Trading could not load'))}
+  document.head.append(s)
+ }
+ window.OxSpot?.sync()
 }
 async function refreshWallet(){
  if(!walletReady || !oxMember)return

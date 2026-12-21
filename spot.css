@@ -1,0 +1,35 @@
+#spotTicket[hidden]{display:none}
+#spotTicket{grid-column:1/-1;display:grid;gap:10px;min-width:0;font-size:13px}
+#spotTicket .st-buttons{display:flex;gap:6px;min-width:0}
+#spotTicket button,#spotTicket input{border:1px solid var(--line);background:var(--panel);color:inherit;border-radius:11px;min-height:44px;padding:9px;font-weight:600;min-width:0}
+#spotTicket button{flex:1;justify-content:center;text-align:center}
+#spotTicket button[aria-pressed=true]{background:#24c8791a;color:var(--accent);border-color:var(--accent)}
+#spotTicket button[data-spot-side=sell][aria-pressed=true]{color:#ff9299;background:#ff556814;border-color:#ff9299}
+#spotTicket input{font-size:16px;width:100%;font-variant-numeric:tabular-nums}
+#spotTicket :is(button,input,summary):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#spotTicket .st-go{color:#082419;background:var(--accent);flex:auto}
+#spotTicket :disabled{opacity:.5;cursor:not-allowed}
+#spotTicket strong{font-size:16px;overflow-wrap:anywhere}
+#spotTicket .st-line{display:flex;flex-wrap:wrap;gap:3px 8px;justify-content:space-between;font-variant-numeric:tabular-nums}
+#spotTicket :is(.st-note,label,summary,.st-line span){color:var(--muted)}
+#spotStatus:empty{display:none}
+#spotTicket small{display:block;overflow-wrap:anywhere;border-top:1px solid var(--line);padding:8px 0;line-height:1.45}
+#spotTicket details{max-height:150px;overflow:auto}
+#spotTicket summary{cursor:pointer;padding-block:4px}
+@media(max-width:900px){
+ body.view-real #walletView:has(#spotTicket:not([hidden])){max-height:min(51dvh,440px);overflow:auto;overscroll-behavior:contain}
+ #spotTicket{gap:7px}
+ #spotTicket .st-line{font-size:12px}
+}
+#walletView:has(#spotTicket:not([hidden])) #fundAZN:not([hidden]){
+ grid-column:1/-1;background:transparent;color:var(--accent);border:1px solid var(--line)
+}
+#walletView:has(#spotTicket:not([hidden])) p{grid-column:1/-1}
+#spotTicket details{background:none;border:0;margin:0;padding:0}
+#spotTicket details summary{padding:6px 0;min-height:0}
+@media(max-width:900px){
+ #walletView:has(#spotTicket:not([hidden])){grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ #walletView:has(#spotTicket:not([hidden])) #realTotal{text-align:right}
+ #walletView:has(#spotTicket:not([hidden])) #fundAZN:not([hidden]){grid-column:1}
+ #walletView:has(#spotTicket:not([hidden])) #fundAZN:not([hidden])~#backToDemo{grid-column:2}
+}
