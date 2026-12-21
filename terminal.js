@@ -263,12 +263,13 @@ currencyBox.onkeydown=e=>{
 }
 function renderWallet(){
  const real=walletMode!=='demo',azn=accountCode==='AZN'
+ const practiceLabel=document.documentElement.lang==='az'?'Virtual':'Demo'
  const available=usd(engine.available(book))
  const login=oxLabel('Daxil ol','Giriş yap','Sign in')
  const active=coinText(accountCode)
- $('#accountLabel').textContent=real?accountCode:'Demo'
+ $('#accountLabel').textContent=real?accountCode:practiceLabel
  $('#cash').textContent=real?active:available
- balance.title=(real?accountCode+' ':'Demo ')+$('#cash').textContent
+ balance.title=(real?accountCode+' ':practiceLabel+' ')+$('#cash').textContent
  $('#demoValue').textContent=available
  $('#realName').textContent=accountCode
  $('#selectedAmount').textContent=!walletReady?'…':oxMember?active:login
