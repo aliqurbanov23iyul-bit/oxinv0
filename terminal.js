@@ -187,7 +187,54 @@ function usdLabel(){
  const cents=oxMember?.balanceUsdCents
  return Number.isSafeInteger(cents) ? usd(cents/100) : '—'
 }
-let aznAmount='—',aznSeq=0
+let aznAmount='—',aznSeq=0,aznBalance=null
+const displayPicker=document.createElement('section')
+displayPicker.className='displayPicker'
+displayPicker.innerHTML=`<label for="walletCurrency">${oxLabel('Balansın görünüş valyutası','Bakiye görüntüleme para birimi','Display currency')}</label>
+<select id="walletCurrency"></select><small role="status"></small>`
+accounts.querySelector('h2').after(displayPicker)
+const currencySelect=$('#walletCurrency'),rateInfo=displayPicker.querySelector('small')
+const language=document.documentElement.lang
+let preferredCurrency=read('displayCurrency',''),fx=null,fxLoading=false,fxTime=0
+const originalLabel=oxLabel('Hesabın öz valyutası','Hesabın kendi para birimi','Original currency')
+currencySelect.add(new Option(originalLabel,''))
+async function loadCurrencies(){
+ if(fxLoading || (fx && Date.now()-fxTime<1800000))return
+ fxLoading=true
+ rateInfo.textContent=oxLabel('Məzənnələr yüklənir…','Kurlar yükleniyor…','Loading rates…')
+ try{
+  const res=await fetch('/api/quotes?pair=balances',{credentials:'omit',signal:AbortSignal.timeout(11000)})
+  if(!res.ok)throw Error()
+  const {rates,date}=await res.json()
+  if(!rates.USD || rates.AZN!==1 || !Number.isFinite(Date.parse(date)))throw Error()
+  const codes=Object.keys(rates).filter(c=>/^[A-Z]{3}$/.test(c)&&Number.isFinite(rates[c])&&rates[c]>0)
+  const names=Intl.DisplayNames && new Intl.DisplayNames([language],{type:'currency'})
+  const first=['AZN','USD','EUR','TRY','GBP','GEL','RUB','AED']
+  currencySelect.replaceChildren(new Option(originalLabel,''))
+  for(const code of new Set([...first.filter(c=>codes.includes(c)),...codes.sort()])){
+   currencySelect.add(new Option(code+' · '+(names?.of(code)||code),code))
+  }
+  fx=rates
+  fxTime=Date.now()
+  currencySelect.value=codes.includes(preferredCurrency)?preferredCurrency:''
+  rateInfo.textContent='CBAR · '+date.split('-').reverse().join('.')+' · '+oxLabel('Yalnız görünüş','Yalnızca görünüm','Display only')
+ }catch{
+  fx=null
+  rateInfo.textContent=oxLabel('Məzənnə alınmadı. İlkin məbləğ göstərilir.','Kur alınamadı. Asıl tutar gösteriliyor.','Rates unavailable. Showing original balance.')
+ }finally{fxLoading=false;renderWallet()}
+}
+currencySelect.onchange=()=>{
+ preferredCurrency=currencySelect.value
+ save('displayCurrency',preferredCurrency)
+ renderWallet()
+}
+function displayValue(amount,base){
+ const code=currencySelect.value
+ if(!fx || !code || base===code || !Number.isFinite(amount))return ''
+ return new Intl.NumberFormat(language,{maximumFractionDigits:2,minimumFractionDigits:2}).format(amount*fx[base]/fx[code])
+}
+if(preferredCurrency)loadCurrencies()
+setInterval(()=>{if(!document.hidden && preferredCurrency)loadCurrencies()},1800000)
 async function refreshAZN(){
  if(!oxMember)return
  const seq=++aznSeq
@@ -197,20 +244,35 @@ async function refreshAZN(){
   const data=await res.json()
   if(seq!==aznSeq)return
   if(data.currency!=='AZN'||!/^\d+$/.test(data.cents)||!Number.isSafeInteger(Number(data.cents)))throw Error()
-  aznAmount=OX.num(Number(data.cents)/100,2)+' ₼'
- }catch{if(seq!==aznSeq)return;aznAmount='—'}
+  aznBalance=Number(data.cents)/100
+  aznAmount=OX.num(aznBalance,2)+' ₼'
+ }catch{if(seq!==aznSeq)return;aznBalance=null;aznAmount='—'}
  renderWallet()
 }
 function renderWallet(){
  const real=walletMode!=='demo',azn=walletMode==='azn'
  const available=usd(engine.available(book))
  const login=oxLabel('Daxil ol','Giriş yap','Sign in')
- $('#accountLabel').textContent=azn?'AZN':real?'USD':'Demo'
- $('#cash').textContent=azn?aznAmount:real?usdLabel():available
+ const base=azn?'AZN':'USD'
+ const amount=azn?aznBalance:real?oxMember?.balanceUsdCents/100:engine.available(book)
+ const converted=displayValue(amount,base)
+ const original=azn?aznAmount:real?usdLabel():available
+ const code=currencySelect.value
+ $('#accountLabel').textContent=converted?(real?'': 'Demo · ')+code:real?base:'Demo'
+ const compact=converted && converted.length>9 && matchMedia('(max-width:640px)').matches
+ $('#cash').textContent=compact?'≈ '+new Intl.NumberFormat(language,{notation:'compact',maximumFractionDigits:1}).format(amount*fx[base]/fx[code]):converted?'≈ '+converted:original
+ balance.title=converted?`${original} ≈ ${converted} ${code}`:original
  $('#demoValue').textContent=available
  $('#realName').textContent='USD'
  $('#usdAmount').textContent=!walletReady?'…':oxMember?usdLabel():login
  $('#aznAmount').textContent=!walletReady?'…':oxMember?aznAmount:login
+ for(const [id,value,source] of [['virtual',engine.available(book),'USD'],['realWallet',oxMember?.balanceUsdCents/100,'USD'],['aznWallet',aznBalance,'AZN']]){
+  const row=$('#'+id+' span')
+  const equivalent=displayValue(value,source)
+  let note=row.querySelector('.equivalent')
+  if(!note && equivalent){note=document.createElement('small');note.className='equivalent';row.append(note)}
+  if(note)note.textContent=equivalent?'≈ '+equivalent+' '+code:''
+ }
  $('#realTotal').textContent=azn?aznAmount:usdLabel()
  $('#walletView div span').textContent=azn?'AZN':'USD'
  $('#walletView p').textContent=oxLabel('Sintetik qrafik · Yalnız baxış','Sentetik grafik · Yalnızca izleme','Synthetic chart · View only')
@@ -244,7 +306,7 @@ document.addEventListener('visibilitychange',()=>{
 function accountMenu(open) {
   accounts.hidden = !open
   balance.setAttribute('aria-expanded', open)
-  if(open){renderWallet();refreshWallet()}
+  if(open){renderWallet();refreshWallet();loadCurrencies()}
 }
 function switchWallet(mode){
  if((mode==='real'||mode==='azn')&&!oxMember){

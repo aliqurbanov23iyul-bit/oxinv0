@@ -62,3 +62,10 @@ header button.deposit b{display:none}
 }
 .op-funds{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;margin:16px 0;padding:16px;background:var(--tile);border-radius:14px;font-weight:600}.op-funds strong{color:var(--accent)}
 @media(max-width:409px){header a.logo{display:none}}
+
+header .account #accounts{max-height:calc(100dvh - 84px)}
+#accounts .displayPicker{display:grid;gap:7px;font-size:13px;padding:0 3px 8px;text-align:left}
+#accounts .displayPicker select{font:inherit;font-weight:600;color:inherit;background:var(--tile);border:1px solid var(--line);border-radius:12px;padding:0 10px;width:100%;min-width:0;height:44px;color-scheme:dark}
+#accounts .displayPicker option{background:#191c1b;color:white}
+#accounts .displayPicker small{font-size:11px;color:var(--muted);white-space:normal}
+#accounts .equivalent:not(:empty){display:block;color:var(--accent);font-size:12px;margin-top:4px;overflow-wrap:anywhere}

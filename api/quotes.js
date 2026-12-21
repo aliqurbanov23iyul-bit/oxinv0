@@ -55,6 +55,16 @@ async function candles(asset,interval){
 module.exports=async(req,res)=>{
  if(req.method!=='GET')return res.status(405).end()
  const {pair,interval='1'}=req.query
+ if(pair==='balances'){
+  try{
+   const days=await cached('cbar',1800000,cbar)
+   const [date,rates]=days.reduce((a,b)=>a[0]>b[0]?a:b)
+   if(Date.now()-Date.parse(date)>7*86400000)throw Error()
+   const currencies=Object.fromEntries(Object.entries(rates).filter(([code])=>!['XAU','XAG','XPT','XPD','SDR'].includes(code)))
+   res.setHeader('Cache-Control','public, s-maxage=1800')
+   return res.status(200).json({date,rates:currencies,source:'CBAR'})
+  }catch{return res.status(503).json({error:'unavailable'})}
+ }
  if(typeof pair!=='string'||!/^[A-Z]{3,5}-[A-Z]{3}$/.test(pair)||!['1','5','15','60'].includes(interval))return res.status(400).json({error:'pair'})
  const [a,b]=pair.split('-')
  try{
