@@ -347,10 +347,26 @@ function Editor({ initial, w, lang, save, data, preview, busy }) {
     </form>
   )
 }
+// Accept a copied bank field label without changing a reference that itself starts with RRN.
+function bankReference(value) {
+  const match=value.trim().match(/^RRN(?:\s*[:：]\s*|\s+)([a-z0-9_-]{5,64})$/i)
+  return match ? match[1] : value
+}
 function Record({ r, w, lang, decide, busy }) {
   const [answer, set] = useState(''), [ref,R]=useState(''),[origin,S]=useState('')
   const coin=r.method.asset==='USDT'
   const t=(az,tr,en)=>({az,tr,en})[lang]
+  const bankPanel=useRef(null)
+  useEffect(()=>{
+    if(answer==='approved'&&!coin)bankPanel.current?.scrollIntoView({block:'nearest'})
+  },[answer,coin])
+  const sourceId=origin.trim(), receiptId=ref.trim()
+  const bankSourceOk=/^[a-z0-9_-]{5,48}$/i.test(sourceId)&&!/[0-9]{12}/.test(sourceId)
+  const sameBankId=!!receiptId&&receiptId.toUpperCase()===sourceId.toUpperCase()
+  const bankRefOk=/^[a-z0-9_-]{5,64}$/i.test(receiptId)&&!sameBankId
+  const validProof=coin?!!sourceId&&/^(0x)?[0-9a-f]{64}$/i.test(receiptId):bankSourceOk&&bankRefOk
+  const wrongSource=!!sourceId&&!bankSourceOk
+  const wrongRef=!!receiptId&&!bankRefOk
   return (
     <div className="pm-record">
       <div className="pm-flex">
@@ -391,17 +407,36 @@ function Record({ r, w, lang, decide, busy }) {
         <>
           <p>{coin?t('Şəbəkəni, USDT tokenini, məbləği, alıcını, göndərəni və yekun təsdiqi ayrıca yoxlayın. Birja və ortaq ünvanları təsdiqləməyin.','Ağı, USDT tokenini, tutarı, alıcıyı, göndereni ve kesinleşmeyi doğrulayın. Ortak adresleri onaylamayın.','Independently verify network, token, amount, destination, sender ownership and finality. Do not approve pooled or exchange addresses.'):w.decision}</p>
           {answer ? (
-            <div className="pm-flex">
-              {answer==='approved'&&<label>{coin?t('Təsdiqlənmiş göndərən ünvanı','Doğrulanan gönderen adresi','Verified source wallet'):t('İlkin hesabın sabit bank kodu (kart nömrəsi yazmayın)','Kaynak hesabın sabit banka kodu (kart numarası yazmayın)','Stable source account ID (never a card number)')}<input name="origin" value={origin} onChange={e=>S(e.target.value)} autoComplete="off" maxLength={52}/></label>}
-              {answer==="approved" && <label>{coin?'TXID':lang==="az"?"Çıxarışdakı əməliyyat ID-si":lang==="tr"?"Banka işlem numarası":"Bank transaction ID"}<input autoComplete="off" name="receipt" maxLength={66} value={ref} onChange={e=>R(e.target.value)} /></label>}
+            <div className="pm-flex" ref={bankPanel}>
+              {answer==='approved' && (coin ? <>
+                <label>{t('Təsdiqlənmiş göndərən ünvanı','Doğrulanan gönderen adresi','Verified source wallet')}
+                  <input name="origin" value={origin} onChange={e=>S(e.target.value)} autoComplete="off" maxLength={52}/></label>
+                <label>TXID<input autoComplete="off" name="receipt" maxLength={66} value={ref} onChange={e=>R(e.target.value)}/></label>
+              </> : <div className="pm-bank-proof">
+                <label>{t('Göndərən hesabın sabit ID-si','Gönderen hesabın sabit kimliği','Stable sender account ID')}
+                  <input name="origin" autoComplete="off" spellCheck={false} autoCapitalize="off" value={origin} onChange={e=>S(e.target.value)}
+                    aria-invalid={wrongSource} aria-describedby="pm-source-help"/>
+                </label>
+                <small id="pm-source-help" aria-live="polite">{wrongSource?
+                  t('5–48 simvol istifadə edin. Ardıcıl 12 rəqəm, kart nömrəsi və RRN qəbul edilmir.','5–48 karakter girin. Art arda 12 rakam, kart numarası ve RRN kabul edilmez.','Use 5–48 characters. Avoid 12 consecutive digits, card numbers and the RRN.'):
+                  t('Bank qeydlərində eyni hesab üçün dəyişməyən kodu yazın. Kart nömrəsini və RRN-i bura yazmayın.','Banka kayıtlarında aynı hesap için değişmeyen kodu girin. Buraya kart numarası veya RRN yazmayın.','Use the identifier that stays the same for this account in bank records. Keep card numbers and the RRN out of this field.')}</small>
+                <label>{t('Köçürmənin istinad nömrəsi (RRN)','Transfer referans numarası (RRN)','Transfer reference (RRN)')}
+                  <input name="receipt" value={ref} onChange={e=>R(bankReference(e.target.value))} autoComplete="off" spellCheck={false} autoCapitalize="off"
+                    aria-invalid={wrongRef} aria-describedby="pm-rrn-help"/>
+                </label>
+                <small id="pm-rrn-help" aria-live="polite">{sameBankId?
+                  t('Hesab ID-si və köçürmənin RRN-i fərqli olmalıdır.','Hesap kimliği ile transfer RRN değeri farklı olmalı.','Account ID and transfer RRN must be different.'):
+                  wrongRef?t('5–64 simvol yazın. Latın hərfləri, rəqəmlər, tire və alt xətt qəbul olunur.','5–64 karakter girin. Latin harfleri, rakamlar, tire ve alt çizgi kullanılabilir.','Use 5–64 letters A–Z, digits, hyphens or underscores.'):
+                  t('Bank çıxarışında bu köçürmənin RRN kodunu olduğu kimi köçürün. Prefiks əlavə etməyin.','Banka ekstresindeki bu transfere ait RRN kodunu aynen kopyalayın. Ön ek eklemeyin.','Copy the RRN for this transfer from your bank statement. Do not add a prefix.')}</small>
+              </div>)}
               <button className="outline" onClick={() => set('')}>
                 {w.prev}
               </button>
               <button
                 className="primary"
                 data-confirm={answer}
-                disabled={busy || (answer==="approved" && (!origin.trim()||!(coin?/^(0x)?[0-9a-f]{64}$/i:/^[a-zA-Z0-9_-]{5,64}$/).test(ref.trim())))}
-                onClick={() => decide(answer,ref.trim(),origin.trim())}
+                disabled={busy || (answer==='approved' && !validProof)}
+                onClick={() => decide(answer,receiptId,sourceId)}
               >
                 {w.decisionTitle} · {w[answer]}
               </button>

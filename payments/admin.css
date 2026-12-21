@@ -664,3 +664,10 @@
 .pm-draft{display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:12px;padding:14px 16px;flex:1 1 100%;background:#d8ac5010;border:1px solid #d8ac5033;border-radius:13px}
 .pm-draft strong{font-size:14px;color:#eab968}
 .pm-draft small{margin-top:5px}
+
+.pm-record .pm-bank-proof{display:grid;flex:1 1 100%;gap:6px;min-width:0}
+.pm-record .pm-bank-proof label{font-size:14px;font-weight:600}
+.pm-record .pm-bank-proof small{font-size:12px;line-height:1.5;margin:0 0 9px}
+.pm-record .pm-bank-proof input{font:500 16px/1.4 ui-monospace,monospace}
+.pm-record .pm-bank-proof input[aria-invalid=true]{border-color:#eb867f}
+.pm-record .pm-bank-proof label:has([aria-invalid=true])+small{color:#e99289}

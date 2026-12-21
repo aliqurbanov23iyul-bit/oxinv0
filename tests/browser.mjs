@@ -107,8 +107,30 @@ async function requestDecision(status) {
     await press(a, '[data-request]')
   }
   await wait(a, '.pm-record')
+  if(status==='approved')await size(a,360)
   await a.getByRole('button', { name: status === 'approved' ? 'Təsdiqlə' : 'Rədd et', exact: true }).click()
-  if (status === 'approved') {await a.fill('input[name=origin]','SOURCE-001');await a.fill('input[name=receipt]','BANK-12345')}
+  if (status === 'approved') {
+    const source=a.locator('input[name=origin]'), receipt=a.locator('input[name=receipt]')
+    const approve=a.locator('[data-confirm=approved]')
+    const rrn='QA000012TEST'
+    await source.fill('SOURCE-001')
+    await receipt.fill('RRN '+rrn)
+    assert.equal(await receipt.inputValue(),rrn)
+    assert(await approve.isEnabled())
+    await source.fill(rrn)
+    assert(await approve.isDisabled())
+    await source.fill('SOURCE-001')
+    await receipt.fill('RRN: 001234567890')
+    assert.equal(await receipt.inputValue(),'001234567890')
+    await receipt.fill('RRN001234')
+    assert.equal(await receipt.inputValue(),'RRN001234')
+    await receipt.fill(rrn)
+    assert(await receipt.evaluate(el=>el.getBoundingClientRect().bottom<=window.innerHeight))
+    await fits(a,'mobile bank reference')
+    await photo(a,'rrn-mobile')
+    await size(a,1440)
+    assert(await approve.isEnabled())
+  }
   await press(a, '[data-confirm=' + status + ']')
   await wait(p, '.op-' + status)
   assert.equal(await p.locator('.op-steps li').count(), status === 'approved' ? 4 : 3)
