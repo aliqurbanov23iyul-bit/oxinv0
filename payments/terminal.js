@@ -436,7 +436,8 @@ async function mountReturns(page=0) {
  ${sources.length?`<form class="return-form">
  <label>${w.sourceCredit}<select required name="credit">${sources.map(s=>`<option value="${s.request}">${money(s.available)} · ${date(s.credited_at)} · #${s.request.slice(0,8)}</option>`).join('')}</select></label>
  <label class="op-money">${w.amount}<span><input name="amount" required inputmode="decimal" maxlength="10" placeholder="0.00" autocomplete="off"><b>AZN</b></span></label>
- <small id="returnBalance"></small><p>${w.returnInfo}</p>
+ <div class="returnShortcuts"><button type="button" data-ratio="25">25%</button><button type="button" data-ratio="50">50%</button><button type="button" data-ratio="100">${oxLabel('Hamısı','Tümü','Max')}</button></div>
+ <small id="returnBalance" role="status"></small><p>${w.returnInfo}</p>
  <button type="submit" class="op-main" disabled>${w.returnSend}</button></form>`:`<p>${w.noCredit}</p>`}
  <div role="alert" class="op-error"></div>
  <div class="return-head"><strong>${w.returnList}</strong><button class="op-link" type="button" data-reload>${w.refreshList}</button></div>
@@ -459,6 +460,7 @@ async function mountReturns(page=0) {
    if(!active())return
    busy=false
    root.querySelectorAll('button,input,select').forEach(el=>el.disabled=false)
+   if(form)form.oninput()
    root.querySelector('[role=alert]').textContent=w[e.code]||w.service
   }
  }
@@ -468,11 +470,27 @@ async function mountReturns(page=0) {
    key=crypto.randomUUID()
    const n=cents(amount.value)
    const limit=Number(sources[credit.selectedIndex].available)
-   form.querySelector('button').disabled=!n||n>limit
+   amount.setAttribute('aria-invalid',String(!!amount.value&&(!n||n>limit)))
+   for(const button of form.querySelectorAll('[data-ratio]')){
+    const target=Math.floor(limit*Number(button.dataset.ratio)/100)
+    button.disabled=target===0
+    button.setAttribute('aria-pressed',String(n>0&&n===target))
+   }
+   form.querySelector('[type=submit]').disabled=!n||n>limit
    root.querySelector('#returnBalance').textContent=n>limit?w.insufficient:w.remaining+' · '+money(Number(balance.cents)-n)
   }
   form.oninput=sync
-  form.onsubmit=e=>{e.preventDefault();send('withdraw',{key,credit:credit.value,cents:cents(amount.value)})}
+  form.onclick=e=>{
+   const button=e.target.closest('[data-ratio]')
+   if(!button||busy)return
+   amount.value=(Math.floor(Number(sources[credit.selectedIndex].available)*Number(button.dataset.ratio)/100)/100).toFixed(2)
+   sync()
+  }
+  form.onsubmit=e=>{
+   e.preventDefault()
+   const n=cents(amount.value)
+   if(!busy && n>0 && n<=Number(sources[credit.selectedIndex].available))send('withdraw',{key,credit:credit.value,cents:n})
+  }
   sync()
  }
  root.onclick=e=>{

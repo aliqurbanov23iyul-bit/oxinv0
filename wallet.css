@@ -100,3 +100,12 @@ header .account #accounts{max-height:calc(100dvh - 84px)}
  header .account #balance #cash{font-size:11px;letter-spacing:-.03em}
  header button.deposit{padding-inline:5px}
 }
+
+#accounts .walletActions,#ox-return .returnShortcuts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:10px 0}
+#accounts .walletActions button,#ox-return .returnShortcuts button{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;font-size:12px;font-weight:600;border-radius:12px;background:var(--tile);color:inherit;border:1px solid var(--line);padding:6px 2px}
+#accounts .walletActions button{flex-direction:column;min-height:63px}
+#accounts .walletActions .ico{height:20px;width:20px;color:var(--accent)}
+#accounts .walletActions button:hover,#ox-return .returnShortcuts [aria-pressed=true]{background:#21cc7c22;border-color:var(--accent)}
+#accounts .walletActions button:focus-visible,#ox-return .returnShortcuts button:focus-visible{outline:2px solid var(--accent)}
+#ox-return .returnShortcuts button:disabled{opacity:.45}
+@media(prefers-reduced-motion:no-preference){#accounts .walletActions button:hover .ico{transform:translateY(-2px)}#accounts .walletActions .ico{transition:transform .2s}}
