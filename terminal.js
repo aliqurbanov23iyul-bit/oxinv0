@@ -641,7 +641,7 @@ document.addEventListener('keydown', (e) => {
   refreshWallet()
   renderWallet()
   if(!user)return
-  derivLink(pick)
+  demoOrders(pick)
   pref.avatar=savedAvatar=read('avatar.'+user.id,'initial')
   renderAvatar()
   if(dialog.open&&['profile','personal','start','avatar','settings','realAccount'].includes(panel))redrawPanel()
@@ -662,44 +662,41 @@ document.addEventListener('keydown', (e) => {
 })()
 
 
-function derivLink(t){
- const line=document.createElement('small'),btn=document.createElement('button')
- line.style.cssText='grid-column:1/-1;line-height:1.4'
- line.setAttribute('role','status')
- btn.type='button'
- btn.style.cssText='grid-column:1/-1;border:1px solid var(--accent);color:var(--accent);border-radius:11px;padding:11px;min-height:44px'
- $('#backToDemo').before(line,btn)
- const url=new URL(location.href)
- const failed=url.searchParams.get('deriv')==='failed'
- if(url.searchParams.has('deriv')){
-  url.searchParams.delete('deriv')
-  history.replaceState(history.state,'',url)
-  walletMode='real'
-  renderWallet()
+function demoOrders(t){
+ if(document.getElementById('demoOrders'))return
+ const box=document.createElement('section')
+ box.id='demoOrders'
+ box.style.cssText='grid-column:1/-1;display:grid;gap:10px;background:#101c19;padding:12px;border-radius:12px;color:white;font:14px/1.45 system-ui'
+ const note=document.createElement('strong'),status=document.createElement('output')
+ note.textContent=t('DEMO · Bütün nəticələr əvvəlcədən uğurlu seçilib.','DEMO · Tüm sonuçlar önceden kazanç olarak ayarlandı.','DEMO · All outcomes are preset wins.')
+ const amount=document.createElement('input'),label=document.createElement('label')
+ label.textContent=t('Virtual məbləğ','Sanal tutar','Virtual amount')
+ Object.assign(amount,{type:'number',required:true,min:'1',max:'10000',step:'1',value:'10'})
+ amount.style.cssText='display:block;width:100%;box-sizing:border-box;padding:9px;color:white;background:#24332e;border:1px solid #78958a;border-radius:8px'
+ label.append(amount)
+ const row=document.createElement('div')
+ row.style.cssText='display:flex;gap:8px'
+ status.setAttribute('aria-live','polite')
+ status.textContent=t('Real balans dəyişmir.','Gerçek bakiye değişmez.','Real balance is unaffected.')
+ box.append(note,label,row,status)
+ for(const [name,color] of [[t('Alış','Alış','Buy'),'#61fa78'],[t('Satış','Satış','Sell'),'#ff858a']]){
+  const button=document.createElement('button')
+  button.type='button'
+  button.textContent=name
+  button.style.cssText='flex:1;min-height:44px;border-radius:10px;font-weight:700;color:#101513;background:'+color
+  button.onclick=()=>{
+   if(!amount.reportValidity()||amount.value==='')return
+   const order='DEMO · '+pref.symbol+' · '+name+' · '+amount.value
+   for(const b of row.children)b.disabled=true
+   amount.disabled=true
+   status.textContent=order+t(' · Açıq',' · Açık',' · Open')
+   setTimeout(()=>{
+    status.textContent=order+t(' · Uğurlu (simulyasiya)',' · Kazanç (simülasyon)',' · Win (simulation)')
+    amount.disabled=false
+    for(const b of row.children)b.disabled=false
+   },3000)
+  }
+  row.append(button)
  }
- let next='status'
- async function run(action){
-  btn.disabled=true
-  try{
-   const r=await fetch('/api/deriv/callback',{method:'POST',headers:{'Content-Type':'application/json','X-OX':'1'},
-    body:JSON.stringify({action,lang:document.documentElement.lang}),signal:AbortSignal.timeout(12000)})
-   if(!r.ok)throw Error()
-   const data=await r.json()
-   if(action==='start'){
-    if(new URL(data.url).origin!=='https://auth.deriv.com')throw Error()
-    location.assign(data.url)
-    return
-   }
-   next=data.connected?'disconnect':'start'
-   line.textContent=(data.connected?t('Deriv bağlıdır. ','Deriv bağlı. ','Deriv linked. '):failed&&action==='status'?t('Bağlantı alınmadı. ','Bağlantı kurulamadı. ','Link failed. '):'')+
-    t('Real ticarət bağlıdır. OXINVO balansı köçürülmür.','Gerçek işlemler kapalı. OXINVO bakiyesi aktarılmaz.','Live trading disabled. OXINVO funds stay separate.')
-   btn.textContent=data.connected?t('Bağlantını kəs','Bağlantıyı kes','Disconnect'):t('Deriv hesabını bağla','Deriv hesabını bağla','Connect Deriv')
-  }catch{
-   next='status'
-   line.textContent=t('Deriv bağlantısı yoxlanmadı','Deriv bağlantısı kontrol edilemedi','Could not check Deriv connection')
-   btn.textContent=t('Yenilə','Yenile','Retry')
-  }finally{btn.disabled=false}
- }
- btn.onclick=()=>run(next)
- run('status')
+ $('#backToDemo').before(box)
 }
