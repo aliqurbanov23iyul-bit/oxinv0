@@ -188,7 +188,7 @@ function usdLabel(){
  const cents=oxMember?.balanceUsdCents
  return Number.isSafeInteger(cents) ? usd(cents/100) : '—'
 }
-let aznAmount='—',otherBalances=null,accountCode='AZN'
+let aznMinor=null,aznAmount='—',otherBalances=null,accountCode='AZN'
 const walletCodes='AZN USD EUR TRY GBP RUB GEL AED CAD CHF JPY AUD CNY SAR KZT UAH INR SEK NOK NZD PLN SGD DKK KRW BYN CZK HKD HUF ILS KGS KWD MDL PKR QAR RON RSD TMT UZS'.split(' ')
 const walletFlags={AZN:'az',USD:'us',EUR:'eu',TRY:'tr',GBP:'gb',RUB:'ru',CAD:'ca',CHF:'ch',JPY:'jp',AUD:'au',SAR:'sa',INR:'in',SEK:'se',NOK:'no',NZD:'nz',SGD:'sg'}
 const azCurrencyNames={
@@ -291,6 +291,7 @@ function renderWallet(){
  for(const [id,mode] of [['realWallet','real'],['virtual','demo']]) $('#'+id).setAttribute('aria-pressed',String(walletMode===mode))
  $('#walletView').hidden=!real
  document.body.classList.toggle('view-real',real)
+ document.dispatchEvent(new Event('oxinvo:wallet-rendered'))
 }
 async function refreshWallet(){
  if(!walletReady || !oxMember)return
@@ -316,15 +317,18 @@ async function refreshWallet(){
     !Object.values(data.balances).every(validMinor))throw Error()
   otherBalances=data.balances
   oxMember.balanceUsdCents=Number(data.usdCents)
-  aznAmount=OX.num(Number(data.cents)/100,2)+' ₼'
+  aznMinor=Number(data.cents)
+  aznAmount=OX.num(aznMinor/100,2)+' ₼'
  }catch{
   if(request!==walletRefresh)return
   otherBalances=null
   delete oxMember.balanceUsdCents
+  aznMinor=null
   aznAmount='—'
  }
  renderWallet()
  document.dispatchEvent(new Event('oxinvo:balances'))
+ return aznMinor!==null
 }
 document.addEventListener('visibilitychange',()=>{
  if(!document.hidden&&walletMode!=='demo')refreshWallet()
@@ -720,8 +724,8 @@ function demoOrders(t){
  *{box-sizing:border-box}
  main{padding:14px 15px 18px;font-variant-numeric:tabular-nums}
  svg{width:18px;height:18px;flex:none}
- footer,summary,.step,nav,.trade,.tabs,.dir,.info{display:flex;align-items:center;gap:8px}
- footer,summary,.dir{justify-content:space-between}
+ summary,.step,nav,.trade,.tabs,.dir,.info{display:flex;align-items:center;gap:8px}
+ summary,.dir{justify-content:space-between}
  button,input,select{font:inherit;color:inherit;border:none;min-width:0;background:transparent;font-variant-numeric:tabular-nums}
  button,summary,select{cursor:pointer;touch-action:manipulation}
  button{min-height:42px;border-radius:9px;transition:background .16s,transform .14s,filter .15s}
@@ -734,7 +738,7 @@ function demoOrders(t){
  .step button{display:grid;place-items:center;flex:0 0 42px;color:#e4e9ee}
  .step button:hover{background:#292d30}
  .step div{flex:1;min-width:0;text-align:center}
- label,footer,.sub{color:var(--dim);font-size:12px}
+ label,.sub{color:var(--dim);font-size:12px}
  input,#duration{display:block;font-size:20px;font-weight:700;width:100%;text-align:center;line-height:1.25;appearance:textfield}
  input::-webkit-inner-spin-button,input::-webkit-outer-spin-button{appearance:none}
  input:focus-visible{outline:none}
@@ -754,9 +758,6 @@ function demoOrders(t){
  .down{color:#26090e;background:#ff606f}
  .error{font-size:12px;color:#ffabb1;margin:7px 0}
  .error:empty{display:none}
- footer{margin-top:9px}
- #funds{display:inline-block}
- footer strong{color:#f2f4f6}
  .gain{color:var(--mint);font-size:14px}
  .tabs{border-block:1px solid var(--line);margin:13px -15px 0;padding:0 15px;gap:17px}
  .tabs button{display:flex;align-items:center;gap:6px;min-height:48px;color:var(--dim);padding:0;border-radius:0;font-weight:600;border-bottom:2px solid transparent}
@@ -786,7 +787,6 @@ function demoOrders(t){
  details{margin:0}
  summary{min-height:36px}
  .dir{margin-top:7px;padding:0 12px;min-height:43px;font-size:15px}
- footer{margin-top:6px}
  .tabs{margin:7px -12px 0;padding:0 12px}
  .tabs button{min-height:41px}
  }
@@ -800,12 +800,9 @@ function demoOrders(t){
  <div id="error" class="error" role="status"></div>
  <button class="dir" data-side="up" disabled>${direction('up')}${svg('up')}</button>
  <button class="dir down" data-side="down" disabled>${direction('down')}${svg('down')}</button>
- <footer>${t('Qazanc','Kazanç','Gain')} · 95% <b class="gain">—</b></footer>
- <footer>${t("Virtual balans","Sanal bakiye","Virtual balance")} <strong><output id="funds">—</output></strong></footer>
- <footer>${t('Ayrılan','Ayrılan','Allocated')}<strong id="held">—</strong></footer>
  <div class="tabs"><button>${t('Açıq','Açık','Open')} <b>0</b></button><button>${svg('clock')}${t('Tarixçə','Geçmiş','History')}</button></div>
  <div id="rows"></div></main>`
- const amount=q('#stake'),limit=q('select'),funds=q('#funds')
+ const amount=q('#stake'),limit=q('select')
  const key=String(oxMember.id)
  let state=null,db,busy=false,failed=false,duration=5,history=false,wake,hide
  const reducedMotion=()=>matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -836,6 +833,10 @@ function demoOrders(t){
  const insufficient=t('Balans kifayət etmir.','Bakiye yetersiz.','Insufficient balance.')
  const cap=t('Açıq mövqe limitinə çatdınız.','Açık pozisyon limitine ulaştınız.','Open position limit reached.')
  function problem(book,value){
+  if(accountCode==='AZN'){
+   if(aznMinor===null)return t('AZN balansı təsdiqlənməyib.','AZN bakiyesi doğrulanamadı.','AZN balance unavailable.')
+   if(aznMinor===0)return t('AZN balansı sıfırdır.','AZN bakiyesi sıfır.','AZN balance is zero.')
+  }
   if(!Number.isInteger(value)||value<1||value>10000)return t('1–10 000 arası tam məbləğ yazın.','1–10.000 arasında bir tam sayı girin.','Enter a whole amount from 1 to 10,000.')
   if(value*100>book.cash)return insufficient
   if(+limit.value&&book.open.length>=+limit.value)return cap
@@ -859,7 +860,7 @@ function demoOrders(t){
     book.closed=[...finished,...book.closed].sort((a,b)=>b.end-a.end).slice(0,50)
    }
    if(order){
-    issue=problem(book,order.value)
+    issue=walletMode!=='real'||order.currency!==accountCode? t('Hesab dəyişdi.','Hesap değişti.','Account changed.'):problem(book,order.value)
     if(!issue&&!Number.isFinite(order.entry))issue=noQuote
     if(!issue){
      opened={id:++book.serial,side:order.side,symbol:order.symbol,entry:order.entry,cost:order.value*100,gain:order.value*95,start:now,end:now+order.seconds*1000}
@@ -892,9 +893,6 @@ function demoOrders(t){
     const gain=settled.reduce((n,x)=>n+x.gain,0)
     announce(t('Qazanc','Kazanç','Profit')+' +'+usd(gain)+' · '+(settled.length===1?settled[0].symbol:settled.length+'×'))
    }
-   if(previous&&previous.cash!==book.cash&&!reducedMotion()){
-    funds.animate([{transform:'translateY(4px)',opacity:.45},{transform:'none',opacity:1}],{duration:290})
-   }
    clearTimeout(wake)
    if(book.open.length)wake=setTimeout(()=>sync(),Math.max(0,Math.min(...book.open.map(x=>x.end))-Date.now()))
   }
@@ -919,11 +917,20 @@ function demoOrders(t){
   render()
  })
  all('.tabs button').forEach((btn,i)=>btn.onclick=()=>{history=!!i;render()})
- for(const btn of all('.dir'))btn.onclick=()=>{
+ document.addEventListener('oxinvo:wallet-rendered',render)
+ for(const btn of all('.dir'))btn.onclick=async()=>{
   if(busy||!state||failed||walletMode!=='real'||problem(state,amount.valueAsNumber))return
   busy=true
   render()
-  sync({side:btn.dataset.side,value:amount.valueAsNumber,symbol:String(pref.symbol),entry:current(),seconds:duration})
+  const currency=accountCode,symbol=String(pref.symbol),value=amount.valueAsNumber,seconds=duration
+  const confirmed=currency!=='AZN'||await refreshWallet()
+  if(!confirmed||failed||walletMode!=='real'||currency!==accountCode||symbol!==pref.symbol||
+     seconds!==duration||value!==amount.valueAsNumber||problem(state,value)){
+   busy=false
+   render()
+   return
+  }
+  sync({side:btn.dataset.side,value,symbol,entry:current(),seconds,currency})
  }
  let signature=''
  function render(){
@@ -932,14 +939,11 @@ function demoOrders(t){
   q('#error').textContent=error
   q('#duration').textContent=time(duration)
   q('summary .sub').textContent=limit.selectedOptions[0].textContent
-  q('.gain').textContent=amount.validity.valid?'+'+usd(value*95):'—'
   all('.step button').forEach((b,i)=>b.disabled=[value<=1,value>=10000,duration===5,duration===300][i])
   all('nav button').forEach((b,i)=>b.setAttribute('aria-pressed',String(+b.dataset.value===(i<3?value:duration))))
   all('.tabs button').forEach((b,i)=>b.setAttribute('aria-pressed',String(!!i===history)))
   all('.dir').forEach(b=>b.disabled=!state||busy||!!error)
   if(!state)return
-  funds.textContent=usd(state.cash)
-  q('#held').textContent=usd(state.open.reduce((n,x)=>n+x.cost,0))
   q('.tabs b').textContent=state.open.length
   const list=q('#rows'),items=history?state.closed:state.open
   const next=history+':'+items.map(x=>x.id).join(',')
