@@ -51,10 +51,7 @@ function save(key, data) {
     return false
   }
 }
-const fresh = () => ({ open: [], closed: [] })
-/** @type {VirtualPositionRepository} */
-const positionRepo = { load: () => read('ledger', fresh()), save: (book) => save('ledger', book) }
-let book = positionRepo.load()
+let book={enabled:false,availableCents:0,open:[],closed:[]}
 const palette = [
   ['#23c575', '#ff5568'],
   ['#51c9ee', '#fa9664'],
@@ -103,11 +100,14 @@ const oxLabel=(az,tr,en)=>({az,tr,en}[document.documentElement.lang]||en)
 const oxFull=()=>oxMember?([oxMember.firstName,oxMember.lastName].filter(Boolean).join(' ')||oxMember.email.split('@')[0]):oxLabel('Qonaq','Misafir','Guest')
 const oxNumber=()=>oxMember?String(oxMember.memberNo):''
 const oxInitials=()=>esc(oxFull().split(' ').filter(Boolean).slice(0,2).map(n=>Array.from(n)[0]).join('').toLocaleUpperCase(document.documentElement.lang))
-const oxNotice=()=>oxMember?oxLabel('Məşq məlumatları və profil şəkli bu brauzerdə saxlanılır.','Alıştırma verileri ve profil resmi bu tarayıcıda saklanır.','Practice data and profile pictures stay in this browser.'):T('profileNote')
+const oxNotice=()=>oxMember?oxLabel('Demo balansını admin idarə edir.','Demo bakiyesini yönetici belirler.','The administrator controls demo credit.'):T('profileNote')
 const persist = () => save('preferences', {...pref, avatar:oxMember?read('preferences',{}).avatar||'jade':savedAvatar})
 const repo = new Instruments((id) => pref.favorites.includes(id)),
   feed = new ExchangeFeed(repo),
   engine = new PracticeEngine(feed)
+// Use the same deterministic practice prices as server-side settlement.
+feed.pairs.clear()
+feed.connect=()=>{}
 const asset = () => repo.get(pref.symbol),
   price = (v, id = pref.symbol) => Number.isFinite(v)?OX.num(v, repo.get(id).precision):'—'
 const current = (id = pref.symbol, t = now()) => feed.price(id, t)
@@ -317,64 +317,127 @@ $('#pastTab').onclick = () => {
 let pendingClick = 0,
   latestClosed = null,
   opening = null
-function transact(operation) {
-  const commit = () => {
-    if (!storageFailed) book = positionRepo.load()
-    if (operation()) positionRepo.save(book)
-  }
-  if (navigator.locks) return navigator.locks.request(prefix + 'ledger', commit)
-  commit()
+// Only UI notes and practice goals are local. The server owns positions and balances.
+function detailKey(){return 'demo-details.'+oxMember.id}
+function transact(operation){
+ if(!oxMember)return
+ if(operation()){
+  const notes=Object.fromEntries(book.closed.filter(p=>p.note||p.tags||p.trialId).map(p=>[p.id,{note:p.note,tags:p.tags,trialId:p.trialId}]))
+  save(detailKey(),{notes,trial:book.trial})
+ }
 }
-function settle(closeId) {
-  const results = engine.settle(book, now(), closeId)
-  if (!results.length) return false
-  for (const p of results) notifications.publish(p.reason, p.asset, p.ended, p.pnl)
-  latestClosed = { position: results[0], at: performance.now() }
-  if (walletMode==='demo' && pref.showToast)
-    notify(
-      results
-        .map((p) => repo.get(p.asset).symbol + ' · ' + reasonLabel(p.reason) + ' ' + sign(p.pnl))
-        .join(' / '),
-    )
-  if (panel === 'trades') historyTab = 'closed'
+let demoLoaded=false,demoBusy=false,demoRevision=-1,demoNext=0,demoOffline=false
+const demoInfo=document.createElement('div')
+demoInfo.id='demoAccess'
+demoInfo.setAttribute('role','status')
+demoInfo.style.cssText='grid-column:1/-1;color:var(--muted,#c6cbd1);font-size:12px;line-height:1.4;margin:6px 0'
+$('.directions').before(demoInfo)
+function demoGate(){
+ if(!demoLoaded)return oxLabel('Hesab yoxlanılır…','Hesap kontrol ediliyor…','Checking account…')
+ if(demoOffline)return oxLabel('Əlaqə kəsildi. Yenidən yoxlanılır.','Bağlantı kesildi. Tekrar deneniyor.','Offline. Retrying.')
+ if(!oxMember)return oxLabel('Əməliyyat üçün hesaba daxil olun.','İşlem için giriş yapın.','Sign in to trade.')
+ if(!book.enabled)return oxLabel('Əməliyyat üçün admin icazəsi lazımdır.','İşlem için yönetici izni gerekiyor.','Admin approval required to trade.')
+ if(book.availableCents<100)return oxLabel('Demo balansı kifayət etmir.','Demo bakiyesi yetersiz.','Insufficient demo balance.')
+ return ''
+}
+function updateAccess(){
+ const reason=demoGate()
+ demoInfo.hidden=!reason
+ demoInfo.textContent=reason
+ if(demoLoaded&&!demoOffline&&!oxMember){
+  const link=document.createElement('a')
+  link.href=OX.url('index')+'?account=login'
+  link.textContent=oxLabel('Daxil ol','Giriş yap','Sign in')
+  link.style.cssText='display:block;color:var(--accent);font-weight:600'
+  demoInfo.append(link)
+ }
+ for(const b of all('[data-direction]'))b.disabled=!!reason||demoBusy
+}
+function receiveDemo(data){
+ if(data.revision<demoRevision)return
+ demoRevision=data.revision
+ if(data.unchanged)return
+ const previous=book,extras=read(detailKey(),{})||{}
+ book={enabled:data.enabled,availableCents:data.availableCents,open:data.open,closed:data.closed,trial:previous.trial||extras.trial}
+ for(const p of [...book.open,...book.closed]){
+  const local=previous.open.find(x=>x.id===p.id)||previous.closed.find(x=>x.id===p.id)||extras.notes?.[p.id]
+  if(local){
+   p.note=local.note||''
+   p.tags=local.tags||''
+   p.trialId=local.trialId
+  }
+ }
+ const added=book.open.find(x=>x.id===data.opened)
+ if(added){
+  recordTrialEntry(added)
+  sideTab='open'
+  opening={id:added.id,at:performance.now()}
+  followPrice()
+  chime()
+ }
+ const results=book.closed.filter(p=>previous.open.some(x=>x.id===p.id))
+ if(results.length){
+  for(const p of results)notifications.publish(p.reason,p.asset,p.ended,p.pnl)
+  latestClosed={position:results[0],at:performance.now()}
+  if(pref.showToast&&!window.oxMotionReady)notify(results.map(p=>repo.get(p.asset).symbol+' · '+reasonLabel(p.reason)+' '+sign(p.pnl)).join(' / '))
+  if(panel==='trades')historyTab='closed'
   chime()
   milestones('practice')
-  renderBook()
-  queueChart()
-  return true
+ }
+ renderBook()
+ queueChart()
+ if(added)document.dispatchEvent(new CustomEvent('oxinvo:demo-open',{detail:{position:added}}))
+ if(results.length)document.dispatchEvent(new CustomEvent('oxinvo:demo-close',{detail:{positions:results}}))
 }
-function openPosition(side) {
-  if (walletMode!=='demo') return
-  if (performance.now() < pendingClick) return
-  pendingClick = performance.now() + 550
-  const val = amount.valueAsNumber,
-    fixedEnd = pref.deadline,
-    duration = pref.seconds,
-    id = pref.symbol,
-    limits = riskUnits(pref.risk, val)
-  transact(() => {
-    if(walletMode!=='demo')return false
-    const changed = settle()
-    try {
-      const opened=now(), seconds=fixedEnd ? fixedEnd-opened : duration
-      if(fixedEnd && (seconds<5 || seconds>3600)) throw Error('timeExpired')
-      const p = engine.open(book, id, side, val, seconds, opened, ...limits, crypto.randomUUID())
-      recordTrialEntry(p)
-      sideTab = 'open'
-      if(!reduced()) $('[data-direction="'+side+'"]').animate(
-        [{boxShadow:'inset 0 0 0 2px #fff9',transform:'scale(.965)'},{boxShadow:'inset 0 0 0 1px #fff0',transform:'scale(1)'}],
-        {duration:270,easing:'ease-out'})
-      opening = { id: p.id, at: performance.now() }
-      followPrice()
-      chime()
-      renderBook()
-      return true
-    } catch (e) {
-      notify(e.message==='staleQuote'?quoteWait():T(e.message))
-      return changed
-    }
-  })
+async function demoRequest(action='demoSync',fields={}){
+ if(!oxMember||demoBusy)return
+ demoBusy=true
+ const syncing=action==='demoSync'
+ if(!syncing)updateAccess()
+ try{
+  const response=await fetch('/api/auth',{method:'POST',headers:{'Content-Type':'application/json','X-OX':'1'},cache:'no-store',
+   body:JSON.stringify({action,memberId:oxMember.id,revision:demoRevision,...fields}),signal:AbortSignal.timeout(10000)})
+  const data=await response.json()
+  if(response.status===401){location.reload();return}
+  if(!response.ok){
+   if(data.error==='demoDenied')book.enabled=false
+   else if(['invalid','insufficient','badRisk'].includes(data.error))notify(T(data.error))
+   else if(data.error==='demoLimit')notify(oxLabel('Maksimum 30 mövqe','En fazla 30 pozisyon','Maximum 30 positions'))
+   else throw Error()
+   demoNext=0
+   return
+  }
+  demoOffline=false
+  receiveDemo(data)
+  demoNext=Date.now()+(book.open.length?3000:15000)
+ }catch{
+  demoOffline=true
+  demoNext=Date.now()+6000
+ }finally{
+  demoBusy=false
+  demoLoaded=true
+  updateAccess()
+ }
 }
+function pollDemo(){
+ if(!oxMember||demoBusy||document.hidden)return
+ if(Date.now()>=demoNext||(!demoOffline&&book.open.some(p=>p.expires<=now()||p.stop||p.take)))demoRequest()
+}
+function settle(id){
+ if(id&&!demoBusy)demoRequest('demoClose',{id})
+ return false
+}
+function openPosition(side){
+ if(demoBusy||demoGate()||performance.now()<pendingClick)return
+ const val=amount.valueAsNumber,deadline=pref.deadline||null
+ if(!Number.isInteger(val)||val<1||val>10000)return notify(T('invalid'))
+ if(val>engine.available(book))return notify(T('insufficient'))
+ if(deadline&&(deadline-now()<5||deadline-now()>3600))return notify(T('timeExpired'))
+ const [stop,take]=riskUnits(pref.risk,val)
+ pendingClick=performance.now()+550
+ demoRequest('demoOpen',{requestId:crypto.randomUUID(),asset:pref.symbol,side,amount:val,seconds:pref.seconds,deadline,stop,take})
+}
+updateAccess()
 for (const b of all('[data-direction]')) b.onclick = () => openPosition(b.dataset.direction)
 $('#terminalTab').onclick = () => {
   accountMenu(false)
@@ -422,7 +485,7 @@ function updateFeed(){
  feedBadge.classList.toggle('ready',ready)
  $('.quote small').textContent=live?'Kraken':T('sim')
  plot.setAttribute('aria-label',asset().symbol+' · '+feedBadge.textContent)
- for(const button of all('[data-direction]'))button.disabled=live&&!ready
+ updateAccess()
 }
 feed.onPrice=id=>{
  if(document.hidden || id!==pref.symbol)return
@@ -434,7 +497,7 @@ function pulse() {
   clearTimeout(pulseTimer)
   if (document.hidden) return
   updateFeed()
-  if (book.open.length) transact(() => settle())
+  pollDemo()
   updateClock()
   updateQuotes()
   checkAlerts()
@@ -442,11 +505,6 @@ function pulse() {
   pulseTimer = setTimeout(pulse, 1010 - (Date.now() % 1000))
 }
 addEventListener('storage', (e) => {
-  if (e.key === prefix + 'ledger') {
-    book = positionRepo.load()
-    renderBook()
-    queueChart()
-  }
   if (e.key === prefix + 'progress') {
     refreshMissions()
     if(dialog.open && ['profile','start','tasks','status','stats'].includes(panel))redrawPanel()
@@ -470,7 +528,7 @@ addEventListener('pagehide', () => {
 addEventListener('pageshow', pulse)
 document.addEventListener('visibilitychange', pulse)
 document.addEventListener('resume', () => {
-  if (book.open.length) transact(() => settle())
+  pollDemo()
   pulse()
 })
 addEventListener('focus', pulse)
@@ -514,7 +572,8 @@ document.addEventListener('keydown', (e) => {
  const pick=(az,tr,en)=>({az,tr,en}[document.documentElement.lang]||en)
  fetch('/api/auth',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error();return r.json()}).then(({user})=>{
   oxMember=user||null
-  if(!user)return
+  if(!user){demoLoaded=true;updateAccess();return}
+  demoRequest()
   if(document.querySelector(".op-funds"))refreshWallet()
   pref.avatar=savedAvatar=read('avatar.'+user.id,'initial')
   renderAvatar()
@@ -531,6 +590,6 @@ document.addEventListener('keydown', (e) => {
    }catch{btn.disabled=false;btn.textContent=pick('Yenidən sına','Tekrar dene','Try again')}
   }
   accounts.append(btn)
- }).catch(()=>{ balance.title=pick('Əlaqə yoxdur','Bağlantı yok','Unavailable') })
+ }).catch(()=>{ demoLoaded=true;demoOffline=true;updateAccess();balance.title=pick('Əlaqə yoxdur','Bağlantı yok','Unavailable') })
  window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
 })()

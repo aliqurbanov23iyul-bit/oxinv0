@@ -161,7 +161,7 @@ window.visualViewport?.addEventListener('scroll', resizePicker)
 function marketPanel() {
   const picker = panel === 'assets'
   const search = `<label class="searchBox">${icon('search')}<input type="search" id="assetSearch" aria-label="${U('search.by.name')}" placeholder="${U('search.by.name')}" value="${esc(searchText)}" autocomplete="off" enterkeyhint="search"></label>`
-  const keys = Object.keys(categoryMarks).filter(k => !picker || k !== 'all')
+  const keys = Object.keys(categoryMarks).filter(k => (k!=='kraken'||feed.pairs.size)&&(!picker||k!=='all'))
   const rail = `<div class="filters assetRail">${keys.map(k => `<button data-filter="${k}" aria-pressed="${filter===k}">${icon(categoryMarks[k])}<span>${k==='kraken'?'Kraken':k==='all'?U(k):T(k)}</span></button>`).join('')}</div>`
   const results = `<div class="inline split"><small id="matchCount" role="status"></small>
     <select id="sort" aria-label="${T('sort')}">${['default','rateAsc','alpha','change','price'].map(k => `<option value="${k}" ${sort===k?'selected':''}>${T(k==='default'?'rateDesc':k)}</option>`).join('')}</select></div>

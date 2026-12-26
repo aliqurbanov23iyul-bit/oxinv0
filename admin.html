@@ -73,7 +73,7 @@ async function load(){
   if(r.status===403){el('title').textContent='Giriş məhduddur';el('hint').textContent='Bu hesabın admin hüququ yoxdur.';return}
   if(!r.ok)throw Error()
   const data=await r.json()
-  const panel=await import('/admin-v1/app.js?v=resources-broker1')
+  const panel=await import('/admin-v1/app.js?v=demoAccess1')
   el('loginHeader').hidden=el('loginMain').hidden=true
   el('loginCSS').disabled=true
   el('panelCSS').media='all'

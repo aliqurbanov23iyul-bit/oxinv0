@@ -1,4 +1,5 @@
 const {Pool}=require('pg')
+const demo=require('./_demo')
 const {OAuth2Client}=require('google-auth-library')
 const {randomBytes,randomInt,scrypt,createHash,timingSafeEqual}=require('node:crypto')
 const {promisify}=require('node:util')
@@ -60,6 +61,7 @@ async function init(){
  if(!ready) ready=transaction(async c=>{
   await c.query("SELECT pg_advisory_xact_lock(859024105)")
   await c.query(schema)
+  await c.query(demo.schema)
  }).catch(e=>{ready=null;throw e})
  await ready
 }
@@ -209,13 +211,13 @@ async function dashboard(req){
  (SELECT count(*) FROM ox_account_requests WHERE state='pending') AS waiting,
  (SELECT count(DISTINCT uid) FROM ox_login_sessions WHERE expires>now()) AS active
  FROM ox_login_users`)).rows[0]
- const members=(await pool.query(`SELECT u.member_no AS number, u.first_name AS first, u.last_name AS last,
+ const members=(await pool.query(`SELECT u.member_no AS number, COALESCE(d.available,0)::text AS "demoCents",COALESCE(d.enabled,false) AS "demoEnabled", u.first_name AS first, u.last_name AS last,
  COALESCE(u.username,'ox_'||u.member_no::text) AS username, u.created_at AS created, r.state,r.requested_at,r.reviewed_at,
  CASE WHEN $4='finance' THEN u.usd_balance_cents END AS balance,
  CASE WHEN $4='sessions' THEN active.n END AS sessions,
  CASE WHEN $4='sessions' THEN active.last_expiry END AS expires,
  u.google_sub IS NOT NULL AS google,u.password_hash IS NOT NULL AS password
- FROM ox_login_users u LEFT JOIN ox_account_requests r ON r.uid=u.id
+ FROM ox_login_users u LEFT JOIN ox_demo_accounts d ON d.uid=u.id LEFT JOIN ox_account_requests r ON r.uid=u.id
  LEFT JOIN (SELECT uid, count(*) AS n, max(expires) AS last_expiry FROM ox_login_sessions
    WHERE expires>now() AND $4='sessions' GROUP BY uid) active ON active.uid=u.id
  WHERE ($4<>'sessions' OR active.n>0) AND ($4<>'requests' OR r.uid IS NOT NULL)
@@ -268,6 +270,18 @@ module.exports=async(req,res)=>{
   if(!b||JSON.stringify(b).length>12000)fail('invalid')
   await init()
   const ip=(req.headers['x-vercel-forwarded-for']||req.headers['x-real-ip']||'unknown').split(',')[0]
+  if(b.action==='adminDemo'){
+   await authorize()
+   await limit('demo-admin:'+adminKey,100,60)
+   return reply(await transaction(c=>demo.run(c,null,b,true)))
+  }
+  if(['demoSync','demoOpen','demoClose'].includes(b.action)){
+   const member=await current(old)
+   if(!member||member.id!==b.memberId)fail('denied',401)
+   if(b.action!=='demoSync')await limit('demo-order:'+member.id,90,60)
+   else await limit('demo-sync:'+member.id,150,60)
+   return reply(await transaction(c=>demo.run(c,member.id,b)))
+  }
   await limit('ip'+ip,50,600)
   if(randomInt(10)===0)await pool.query("DELETE FROM ox_login_limits WHERE expires<now();DELETE FROM ox_login_codes WHERE issued<now()-interval '5 minutes';DELETE FROM ox_login_sessions WHERE expires<now()")
   const {action,purpose}=b
@@ -371,5 +385,3 @@ module.exports=async(req,res)=>{
   return reply({error:e.reason||'service'},e.http||503)
  }
 }
-
-

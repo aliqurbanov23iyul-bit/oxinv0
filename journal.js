@@ -139,7 +139,7 @@ function analytics() {
     const day = dayKey(p.ended ?? p.started)
     days[day] = (days[day] || 0) + 1
   }
-  const values = [10000]
+  const values = [0]
   for (const p of closed.slice().reverse()) values.push((cents(values.at(-1)) + cents(p.pnl)) / 100)
   const up = rows.filter((p) => p.side === 'up').length
   const year = calendarMonth.getFullYear(),
@@ -175,7 +175,7 @@ function analytics() {
       [T('today'), days[dayKey(now())] || 0],
       [T('week'), Object.entries(days).reduce((sum, [k, v]) => sum + (k >= weekStart ? v : 0), 0)],
     ]) +
-    `<div class="summary"><b>${T('curve')}</b><h3>${OX.num(values.at(-1), 2)}</h3>${spark(values, 330, 90)}<small>${T('filtered')}</small></div>
+    `<div class="summary"><b>${T('curve')}</b><h3>${OX.num(values.at(-1), 2)}</h3>${spark(values, 330, 90)}<small>${oxLabel('Seçilmiş nəticələrin cəmi','Seçilen sonuçların toplamı','Cumulative filtered results')}</small></div>
  <div class="inline split"><b>${U('up')} · ${up}</b><b>${U('down')} · ${rows.length - up}</b></div><div class="distribution"><i style="width:${(up / rows.length) * 100}%"></i></div>` +
     block(
       T('top'),

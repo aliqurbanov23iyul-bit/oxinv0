@@ -336,12 +336,7 @@ class PracticeEngine                             {
     this.feed = feed
   }
   available(book        ) {
-    return (
-      (1000000 +
-        book.closed.reduce((n, p) => n + cents(p.pnl), 0) -
-        book.open.reduce((n, p) => n + cents(p.amount), 0)) /
-      100
-    )
+    return (book.availableCents ?? 0) / 100
   }
   open(
     book        ,
@@ -514,3 +509,4 @@ function indicator(bars       , key        , p          )             {
   })
   return [k, average(k, m)]
 }
+if(typeof module!=='undefined'&&module.exports)module.exports={PracticeEngine,Instruments,SyntheticFeed}

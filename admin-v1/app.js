@@ -521,6 +521,47 @@ function Workspace() {
     )
   )))), /* @__PURE__ */ React.createElement("section", { className: "panel pad devices" }, /* @__PURE__ */ React.createElement("div", { className: "between" }, /* @__PURE__ */ React.createElement("h2", null, t("Giri\u015F \xFCsullar\u0131|Sign-in methods")), /* @__PURE__ */ React.createElement(KeyRound, null)), /* @__PURE__ */ React.createElement("div", { className: "ring" }, /* @__PURE__ */ React.createElement(PieChart, { width: 184, height: 184 }, /* @__PURE__ */ React.createElement(Pie, { data: shares.map((value) => ({ value })), dataKey: "value", cx: "50%", cy: "50%", innerRadius: 65, outerRadius: 82, startAngle: 90, endAngle: -270, paddingAngle: 3, cornerRadius: 4, stroke: "none", isAnimationActive: false }, shares.map((x, i) => /* @__PURE__ */ React.createElement(Cell, { key: i, fill: colors[i] })))), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("strong", null, nums[0]), /* @__PURE__ */ React.createElement("small", null, t("C\u0259mi|Total")))), shares.map((x, i) => /* @__PURE__ */ React.createElement("div", { key: i, className: "between line" }, /* @__PURE__ */ React.createElement("span", { className: "row" }, /* @__PURE__ */ React.createElement("i", { className: "dot", style: { background: colors[i] } }), t(methods[i])), /* @__PURE__ */ React.createElement("strong", null, x))))), /* @__PURE__ */ React.createElement(Members, { compact: true }));
 }
+function DemoAccess({ user }) {
+  const h = React.createElement, {t,en} = useApp()
+  const [info,setInfo]=useState({enabled:user.demoEnabled,availableCents:Number(user.demoCents)})
+  const [open,setOpen]=useState(false),[value,setValue]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('')
+  const attempt=useRef(null)
+  const total = (info.availableCents/100).toLocaleString(en?'en-US':'az-AZ',{minimumFractionDigits:2,maximumFractionDigits:2})+' USD'
+  async function change(mode){
+    if(busy)return
+    const cents=mode==='add'?Math.round(Number(value)*100):0
+    if(mode==='add'&&(!Number.isSafeInteger(cents)||cents<100||cents>100000000))return
+    const key=mode+':'+cents
+    if(attempt.current?.key!==key)attempt.current={key,id:crypto.randomUUID()}
+    setBusy(true)
+    setError('')
+    try{
+      const response=await postAdmin('adminDemo',{number:String(user.number),mode,cents,requestId:attempt.current.id})
+      if(response.status===401)return location.reload()
+      if(!response.ok)throw Error()
+      setInfo(await response.json())
+      attempt.current=null
+      setValue('')
+      setOpen(false)
+    }catch{
+      setError(t('Təsdiq alınmadı. Eyni əməliyyatı yenidən sınayın.|No confirmation. Retry the same action.'))
+    }finally{setBusy(false)}
+  }
+  const close=()=>{if(!busy)setOpen(false)}
+  return h(React.Fragment,null,
+    h("button",{className:"cb-open",type:"button",onClick:()=>setOpen(true),style:{display:"flex",gap:6,color:info.enabled?"#159662":"inherit"}},
+      h(Wallet,{size:15}),t("Demo balansı|Demo balance")," · ",total," · ",info.enabled?t("Açıq|Enabled"):t("Bağlı|Disabled")),
+    open&&h(Dialog,{title:"Demo balansı|Demo balance",close},
+      h("div",null,h("strong",null,"@"+user.username)," · ID "+user.number),
+      h("div",{className:"between"},h("strong",{style:{fontSize:23}},total),info.enabled?t("Açıq|Enabled"):t("Bağlı|Disabled")),
+      h("p",null,t("Balans əlavə ediləndə virtual əməliyyat icazəsi açılır. Real vəsait dəyişmir.|Adding credit enables practice trading. Real funds are unaffected.")),
+      h("form",{className:"stack",onSubmit:e=>{e.preventDefault();change('add')}},
+        h("label",null,t("Əlavə ediləcək məbləğ (USD)|Amount to add (USD)"),
+          h("input",{"data-focus":true,type:"number",required:true,min:1,max:1000000,step:"0.01",disabled:busy,value,onChange:e=>setValue(e.target.value),placeholder:"100.00",style:{display:"block",width:"100%",marginTop:8,padding:12,fontSize:18,border:"1px solid #83918b",borderRadius:10}})),
+        h("button",{type:"submit",className:"outline",disabled:busy||!value},busy?"…":t("Demo balansı əlavə et|Add demo credit"))),
+      (info.enabled||info.availableCents>0)&&h("button",{type:"button",className:"outline",disabled:busy,onClick:()=>change(info.enabled?'pause':'resume')},info.enabled?t("Əməliyyat icazəsini dayandır|Pause trading"):t("İcazəni bərpa et|Resume trading")),
+      error&&h("p",{role:"alert"},error)))
+}
 function Members({ pending = false, compact = false }) {
   const { t, db, go, en } = useApp();
   const [q, Q] = useState(new URLSearchParams(location.hash.split("?")[1] || "").get("user") || ""), [page, P] = useState(0), [data, D] = useState(compact ? db : null), [rev, V] = useState(0), [err, E] = useState(false), [busy, B] = useState(false);
@@ -557,7 +598,7 @@ function Members({ pending = false, compact = false }) {
   return /* @__PURE__ */ React.createElement("section", { className: "panel pad stack" }, /* @__PURE__ */ React.createElement("div", { className: "between wrap" }, /* @__PURE__ */ React.createElement("h2", null, t(compact ? "Son hesablar|Latest accounts" : "Hesablar|Accounts")), /* @__PURE__ */ React.createElement("button", { className: "outline", onClick: () => go(compact || pending ? "users" : "verification") }, t(label(compact || pending ? "users" : "verification")), /* @__PURE__ */ React.createElement(ArrowRight, null))), !compact && /* @__PURE__ */ React.createElement(SearchBox, { q, set: (v) => {
     P(0);
     Q(v.slice(0, 60));
-  }, hint: "Ad, istifad\u0259\xE7i ad\u0131 v\u0259 ya ID|Name, username or ID" }), pending && /* @__PURE__ */ React.createElement("p", null, t("Bax\u0131\u015F hesab\u0131 aktivl\u0259\u015Fdirmir.|Review does not activate an account.")), err ? /* @__PURE__ */ React.createElement("button", { className: "outline", onClick: () => V(rev + 1) }, t("Yenid\u0259n c\u0259hd et|Retry")) : !data ? /* @__PURE__ */ React.createElement("p", null, "\u2026") : !data.members.length ? /* @__PURE__ */ React.createElement(Empty, null) : /* @__PURE__ */ React.createElement("div", { style: { overflowX: "auto" } }, /* @__PURE__ */ React.createElement("table", { style: { minWidth: 640, width: "100%" } }, /* @__PURE__ */ React.createElement("thead", null, /* @__PURE__ */ React.createElement("tr", null, ["ID", "\u0130stifad\u0259\xE7i|User", "Giri\u015F|Login", "Qeydiyyat|Registration", "M\xFCraci\u0259t|Request"].map((k) => /* @__PURE__ */ React.createElement("th", { key: k }, t(k))))), /* @__PURE__ */ React.createElement("tbody", null, data.members.slice(0, compact ? 5 : 20).map((u) => /* @__PURE__ */ React.createElement("tr", { key: u.number }, /* @__PURE__ */ React.createElement("td", null, u.number), /* @__PURE__ */ React.createElement("td", null, /* @__PURE__ */ React.createElement("button", { onClick: () => go("profiles?user=" + u.number) }, /* @__PURE__ */ React.createElement(Avatar, { name: u.first || u.username }), [u.first, u.last].join(" ").trim() || u.username), /* @__PURE__ */ React.createElement("small", null, "@", u.username), !compact && React.createElement("button",{className:"cb-open",onClick:()=>go("balances?user="+u.number)},React.createElement(Wallet,null),t("Balansa bax|View balance"))), /* @__PURE__ */ React.createElement("td", null, [u.google ? "Google" : "", u.password ? t("E-po\xE7t|Email") : ""].filter(Boolean).join(" + ") || "\u2014"), /* @__PURE__ */ React.createElement("td", null, new Date(u.created).toLocaleDateString(en ? "en-GB" : "az-AZ", { timeZone: "Asia/Baku" })), /* @__PURE__ */ React.createElement("td", null, u.state === "pending" ? /* @__PURE__ */ React.createElement("button", { disabled: busy, className: "outline", onClick: () => review(u.number) }, t("Bax\u0131l\u0131b kimi qeyd et|Mark reviewed")) : u.state === "reviewed" ? t("Bax\u0131l\u0131b|Reviewed") : "\u2014")))))), !compact && /* @__PURE__ */ React.createElement("div", { className: "between" }, /* @__PURE__ */ React.createElement("button", { disabled: !page, onClick: () => P(page - 1) }, /* @__PURE__ */ React.createElement(ChevronLeft, null), t("\u018Fvv\u0259lki|Previous")), page + 1, /* @__PURE__ */ React.createElement("button", { disabled: !data?.more, onClick: () => P(page + 1) }, t("N\xF6vb\u0259ti|Next"), /* @__PURE__ */ React.createElement(ChevronRight, null))));
+  }, hint: "Ad, istifad\u0259\xE7i ad\u0131 v\u0259 ya ID|Name, username or ID" }), pending && /* @__PURE__ */ React.createElement("p", null, t("Bax\u0131\u015F hesab\u0131 aktivl\u0259\u015Fdirmir.|Review does not activate an account.")), err ? /* @__PURE__ */ React.createElement("button", { className: "outline", onClick: () => V(rev + 1) }, t("Yenid\u0259n c\u0259hd et|Retry")) : !data ? /* @__PURE__ */ React.createElement("p", null, "\u2026") : !data.members.length ? /* @__PURE__ */ React.createElement(Empty, null) : /* @__PURE__ */ React.createElement("div", { style: { overflowX: "auto" } }, /* @__PURE__ */ React.createElement("table", { style: { minWidth: 640, width: "100%" } }, /* @__PURE__ */ React.createElement("thead", null, /* @__PURE__ */ React.createElement("tr", null, ["ID", "\u0130stifad\u0259\xE7i|User", "Giri\u015F|Login", "Qeydiyyat|Registration", "M\xFCraci\u0259t|Request"].map((k) => /* @__PURE__ */ React.createElement("th", { key: k }, t(k))))), /* @__PURE__ */ React.createElement("tbody", null, data.members.slice(0, compact ? 5 : 20).map((u) => /* @__PURE__ */ React.createElement("tr", { key: u.number }, /* @__PURE__ */ React.createElement("td", null, u.number), /* @__PURE__ */ React.createElement("td", null, /* @__PURE__ */ React.createElement("button", { onClick: () => go("profiles?user=" + u.number) }, /* @__PURE__ */ React.createElement(Avatar, { name: u.first || u.username }), [u.first, u.last].join(" ").trim() || u.username), /* @__PURE__ */ React.createElement("small", null, "@", u.username), !compact && React.createElement("button",{className:"cb-open",onClick:()=>go("balances?user="+u.number)},React.createElement(Wallet,null),t("Balansa bax|View balance")), !compact && !pending && React.createElement(DemoAccess,{user:u})), /* @__PURE__ */ React.createElement("td", null, [u.google ? "Google" : "", u.password ? t("E-po\xE7t|Email") : ""].filter(Boolean).join(" + ") || "\u2014"), /* @__PURE__ */ React.createElement("td", null, new Date(u.created).toLocaleDateString(en ? "en-GB" : "az-AZ", { timeZone: "Asia/Baku" })), /* @__PURE__ */ React.createElement("td", null, u.state === "pending" ? /* @__PURE__ */ React.createElement("button", { disabled: busy, className: "outline", onClick: () => review(u.number) }, t("Bax\u0131l\u0131b kimi qeyd et|Mark reviewed")) : u.state === "reviewed" ? t("Bax\u0131l\u0131b|Reviewed") : "\u2014")))))), !compact && /* @__PURE__ */ React.createElement("div", { className: "between" }, /* @__PURE__ */ React.createElement("button", { disabled: !page, onClick: () => P(page - 1) }, /* @__PURE__ */ React.createElement(ChevronLeft, null), t("\u018Fvv\u0259lki|Previous")), page + 1, /* @__PURE__ */ React.createElement("button", { disabled: !data?.more, onClick: () => P(page + 1) }, t("N\xF6vb\u0259ti|Next"), /* @__PURE__ */ React.createElement(ChevronRight, null))));
 }
 function mount(data) {
   data.users = data.members.map((u) => ({ id: u.number, name: [u.first, u.last].join(" ").trim() || u.username, username: u.username }));

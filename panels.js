@@ -280,11 +280,7 @@ function panelPages() {
         chartOptions() +
         toggle('reducedMotion', T('motion'), '', pref.reducedMotion) +
         toggle('shortcuts', T('shortcuts'), '', pref.shortcuts) +
-        `<button class="reset" id="reset">${U('reset.chart.settings')}</button><button class="reset neg" data-panel="resetBook">${T('resetBook')}</button>`,
-    ],
-    resetBook: [
-      T('resetBook'),
-      () => info(T('confirm')) + `<button class="reset neg" data-action="resetBook">${T('resetBook')}</button>`,
+        `<button class="reset" id="reset">${U('reset.chart.settings')}</button>`,
     ],
     notifications: [
       U('notifications'),
@@ -634,22 +630,6 @@ document.addEventListener('click', (e) => {
     scenario()
     redrawPanel()
   }
-  if (d.action === 'resetBook')
-    transact(() => {
-      book = fresh()
-      alerts = []
-      latestClosed = opening = null
-      save('progress', {})
-      save('alerts', [])
-      save('notifications', [])
-      save('unread', false)
-      Object.keys(filters).forEach((k) => (filters[k] = ''))
-      dialog.close()
-      followPrice()
-      renderBook()
-      appearance()
-      return true
-    })
   if (d.default || d.removeStudy) {
     if (d.default) pref.studies[d.default] = structuredClone(defaults[d.default])
     else delete pref.studies[d.removeStudy]
