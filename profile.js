@@ -107,7 +107,7 @@ function profilePage() {
       <button data-panel="tasks">${icon('tasks')}${T('missions')}<small>${done}/6</small></button>
       <button data-panel="funded">${icon('funded')}Funded${icon('right')}</button></div>`+
     link('book',T('journal'),'trades')+
-    block(U('account'),link('person',T('avatar'),'avatar')+
+    block(U('account'),link('person',T('avatar'),'avatar')+link('wallet',U('payments'),'deposit')+
       link('settings',U('settings'),'settings')+link('palette',U('appearance.and.sounds'),'appearance'))+
     block(T('supportTitle'),link('bell',U('notifications'),'notifications')+link('help',U('help.centre'),'help'))+info(oxNotice())
 }

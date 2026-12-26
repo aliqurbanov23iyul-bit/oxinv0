@@ -173,7 +173,7 @@ function overviewPage(){
     missionHero(true)+practiceSnapshot()+trialHero(true)+
     block(T('practiceHub'),link('award',T('levels'),'status')+link('book',T('journal'),'trades')+link('bell',U('notifications'),'notifications'))+
     block(U('guides'),link('book',U('reading.charts'),OX.url('mumlar'))+link('layers',U('strategy.cards'),OX.url('stratejiler'))+link('grid',U('learning.catalogue'),OX.url('egitim')))+
-    block(U('account'),link('settings',U('settings'),'settings')+link('palette',U('appearance.and.sounds'),'appearance'))
+    block(U('account'),link('wallet',U('payments'),'deposit')+link('settings',U('settings'),'settings')+link('palette',U('appearance.and.sounds'),'appearance'))
 }
 
 // Assessment metadata lives in the demo ledger and has no influence on market prices or settlement.

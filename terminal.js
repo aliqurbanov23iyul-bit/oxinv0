@@ -182,6 +182,45 @@ for (const b of all('[data-adjust],[data-amount],[data-seconds],[data-time]'))
 const balance = $('#balance'),
   accounts = $('#accounts')
 const walletMode='demo'
+// Payment balances are restricted to checkout. Trading uses the practice book.
+let walletRefresh=0,aznAmount='—'
+const usd=(value)=>'$'+OX.num(value,2)
+function usdLabel(){
+ const cents=oxMember?.balanceUsdCents
+ return Number.isSafeInteger(cents) ? usd(cents/100) : '—'
+}
+async function refreshWallet(){
+ if(!oxMember)return
+ const request=++walletRefresh
+ const validMinor=v=>typeof v==='string' && /^\d+$/.test(v) && Number.isSafeInteger(Number(v))
+ try{
+  const res=await fetch('/api/payments?action=balance',{cache:'no-store',signal:AbortSignal.timeout(10000)})
+  if(request!==walletRefresh)return
+  if(res.status===401){
+   const auth=await fetch('/api/auth',{cache:'no-store',signal:AbortSignal.timeout(8000)})
+   if(auth.ok){
+    const {user}=await auth.json()
+    if(request===walletRefresh && user?.id!==oxMember.id){location.reload();return}
+   }
+   throw Error()
+  }
+  if(!res.ok)throw Error()
+  const data=await res.json()
+  if(request!==walletRefresh)return
+  if(data.memberNo && data.memberNo!==String(oxMember.memberNo)){location.reload();return}
+  if(!data.memberNo || data.currency!=='AZN'|| !validMinor(data.cents) || !validMinor(data.usdCents) ||
+    !data.balances || typeof data.balances!=='object' || Array.isArray(data.balances) ||
+    !Object.values(data.balances).every(validMinor))throw Error()
+  oxMember.balanceUsdCents=Number(data.usdCents)
+  aznAmount=OX.num(Number(data.cents)/100,2)+' ₼'
+ }catch{
+  if(request!==walletRefresh)return
+  delete oxMember.balanceUsdCents
+  aznAmount='—'
+ }
+ document.dispatchEvent(new Event('oxinvo:balances'))
+}
+setInterval(()=>{if(!document.hidden&&document.querySelector('.op-funds'))refreshWallet()},15000)
 function renderWallet(){
  const label=oxLabel('Virtual','Demo','Demo')
  const available='$'+OX.num(engine.available(book),2)
@@ -472,6 +511,7 @@ document.addEventListener('keydown', (e) => {
  fetch('/api/auth',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error();return r.json()}).then(({user})=>{
   oxMember=user||null
   if(!user)return
+  if(document.querySelector(".op-funds"))refreshWallet()
   pref.avatar=savedAvatar=read('avatar.'+user.id,'initial')
   renderAvatar()
   if(dialog.open&&['profile','personal','start','avatar','settings'].includes(panel))redrawPanel()
