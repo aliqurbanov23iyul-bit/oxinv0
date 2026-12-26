@@ -666,131 +666,345 @@ function demoOrders(t){
  if(document.getElementById('demoOrders'))return
  const host=document.createElement('section')
  host.id='demoOrders'
- host.style.cssText='display:block;grid-column:1/-1;min-width:0;width:100%'
- const style=document.createElement('style')
- style.textContent=`
- body.view-real .workspace aside:has(#demoOrders){background:#151515;padding:0 16px 16px;display:block;overflow-y:auto}
+ const layout=document.createElement('style')
+ layout.textContent=`
+ body.view-real .workspace aside:has(#demoOrders){background:#141516;padding:0;display:block;overflow-y:auto;overscroll-behavior:contain}
  body.view-real #walletView:has(#demoOrders){display:block;padding:0;background:none;border-radius:0}
  body.view-real #walletView:has(#demoOrders)>:not(#demoOrders){display:none!important}
- @media(max-width:760px){body.view-real .workspace aside:has(#demoOrders){max-height:60dvh;box-sizing:border-box;width:100%}}
+ @media(max-width:760px){body.view-real .workspace aside:has(#demoOrders){max-height:56dvh;width:100%;box-sizing:border-box}}
  `
- document.head.append(style)
+ document.head.append(layout)
  $('#backToDemo').before(host)
  const root=host.attachShadow({mode:'open'})
- const q=s=>root.querySelector(s)
- const units=[5,60,300],fmt=n=>n.toLocaleString(document.documentElement.lang,{minimumFractionDigits:2,maximumFractionDigits:2})
- const time=n=>n<60?n+t(' san',' sn',' s'):n/60+t(' dəq',' dk',' min')
- const up=t('Yuxarı','Yukarı','Up'),down=t('Aşağı','Aşağı','Down')
- root.innerHTML=`
- <style>
- *{box-sizing:border-box}main{background:#151515;color:white;font:13px/1.4 Arial,sans-serif;padding:0}
- header,nav,article,footer{display:flex;align-items:center;justify-content:space-between;gap:6px}
- header{height:54px;font-size:15px;font-weight:700}header button{background:none!important;font-size:18px!important;color:#b9c1c1}em{font:700 12px system-ui;color:#64ff84}
- p{font-size:12px;color:#ced5da;margin:7px 0 12px}
- button,input,select{font:inherit;color:inherit;background:transparent;border:0;min-width:0}
- button,summary,select{cursor:pointer}button{min-height:44px;flex:1;border-radius:7px;background:#1d1d1d}
- button:hover{filter:brightness(1.2)}button:disabled{opacity:.4;cursor:default}
- article{background:#1e1e1e;border:1px solid #404040;border-radius:12px;padding:6px 0;text-align:center;color:#c5cdd3}
- article button,header button{flex:0 0 44px;font-size:22px;background:none}
- label{flex:1;min-width:0}input,b{display:block;text-align:center;width:100%;font:bold 20px Arial;color:white}
- input{appearance:textfield}input::-webkit-inner-spin-button{appearance:none}
- nav{margin:6px 0 15px}button[aria-pressed=true]{background:#19382b;color:#62ff78;font-weight:bold}
- details{background:#202020;border-radius:12px;padding:15px;margin-bottom:15px}summary span{float:right;color:#ccd3d8}
- select{margin-top:12px;background:#303030;padding:6px;width:100%}
- .dir{display:flex;align-items:center;justify-content:space-between;width:100%;padding:0 17px;color:#070707;font:bold 16px system-ui;background:#26bf76;border-radius:14px;margin:10px 0}
- .dir:last-of-type{background:#ff5969}i{font:700 25px system-ui}
- center{margin:15px 0;font-size:12px}strong{color:#62ff78}
- section{border-block:1px solid #303030;margin-top:12px}section button{background:none;border-radius:0;padding:0 8px}
- section button[aria-pressed=true]{border-bottom:2px solid #5aff73;background:none;color:white}
- aside{text-align:center;padding:18px 0;color:#c5cdd3;overflow-wrap:anywhere}aside div{padding:7px 0;border-bottom:1px solid #333}
- [hidden]{display:none}
- article{height:75px;padding:0}article+nav+article{height:66px}
- nav{gap:5px}nav button{color:#c9d1da}
- details{padding:0 14px}summary{height:52px;line-height:52px;list-style:none;font-weight:bold}summary:before{content:'♢';font-size:18px;margin-right:8px;color:#b4bebe}summary span{font-weight:400}
- details[open]{padding-bottom:12px}
- .dir{font:700 16px Arial;padding:0 18px}.dir i{font:700 24px system-ui}
- center{margin:15px 0 4px}footer{margin-top:14px}
- section{margin:10px -16px 0;padding:0 14px;display:flex;align-items:center;gap:10px}section button{flex:none;padding:0;min-height:50px;color:#b6c1cd}section button[aria-pressed=true]{color:white}
- section:after{content:'›';margin-left:auto;font-size:22px;color:#abb}
- aside{padding-top:12px}aside:empty{display:none}
- aside.empty:before{content:'◈';display:block;border:1px solid #303030;border-radius:50%;width:40px;line-height:40px;margin:4px auto 12px;font-size:24px}
- aside.empty{font-weight:bold;color:white}aside.empty small{display:block;margin-top:9px;color:#bdcad6;font-size:12px;font-weight:400}
- .notice{text-align:center;font-size:12px;color:#bfc9d2}
+ const q=s=>root.querySelector(s), all=s=>[...root.querySelectorAll(s)]
+ const icons={
+  wallet:'M20 8H5a2 2 0 0 1 0-4h13v4M3 6v12a2 2 0 0 0 2 2h15V8m0 4h-5a2 2 0 0 0 0 4h5',
+  shield:'M12 2 3.5 5.5v6c0 5 4 8.6 8.5 10.5 4.5-1.9 8.5-5.5 8.5-10.5v-6ZM8.5 12l2.5 2.5 4.5-5',
+  up:'M12 21V3M4 11l8-8 8 8',down:'M12 3v18M4 13l8 8 8-8',
+  plus:'M5 12h14M12 5v14',minus:'M5 12h14',
+  layers:'m12 3 10 5-10 5L2 8Zm-10 9 10 5 10-5M2 16l10 5 10-5',
+  clock:'M21.5 12a9.5 9.5 0 1 1-19 0 9.5 9.5 0 1 1 19 0ZM12 6v6l4 2',
+  check:'m5 12 4 4L19 6',chevron:'m7 10 5 5 5-5',
+  bolt:'M13 2 4 14h7l-1 8 10-13h-8z'
+ }
+ const svg=id=>`<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="${icons[id]}"/></svg>`
+ const locale=document.documentElement.lang||'en'
+ const money=new Intl.NumberFormat(locale,{minimumFractionDigits:2,maximumFractionDigits:2})
+ const usd=cents=>'$'+money.format(cents/100)
+ const times=[5,60,300], time=s=>s<60?s+t(' san',' sn',' s'):s/60+t(' dəq',' dk',' min')
+ const direction=side=>side==='up'?t('Yuxarı','Yukarı','Up'):t('Aşağı','Aşağı','Down')
+ const labels=[t('Məbləğ','Tutar','Amount'),t('Müddət','Süre','Duration')]
+ const stepper=(index,content,choices)=>`<div class="step">
+ <button type="button" aria-label="${labels[index]} −">${svg('minus')}</button>
+ <div><label for="${index?'duration':'stake'}">${labels[index]}</label>${content}</div>
+ <button type="button" aria-label="${labels[index]} +">${svg('plus')}</button></div>
+ <nav>${choices.map(n=>`<button data-value="${n}">${index?time(n):n}</button>`).join('')}</nav>`
+ root.innerHTML=`<style>
+ :host{display:block;color:#f6f7f8;font:13px/1.4 Inter,system-ui,sans-serif;--mint:#56edab;--dim:#afb8c0;--line:#303336;color-scheme:dark}
+ *{box-sizing:border-box}
+ main{padding:14px 15px 18px;font-variant-numeric:tabular-nums}
+ svg{width:18px;height:18px;flex:none}
+ header,footer,.row,summary,.step,nav,.trade,.tabs,.dir,.account,.info{display:flex;align-items:center;gap:8px}
+ header,footer,.row,summary,.dir,.account{justify-content:space-between}
+ header{font-size:16px;font-weight:700;letter-spacing:-.35px}
+ header svg{color:var(--mint)}
+ em{font:700 11px system-ui;letter-spacing:.8px;color:#79f4bd;background:#184034;border:1px solid #28634e;padding:3px 7px;border-radius:6px}
+ .account{margin:13px 0 6px;background:linear-gradient(110deg,#182b26,#192220);border:1px solid #29443a;border-radius:12px;padding:11px 10px;color:#c4ded5;flex-wrap:wrap}
+ .account svg{color:var(--mint)}
+ .account output{color:white;font-size:18px;font-weight:700;letter-spacing:-.5px}
+ .note{color:#bdc6ce;font-size:11.5px;line-height:1.45;margin-bottom:12px}
+ button,input,select{font:inherit;color:inherit;border:none;min-width:0;background:transparent;font-variant-numeric:tabular-nums}
+ button,summary,select{cursor:pointer;touch-action:manipulation}
+ button{min-height:42px;border-radius:9px;transition:background .16s,transform .14s,filter .15s}
+ button:hover:not(:disabled){filter:brightness(1.12)}
+ button:active:not(:disabled){transform:scale(.97)}
+ button:disabled{cursor:not-allowed;opacity:.42}
+ :focus-visible{outline:2px solid #a6e9ff;outline-offset:2px}
+ .step{background:#1d1f21;border:1px solid #393c3f;border-radius:13px;min-height:66px;padding:6px;gap:0}
+ .step:focus-within{border-color:var(--mint)}
+ .step button{display:grid;place-items:center;flex:0 0 42px;color:#e4e9ee}
+ .step button:hover{background:#292d30}
+ .step div{flex:1;min-width:0;text-align:center}
+ label,footer,.sub{color:var(--dim);font-size:12px}
+ input,#duration{display:block;font-size:20px;font-weight:700;width:100%;text-align:center;line-height:1.25;appearance:textfield}
+ input::-webkit-inner-spin-button,input::-webkit-outer-spin-button{appearance:none}
+ input:focus-visible{outline:none}
+ nav{margin:6px 0 13px;gap:6px}
+ nav button{flex:1;background:#1f2123;color:#ced4da;font-weight:600;border:1px solid transparent}
+ nav button[aria-pressed=true]{color:#74f8b8;background:#16382b;border-color:#255941}
+ details{background:#1e2022;border-radius:11px;margin-bottom:12px;padding:0 12px}
+ summary{list-style:none;min-height:46px;font-weight:600}
+ summary::-webkit-details-marker{display:none}
+ summary svg{color:#b7c2cc}
+ summary .sub{margin-left:auto;font-weight:400}
+ details[open] summary>svg{transform:rotate(180deg)}
+ details label{display:block;padding:4px 0 12px}
+ select{display:block;background:#292e31;padding:8px;border-radius:6px;width:100%;margin-top:6px}
+ .dir{width:100%;min-height:46px;border-radius:13px;margin-top:9px;padding:0 17px;font-size:16px;font-weight:700;color:#061c13;background:#27c580}
+ .dir svg{width:23px;height:23px;stroke-width:2.6}
+ .down{color:#26090e;background:#ff606f}
+ .error{font-size:12px;color:#ffabb1;margin:7px 0}
+ .error:empty{display:none}
+ footer{margin-top:9px}
+ footer strong{color:#f2f4f6}
+ .gain{color:var(--mint);font-size:14px}
+ .tabs{border-block:1px solid var(--line);margin:13px -15px 0;padding:0 15px;gap:17px}
+ .tabs button{display:flex;align-items:center;gap:6px;min-height:48px;color:var(--dim);padding:0;border-radius:0;font-weight:600;border-bottom:2px solid transparent}
+ .tabs button[aria-pressed=true]{border-color:var(--mint);color:white}
+ .tabs b{background:#292d30;font-size:11px;border-radius:6px;padding:1px 6px}
+ .empty{text-align:center;padding:20px 0 5px;color:#f1f3f4}
+ .empty svg{display:block;margin:0 auto 10px;color:#aab3bc;background:#202326;border:1px solid #363b3e;width:42px;height:42px;padding:10px;border-radius:50%}
+ .empty .sub{margin-top:6px}
+ .trade{position:relative;padding:13px 0;border-bottom:1px solid var(--line)}
+ .trade>svg{padding:6px;width:30px;height:30px;border-radius:10px;background:#183b30;color:var(--mint)}
+ .trade.sell>svg{background:#42262b;color:#ff8793}
+ .trade div{min-width:0;overflow-wrap:anywhere}
+ .trade div:last-of-type{margin-left:auto;text-align:right;flex:none}
+ .trade small{display:block;font-size:11px;color:var(--dim);margin-top:2px}
+ .trade i{position:absolute;bottom:0;left:0;width:100%;height:2px;background:var(--mint);transform-origin:left;transition:transform .3s linear}
+ .trade.sell i{background:#ff7889}
+ @media(max-width:760px){
+ main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:8px;padding:9px 12px 14px}
+ main>*{grid-column:1/-1}
+ header{font-size:14px}
+ .account{margin:7px 0 4px;padding:6px 9px}
+ .account output{font-size:16px}
+ .note{font-size:11px;margin-bottom:7px}
+ .step,nav,.dir{grid-column:auto}
+ .step{grid-row:4;gap:0;padding:3px;min-height:56px}
+ .step button{flex:0 0 30px;padding:0}
+ .step button svg{width:16px}
+ input,#duration{font-size:17px;padding:0}
+ nav{grid-row:5;gap:3px;margin:4px 0 7px}
+ nav button{font-size:12px;padding:0;min-height:36px}
+ details{margin:0}
+ summary{min-height:36px}
+ .dir{margin-top:7px;padding:0 12px;min-height:43px;font-size:15px}
+ footer{margin-top:6px}
+ .tabs{margin:7px -12px 0;padding:0 12px}
+ .tabs button{min-height:41px}
+ }
+ @media(prefers-reduced-motion:reduce){*{transition:none!important}}
  </style>
- <main><header>${t('Sürətli əməliyyatlar','Hızlı İşlemler','Quick trades')}<em style="margin-left:auto">DEMO</em><button id="help" aria-label="Help">ⓘ</button></header>
- <p id="info" hidden>${t('Virtual məbləğ və müddət seçin, sonra istiqaməti seçin.','Sanal tutar ve süreyi, ardından yönü seçin.','Choose a virtual amount, duration and direction.')}</p>
- <article><button>−</button><label>${t('Məbləğ','Tutar','Amount')}<br>$<input type="number" required min="1" max="10000" value="100"></label><button>+</button></article>
- <nav id="cash"></nav>
- <article><button>−</button><label>${t('Müddət','Süre','Duration')}<b></b></label><button>+</button></article>
- <nav id="times"></nav>
- <details><summary><span></span>${t('Risk ayarları','Risk ayarları','Risk settings')}</summary>
+ <main>
+ <header><span class="info">${svg('bolt')}${t('Sürətli əməliyyatlar','Hızlı İşlemler','Quick trades')}</span><em>DEMO</em></header>
+ <div class="account"><span class="info">${svg('wallet')}${t('Demo balansı','Demo bakiye','Demo balance')}</span><output id="funds">—</output></div>
+ <div class="note">${t('Virtual USD · Bütün nəticələr əvvəlcədən qazanc kimi təyin edilib.','Sanal USD · Tüm sonuçlar önceden kazanç olarak ayarlandı.','Virtual USD · All outcomes are preset wins.')}</div>
+ ${stepper(0,'<input id="stake" type="number" min="1" max="10000" step="1" value="100" required inputmode="numeric" aria-describedby="error">',[10,50,100])}
+ ${stepper(1,'<output id="duration"></output>',times)}
+ <details><summary><span class="info">${svg('shield')}${t('Risk ayarları','Risk ayarları','Risk settings')}</span><span class="sub"></span>${svg('chevron')}</summary>
  <label>${t('Açıq mövqe limiti','Açık pozisyon limiti','Open position limit')}<select><option value="0">${t('Bağlı','Kapalı','Off')}</option><option>1</option><option>3</option><option>5</option></select></label></details>
- <button class="dir">${up}<i>↑</i></button><button class="dir">${down}<i>↓</i></button>
- <center>${t('Demo qazancı','Demo kazancı','Demo gain')} <strong></strong> ⓘ</center>
- <div class="notice">${t('DEMO · Nəticə əvvəlcədən seçilib: qazanc','DEMO · Önceden ayarlı sonuç: kazanç','DEMO · Preset outcome: win')}</div>
- <footer>${t('Ayrılan','Ayrılan','Allocated')} <output></output></footer>
- <section><button></button><button>${t('Tarixçə','Geçmiş','History')}</button></section><aside></aside></main>`
- const amount=q('input'),limit=q('select'),all=s=>[...root.querySelectorAll(s)]
- let duration=5,history=false,open=[],closed=[]
- q('#help').onclick=()=>q('#info').hidden=!q('#info').hidden
- function presets(id,values,change){
-  for(const n of values){
-   const btn=document.createElement('button')
-   btn.textContent=id==='#cash'?n:time(n)
-   btn.onclick=()=>{change(n);render()}
-   q(id).append(btn)
+ <div id="error" class="error" role="status"></div>
+ <button class="dir" data-side="up" disabled>${direction('up')}${svg('up')}</button>
+ <button class="dir down" data-side="down" disabled>${direction('down')}${svg('down')}</button>
+ <footer>${t('Demo qazancı','Demo kazancı','Demo gain')} · 95% <b class="gain">—</b></footer>
+ <footer>${t('Ayrılan','Ayrılan','Allocated')}<strong id="held">—</strong></footer>
+ <div class="tabs"><button>${t('Açıq','Açık','Open')} <b>0</b></button><button>${svg('clock')}${t('Tarixçə','Geçmiş','History')}</button></div>
+ <div id="rows"></div></main>`
+ const amount=q('#stake'),limit=q('select'),funds=q('#funds')
+ const key=String(oxMember.id)
+ let state=null,db,busy=false,failed=false,duration=5,history=false,wake,hide
+ const reducedMotion=()=>matchMedia('(prefers-reduced-motion: reduce)').matches
+ const popup=document.createElement('div')
+ popup.setAttribute('role','status')
+ popup.setAttribute('aria-live','polite')
+ popup.style.cssText='position:fixed;z-index:1000;pointer-events:none;display:none;align-items:center;gap:10px;border:1px solid #407760;background:#11251ff7;box-shadow:0 10px 28px #0006;padding:12px 16px;color:white;border-radius:14px;font:600 13px/1.5 system-ui;max-width:calc(100vw - 24px);box-sizing:border-box;overflow-wrap:anywhere'
+ document.body.append(popup)
+ function announce(text,side){
+  if(walletMode!=='real'||document.hidden)return
+  const chart=document.querySelector('.chart')?.getBoundingClientRect()
+  const left=chart?.width>250?chart.left+chart.width/2:innerWidth/2
+  const top=chart?.height>120?chart.top+(innerWidth<761?60:76):18
+  popup.innerHTML=svg(side||'check')+'<span></span>'
+  popup.firstChild.style.cssText='width:23px;height:23px;flex:none;color:'+(side==='down'?'#ff8995':'#63f5b5')
+  popup.lastChild.textContent='DEMO · '+text
+  popup.style.display='flex'
+  popup.style.left='0'
+  popup.style.top=Math.max(12,Math.min(innerHeight-90,top))+'px'
+  popup.style.left=Math.max(12,Math.min(innerWidth-popup.offsetWidth-12,left-popup.offsetWidth/2))+'px'
+  popup.getAnimations().forEach(a=>a.cancel())
+  if(!reducedMotion())popup.animate([{opacity:0,transform:'translateY(-12px) scale(.97)'},{opacity:1,transform:'none'}],{duration:260,easing:'ease-out'})
+  clearTimeout(hide)
+  hide=setTimeout(()=>popup.style.display='none',3000)
+ }
+ const marker=document.createElement('div')
+ marker.style.cssText='position:fixed;display:none;align-items:center;gap:7px;z-index:5;pointer-events:none;background:#121c20f5;border-radius:20px;border:1px solid #4c7062;padding:7px 12px;box-shadow:0 4px 12px #0004;font:600 12px system-ui;color:white;font-variant-numeric:tabular-nums'
+ document.body.append(marker)
+ let lastMarker=''
+ function showMarker(){
+  const x=state?.open.find(item=>item.symbol===String(pref.symbol))
+  const chart=document.querySelector('.chart')
+  if(!x||!chart||walletMode!=='real'||document.hidden||dialog.open){
+   marker.style.display='none'
+   lastMarker=''
+   return
+  }
+  const box=chart.getBoundingClientRect()
+  if(box.width<245||box.height<190){marker.style.display='none';return}
+  if(lastMarker!==x.id){
+   marker.innerHTML=svg(x.side)+'<span></span>'
+   marker.firstChild.style.cssText='height:16px;width:16px;color:'+(x.side==='up'?'#58efb0':'#ff9099')
+   lastMarker=x.id
+   if(!reducedMotion())marker.animate([{transform:'translateY(12px)',opacity:0},{transform:'none',opacity:1}],{duration:320})
+  }
+  const secs=Math.ceil(Math.max(0,x.end-Date.now())/1000)
+  marker.lastChild.textContent='DEMO · '+usd(x.cost)+' · '+Math.floor(secs/60)+':'+String(secs%60).padStart(2,'0')
+  marker.style.display='flex'
+  marker.style.left=(box.left+(box.width-marker.offsetWidth)/2)+'px'
+  marker.style.top=(box.bottom-(innerWidth<761?64:146))+'px'
+ }
+ const storageError=t('Demo yaddaşı əlçatan deyil. Səhifəni yeniləyin.','Demo kaydına erişilemiyor. Sayfayı yenileyin.','Demo storage unavailable. Reload to retry.')
+ const insufficient=t('Demo balansı kifayət etmir.','Demo bakiyesi yetersiz.','Insufficient demo balance.')
+ const cap=t('Açıq mövqe limitinə çatdınız.','Açık pozisyon limitine ulaştınız.','Open position limit reached.')
+ function problem(book,value){
+  if(!Number.isInteger(value)||value<1||value>10000)return t('1–10 000 arası tam məbləğ yazın.','1–10.000 arasında bir tam sayı girin.','Enter a whole amount from 1 to 10,000.')
+  if(value*100>book.cash)return insufficient
+  if(+limit.value&&book.open.length>=+limit.value)return cap
+  return ''
+ }
+ // An IndexedDB read/write transaction serializes stake checks and settlement across tabs.
+ // Values are integer cents. No calls to the site's cash wallet or trading engine.
+ const channel=typeof BroadcastChannel==='function'?new BroadcastChannel('oxinvo-preset-demo-v1'):null
+ function sync(order){
+  if(!db||failed)return
+  const tx=db.transaction('accounts','readwrite')
+  const store=tx.objectStore('accounts'),req=store.get(key)
+  let book,opened,issue='',finished=[]
+  req.onsuccess=()=>{
+   book=req.result||{cash:100000,open:[],closed:[],serial:0}
+   const now=Date.now()
+   finished=book.open.filter(x=>x.end<=now)
+   if(finished.length){
+    book.open=book.open.filter(x=>x.end>now)
+    for(const x of finished)book.cash+=x.cost+x.gain
+    book.closed=[...finished,...book.closed].sort((a,b)=>b.end-a.end).slice(0,50)
+   }
+   if(order){
+    issue=problem(book,order.value)
+    if(!issue){
+     opened={id:++book.serial,side:order.side,symbol:order.symbol,cost:order.value*100,gain:order.value*95,start:now,end:now+order.seconds*1000}
+     book.cash-=opened.cost
+     book.open.unshift(opened)
+    }
+   }
+   if(!req.result||opened||finished.length)store.put(book,key)
+  }
+  tx.onabort=unavailable
+  tx.oncomplete=()=>{
+   if(order)busy=false
+   const previous=state
+   state=book
+   if(opened)history=false
+   render()
+   if(issue)announce(issue)
+   if(opened||finished.length)channel?.postMessage(key)
+   const settled=finished.length?finished:book.closed.filter(x=>previous?.open.some(y=>y.id===x.id))
+   if(opened)announce(direction(opened.side)+' · '+opened.symbol+' · −'+usd(opened.cost),opened.side)
+   if(settled.length){
+    const gain=settled.reduce((n,x)=>n+x.gain,0)
+    announce(t('Qazanc','Kazanç','Profit')+' +'+usd(gain)+' · '+(settled.length===1?settled[0].symbol:settled.length+'×'))
+   }
+   if(previous&&previous.cash!==book.cash&&!reducedMotion()){
+    funds.animate([{transform:'translateY(4px)',opacity:.45},{transform:'none',opacity:1}],{duration:290})
+   }
+   clearTimeout(wake)
+   if(book.open.length)wake=setTimeout(()=>sync(),Math.max(0,Math.min(...book.open.map(x=>x.end))-Date.now()))
   }
  }
- presets('#cash',[10,50,100],n=>amount.value=n)
- presets('#times',units,n=>duration=n)
- all('article button').forEach((btn,i)=>btn.onclick=()=>{
+ function unavailable(){
+  failed=true
+  busy=false
+  clearTimeout(wake)
+  render()
+ }
+ if(channel)channel.onmessage=e=>{if(e.data===key)sync()}
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()})
+ for(const b of all('nav button'))b.onclick=()=>{
+  if(b.parentElement===q('nav'))amount.value=b.dataset.value
+  else duration=+b.dataset.value
+  render()
+ }
+ all('.step button').forEach((btn,i)=>btn.onclick=()=>{
   const sign=i%2?1:-1
-  if(i<2)amount.value=Math.max(1,Math.min(10000,+amount.value+sign*10))
-  else duration=units[units.indexOf(duration)+sign]
+  if(i<2)amount.value=Math.max(1,Math.min(10000,Math.round(+amount.value)+sign))
+  else duration=times[times.indexOf(duration)+sign]
   render()
  })
- all('section button').forEach((btn,i)=>btn.onclick=()=>{history=!!i;render()})
- all('.dir').forEach((btn,i)=>btn.onclick=()=>{
-  if(!amount.reportValidity()||btn.disabled)return
-  const item={symbol:pref.symbol,name:i?down:up,value:+amount.value,end:Date.now()+duration*1000}
-  open.unshift(item)
-  history=false
+ all('.tabs button').forEach((btn,i)=>btn.onclick=()=>{history=!!i;render()})
+ for(const btn of all('.dir'))btn.onclick=()=>{
+  if(busy||!state||failed||walletMode!=='real'||problem(state,amount.valueAsNumber))return
+  busy=true
   render()
-  function tick(){
-   if(Date.now()>=item.end){
-    open=open.filter(x=>x!==item)
-    closed.unshift(item)
-    closed.length=Math.min(closed.length,50)
-   }else setTimeout(tick,Math.min(1000,item.end-Date.now()))
-   render()
-  }
-  tick()
- })
+  sync({side:btn.dataset.side,value:amount.valueAsNumber,symbol:String(pref.symbol),seconds:duration})
+ }
+ let signature=''
  function render(){
-  q('b').textContent=time(duration)
-  all('article button').forEach((b,i)=>b.disabled=[+amount.value<=1,+amount.value>=10000,duration===5,duration===300][i])
-  all('nav button,section button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i<3?+b.textContent===+amount.value:i<6?units[i-3]===duration:i===6?!history:history)))
-  q('summary span').textContent=limit.selectedOptions[0].textContent+'   ›'
-  all('.dir').forEach(b=>b.disabled=!!+limit.value&&open.length>=+limit.value)
-  q('strong').textContent=amount.validity.valid?' +'+fmt(+amount.value*.95)+' USD':'—'
-  q('output').textContent=fmt(open.reduce((sum,x)=>sum+x.value,0))+' USD'
-  q('section button').textContent=t('Açıq','Açık','Open')+'  '+open.length
-  const list=q('aside')
-  list.textContent=history?t('Tarixçə boşdur','Geçmiş boş','No history'):t('Açıq mövqe yoxdur','Açık pozisyon yok','No open positions')
-  const items=history?closed:open
-  list.classList.toggle('empty',!items.length)
-  if(items.length)list.replaceChildren()
-  else if(!history){
-   const hint=document.createElement('small')
-   hint.textContent=t('Virtual mövqe açmaq üçün istiqamət seçin.','Sanal pozisyon açmak için yön seçin.','Choose a direction to open a virtual position.')
-   list.append(hint)
+  const value=amount.valueAsNumber
+  const error=failed?storageError:state?problem(state,value):''
+  q('#error').textContent=error
+  q('#duration').textContent=time(duration)
+  q('summary .sub').textContent=limit.selectedOptions[0].textContent
+  q('.gain').textContent=amount.validity.valid?'+'+usd(value*95):'—'
+  all('.step button').forEach((b,i)=>b.disabled=[value<=1,value>=10000,duration===5,duration===300][i])
+  all('nav button').forEach((b,i)=>b.setAttribute('aria-pressed',String(+b.dataset.value===(i<3?value:duration))))
+  all('.tabs button').forEach((b,i)=>b.setAttribute('aria-pressed',String(!!i===history)))
+  all('.dir').forEach(b=>b.disabled=!state||busy||!!error)
+  if(!state)return
+  funds.textContent=usd(state.cash)
+  q('#held').textContent=usd(state.open.reduce((n,x)=>n+x.cost,0))
+  q('.tabs b').textContent=state.open.length
+  const list=q('#rows'),items=history?state.closed:state.open
+  const next=history+':'+items.map(x=>x.id).join(',')
+  if(signature===next){showMarker();return}
+  signature=next
+  list.replaceChildren()
+  if(!items.length){
+   const title=history?t('Tarixçə boşdur','Geçmiş boş','No history'):t('Açıq mövqe yoxdur','Açık pozisyon yok','No open positions')
+   const hint=history?t('Bağlanan mövqelər burada görünəcək.','Kapanan pozisyonlar burada görünür.','Closed positions will appear here.'):t('Virtual mövqe açmaq üçün istiqamət seçin.','Sanal pozisyon açmak için yön seçin.','Choose a direction to open a virtual position.')
+   list.innerHTML=`<div class="empty">${svg('layers')}<b>${title}</b><div class="sub">${hint}</div></div>`
   }
   for(const x of items){
    const row=document.createElement('div')
-   row.textContent='DEMO · '+x.symbol+' · '+x.name+' · $'+x.value+' · '+(history?'+$'+fmt(x.value*.95):Math.max(0,Math.ceil((x.end-Date.now())/1000))+'s')
+   row.className='trade'+(x.side==='down'?' sell':'')
+   row.innerHTML=svg(x.side)+'<div><b></b><small></small></div><div><b></b><small></small></div>'
+   const [name,result]=row.querySelectorAll('b'),[detail,timing]=row.querySelectorAll('small')
+   name.textContent=x.symbol
+   detail.textContent=direction(x.side)+' · '+(history?usd(x.cost):time((x.end-x.start)/1000))
+   result.textContent=history?'+'+usd(x.gain):usd(x.cost)
+   if(history){
+    result.className='gain'
+    timing.textContent=new Date(x.end).toLocaleTimeString(locale)
+   }else{
+    row.append(document.createElement('i'))
+    timing.className='timer'
+   }
    list.append(row)
+   if(!history&&Date.now()-x.start<600&&!reducedMotion())row.animate([{opacity:0,transform:'translateX(16px)'},{opacity:1,transform:'none'}],{duration:300})
   }
+  countdown()
  }
+ function countdown(){
+  showMarker()
+  if(history||!state?.open.length||document.hidden)return
+  const now=Date.now()
+  all('.timer').forEach((node,i)=>{
+   const x=state.open[i],left=Math.max(0,x.end-now),s=Math.ceil(left/1000)
+   node.textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0')
+   node.closest('.trade').querySelector('i').style.transform='scaleX('+left/(x.end-x.start)+')'
+  })
+ }
+ setInterval(()=>{if(state?.open.length||lastMarker)countdown()},250)
  amount.oninput=limit.onchange=render
  render()
+ try{
+  const request=indexedDB.open('oxinvo-preset-demo-v1',1)
+  request.onupgradeneeded=()=>request.result.createObjectStore('accounts')
+  request.onerror=request.onblocked=unavailable
+  request.onsuccess=()=>{
+   db=request.result
+   db.onversionchange=()=>{db.close();unavailable()}
+   db.onclose=unavailable
+   sync()
+  }
+ }catch{unavailable()}
 }
