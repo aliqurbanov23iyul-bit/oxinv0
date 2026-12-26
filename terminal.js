@@ -678,14 +678,12 @@ function demoOrders(t){
  const root=host.attachShadow({mode:'open'})
  const q=s=>root.querySelector(s), all=s=>[...root.querySelectorAll(s)]
  const icons={
-  wallet:'M20 8H5a2 2 0 0 1 0-4h13v4M3 6v12a2 2 0 0 0 2 2h15V8m0 4h-5a2 2 0 0 0 0 4h5',
   shield:'M12 2 3.5 5.5v6c0 5 4 8.6 8.5 10.5 4.5-1.9 8.5-5.5 8.5-10.5v-6ZM8.5 12l2.5 2.5 4.5-5',
   up:'M12 21V3M4 11l8-8 8 8',down:'M12 3v18M4 13l8 8 8-8',
   plus:'M5 12h14M12 5v14',minus:'M5 12h14',
   layers:'m12 3 10 5-10 5L2 8Zm-10 9 10 5 10-5M2 16l10 5 10-5',
   clock:'M21.5 12a9.5 9.5 0 1 1-19 0 9.5 9.5 0 1 1 19 0ZM12 6v6l4 2',
   check:'m5 12 4 4L19 6',chevron:'m7 10 5 5 5-5',
-  bolt:'M13 2 4 14h7l-1 8 10-13h-8z'
  }
  const svg=id=>`<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="${icons[id]}"/></svg>`
  const locale=document.documentElement.lang||'en'
@@ -704,15 +702,8 @@ function demoOrders(t){
  *{box-sizing:border-box}
  main{padding:14px 15px 18px;font-variant-numeric:tabular-nums}
  svg{width:18px;height:18px;flex:none}
- header,footer,.row,summary,.step,nav,.trade,.tabs,.dir,.account,.info{display:flex;align-items:center;gap:8px}
- header,footer,.row,summary,.dir,.account{justify-content:space-between}
- header{font-size:16px;font-weight:700;letter-spacing:-.35px}
- header svg{color:var(--mint)}
- em{font:700 11px system-ui;letter-spacing:.8px;color:#79f4bd;background:#184034;border:1px solid #28634e;padding:3px 7px;border-radius:6px}
- .account{margin:13px 0 6px;background:linear-gradient(110deg,#182b26,#192220);border:1px solid #29443a;border-radius:12px;padding:11px 10px;color:#c4ded5;flex-wrap:wrap}
- .account svg{color:var(--mint)}
- .account output{color:white;font-size:18px;font-weight:700;letter-spacing:-.5px}
- .note{color:#bdc6ce;font-size:11.5px;line-height:1.45;margin-bottom:12px}
+ footer,summary,.step,nav,.trade,.tabs,.dir,.info{display:flex;align-items:center;gap:8px}
+ footer,summary,.dir{justify-content:space-between}
  button,input,select{font:inherit;color:inherit;border:none;min-width:0;background:transparent;font-variant-numeric:tabular-nums}
  button,summary,select{cursor:pointer;touch-action:manipulation}
  button{min-height:42px;border-radius:9px;transition:background .16s,transform .14s,filter .15s}
@@ -746,6 +737,8 @@ function demoOrders(t){
  .error{font-size:12px;color:#ffabb1;margin:7px 0}
  .error:empty{display:none}
  footer{margin-top:9px}
+ .preset{justify-content:center;color:#c6d3dc;text-align:center}
+ #funds{display:inline-block}
  footer strong{color:#f2f4f6}
  .gain{color:var(--mint);font-size:14px}
  .tabs{border-block:1px solid var(--line);margin:13px -15px 0;padding:0 15px;gap:17px}
@@ -766,16 +759,12 @@ function demoOrders(t){
  @media(max-width:760px){
  main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:8px;padding:9px 12px 14px}
  main>*{grid-column:1/-1}
- header{font-size:14px}
- .account{margin:7px 0 4px;padding:6px 9px}
- .account output{font-size:16px}
- .note{font-size:11px;margin-bottom:7px}
  .step,nav,.dir{grid-column:auto}
- .step{grid-row:4;gap:0;padding:3px;min-height:56px}
+ .step{grid-row:1;gap:0;padding:3px;min-height:56px}
  .step button{flex:0 0 30px;padding:0}
  .step button svg{width:16px}
  input,#duration{font-size:17px;padding:0}
- nav{grid-row:5;gap:3px;margin:4px 0 7px}
+ nav{grid-row:2;gap:3px;margin:4px 0 7px}
  nav button{font-size:12px;padding:0;min-height:36px}
  details{margin:0}
  summary{min-height:36px}
@@ -787,17 +776,16 @@ function demoOrders(t){
  @media(prefers-reduced-motion:reduce){*{transition:none!important}}
  </style>
  <main>
- <header><span class="info">${svg('bolt')}${t('Sürətli əməliyyatlar','Hızlı İşlemler','Quick trades')}</span><em>DEMO</em></header>
- <div class="account"><span class="info">${svg('wallet')}${t('Demo balansı','Demo bakiye','Demo balance')}</span><output id="funds">—</output></div>
- <div class="note">${t('Virtual USD · Bütün nəticələr əvvəlcədən qazanc kimi təyin edilib.','Sanal USD · Tüm sonuçlar önceden kazanç olarak ayarlandı.','Virtual USD · All outcomes are preset wins.')}</div>
  ${stepper(0,'<input id="stake" type="number" min="1" max="10000" step="1" value="100" required inputmode="numeric" aria-describedby="error">',[10,50,100])}
  ${stepper(1,'<output id="duration"></output>',times)}
  <details><summary><span class="info">${svg('shield')}${t('Risk ayarları','Risk ayarları','Risk settings')}</span><span class="sub"></span>${svg('chevron')}</summary>
  <label>${t('Açıq mövqe limiti','Açık pozisyon limiti','Open position limit')}<select><option value="0">${t('Bağlı','Kapalı','Off')}</option><option>1</option><option>3</option><option>5</option></select></label></details>
+ <footer class="preset">${t("DEMO · Öncədən seçilmiş qazanc","DEMO · Önceden ayarlı kazanç","DEMO · Preset wins")}</footer>
  <div id="error" class="error" role="status"></div>
  <button class="dir" data-side="up" disabled>${direction('up')}${svg('up')}</button>
  <button class="dir down" data-side="down" disabled>${direction('down')}${svg('down')}</button>
  <footer>${t('Demo qazancı','Demo kazancı','Demo gain')} · 95% <b class="gain">—</b></footer>
+ <footer>${t("Virtual balans","Sanal bakiye","Virtual balance")} <strong><output id="funds">—</output></strong></footer>
  <footer>${t('Ayrılan','Ayrılan','Allocated')}<strong id="held">—</strong></footer>
  <div class="tabs"><button>${t('Açıq','Açık','Open')} <b>0</b></button><button>${svg('clock')}${t('Tarixçə','Geçmiş','History')}</button></div>
  <div id="rows"></div></main>`
