@@ -95,7 +95,6 @@ function profileCard() {
 function profilePage() {
   const {done}=learningState()
   return profileCard()+
-    (oxMember?.admin?link('settings','Admin panel','/admin'):'')+
     link('wallet',oxLabel('USD hesabı','USD hesabı','USD account'),'realAccount',usdLabel())+statusCard()+
     `<button class="statTitle" data-panel="stats">${T('stats')}${icon('right')}</button>`+
     statsGrid([
