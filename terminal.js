@@ -221,12 +221,16 @@ async function refreshWallet(){
  document.dispatchEvent(new Event('oxinvo:balances'))
 }
 setInterval(()=>{if(!document.hidden&&document.querySelector('.op-funds'))refreshWallet()},15000)
+function demoBalanceLabel(){
+ return '$'+OX.num(engine.available(book),2)
+}
 function renderWallet(){
  const label=oxLabel('Virtual','Demo','Demo')
- const available='$'+OX.num(engine.available(book),2)
+ const available=demoBalanceLabel()
  $('#accountLabel').textContent=label
  $('#cash').textContent=available
  $('#demoValue').textContent=available
+ document.dispatchEvent(new Event('oxinvo:demo-balance'))
  balance.title=label+' '+available
 }
 function accountMenu(open){

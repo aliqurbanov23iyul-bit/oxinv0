@@ -92,8 +92,12 @@ const checkout = (() => {
     dialog.scrollTop = 0
     if (focus) root.querySelector(focus)?.focus({ preventScroll: true })
   }
+  document.addEventListener('oxinvo:demo-balance',()=>{
+    const amount=root?.querySelector('[data-demo-available]')
+    if(amount)amount.textContent=demoBalanceLabel()
+  })
   document.addEventListener('oxinvo:balances',()=>{
-    const amount=root?.querySelector('.op-funds strong')
+    const amount=root?.querySelector('[data-payment-available]')
     if(amount && state?.data?.signed)amount.textContent=selectedBalance()
   })
   function selectedBalance(){
@@ -107,8 +111,11 @@ const checkout = (() => {
 
     const summary = `${nav()}
       <div class="op-funds">
-      <div><span>${data.signed?w.available:w.fundLabel}</span><strong>${data.signed?esc(selectedBalance()):'AZN'}</strong></div>
-      <div><span>${w.fixedRate}</span></div></div>`
+      <div><span>${oxLabel('İstifadə edilə bilən demo balansı','Kullanılabilir demo bakiyesi','Available demo balance')}
+        <small style="display:block;margin-top:3px">${oxLabel('Virtual vəsait çıxarıla bilməz','Sanal para çekilemez','Virtual funds cannot be withdrawn')}</small></span>
+        <strong data-demo-available>${esc(demoBalanceLabel())}</strong></div>
+      <div>${data.signed?`<div>${oxLabel('Real balans','Gerçek bakiye','Real balance')} · <b data-payment-available>${esc(selectedBalance())}</b></div>`:''}
+      <span>${w.fixedRate}</span></div></div>`
     surface(`${summary}
    <div class="op-grid"><div class="op-rail"><div class="op-tabs" aria-label="${w.pick}">${keys.concat('saved')
      .map((k) => tab(k, (k === 'saved' ? icon('star') : '') + w[k], state.tab === k))
