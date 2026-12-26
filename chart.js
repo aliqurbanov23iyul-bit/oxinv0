@@ -330,7 +330,7 @@ function paintChart() {
       ctx.stroke()
       if(j<6){
         const remaining=Math.max(0,Math.ceil(p.expires-Date.now()/1000))
-        const title=(p.side==='up'?'↑ ':'↓ ')+'$'+OX.num(p.amount)+' · '+timerText(remaining)
+        const title=(p.side==='up'?'↑ ':'↓ ')+(p.stakeLabel||('$'+OX.num(p.amount)))+' · '+timerText(remaining)
         ctx.font='600 11px Inter, sans-serif'
         const left=entryX-Math.ceil(ctx.measureText(title).width)-26
         place(title,left,Y,ink,'#081210',growth)

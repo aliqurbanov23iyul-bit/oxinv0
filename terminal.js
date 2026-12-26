@@ -709,8 +709,23 @@ function demoOrders(t){
  }
  const svg=id=>`<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="${icons[id]}"/></svg>`
  const locale=document.documentElement.lang||'en'
- const money=new Intl.NumberFormat(locale,{minimumFractionDigits:2,maximumFractionDigits:2})
- const usd=cents=>'$'+money.format(cents/100)
+ // Legacy positions were denominated in USD, regardless of the selected account.
+ const unitOf=x=>x.currency||'USD'
+ const digits=code=>['JPY','KRW'].includes(code)?0:code==='KWD'?3:2
+ const factor=code=>10**digits(code)
+ function display(minor,code,compact=false){
+  const value=minor/factor(code)
+  const precision=compact&&Number.isInteger(value)?0:digits(code)
+  const text=value.toLocaleString(locale,{minimumFractionDigits:precision,maximumFractionDigits:precision})
+  return code==='AZN'?text+' ₼':code==='USD'?'$'+text:text+' '+code
+ }
+ function availableForPreview(book,code){
+  const total=code==='AZN'?aznMinor:code==='USD'?oxMember.balanceUsdCents:
+   otherBalances?Number(otherBalances[code]??0):null
+  if(!Number.isSafeInteger(total)||total<0)return null
+  const reserved=book.open.reduce((sum,x)=>sum+(unitOf(x)===code?x.cost:0),0)
+  return Math.max(0,total-reserved)
+ }
  const times=[5,60,300], time=s=>s<60?s+t(' san',' sn',' s'):s/60+t(' dəq',' dk',' min')
  const direction=side=>side==='up'?t('Yuxarı','Yukarı','Up'):t('Aşağı','Aşağı','Down')
  const labels=[t('Məbləğ','Tutar','Amount'),t('Müddət','Süre','Duration')]
@@ -833,17 +848,16 @@ function demoOrders(t){
  const insufficient=t('Balans kifayət etmir.','Bakiye yetersiz.','Insufficient balance.')
  const cap=t('Açıq mövqe limitinə çatdınız.','Açık pozisyon limitine ulaştınız.','Open position limit reached.')
  function problem(book,value){
-  if(accountCode==='AZN'){
-   if(aznMinor===null)return t('AZN balansı təsdiqlənməyib.','AZN bakiyesi doğrulanamadı.','AZN balance unavailable.')
-   if(aznMinor===0)return t('AZN balansı sıfırdır.','AZN bakiyesi sıfır.','AZN balance is zero.')
-  }
+  const available=availableForPreview(book,accountCode)
+  if(available===null)return accountCode+t(' balansı təsdiqlənməyib.',' bakiyesi doğrulanamadı.',' balance unavailable.')
+  if(available===0)return accountCode+t(' üzrə sərbəst məbləğ yoxdur.',' için kullanılabilir tutar yok.',' amount unavailable.')
   if(!Number.isInteger(value)||value<1||value>10000)return t('1–10 000 arası tam məbləğ yazın.','1–10.000 arasında bir tam sayı girin.','Enter a whole amount from 1 to 10,000.')
-  if(value*100>book.cash)return insufficient
+  if(value*factor(accountCode)>available)return insufficient
   if(+limit.value&&book.open.length>=+limit.value)return cap
   return ''
  }
  // An IndexedDB read/write transaction serializes stake checks and settlement across tabs.
- // Values are integer cents. No calls to the site's cash wallet or trading engine.
+ // Preview stakes use the currency's minor unit. Never debit or credit real accounts.
  const channel=typeof BroadcastChannel==='function'?new BroadcastChannel('oxinvo-preset-demo-v1'):null
  function sync(order){
   if(!db||failed)return
@@ -851,20 +865,20 @@ function demoOrders(t){
   const store=tx.objectStore('accounts'),req=store.get(key)
   let book,opened,issue='',finished=[]
   req.onsuccess=()=>{
-   book=req.result||{cash:100000,open:[],closed:[],serial:0}
+   book=req.result||{open:[],closed:[],serial:0}
    const now=Date.now()
    finished=book.open.filter(x=>x.end<=now)
    if(finished.length){
     book.open=book.open.filter(x=>x.end>now)
-    for(const x of finished)book.cash+=x.cost+x.gain
     book.closed=[...finished,...book.closed].sort((a,b)=>b.end-a.end).slice(0,50)
    }
    if(order){
     issue=walletMode!=='real'||order.currency!==accountCode? t('Hesab dəyişdi.','Hesap değişti.','Account changed.'):problem(book,order.value)
     if(!issue&&!Number.isFinite(order.entry))issue=noQuote
     if(!issue){
-     opened={id:++book.serial,side:order.side,symbol:order.symbol,entry:order.entry,cost:order.value*100,gain:order.value*95,start:now,end:now+order.seconds*1000}
-     book.cash-=opened.cost
+     const cost=order.value*factor(order.currency)
+     opened={id:++book.serial,side:order.side,symbol:order.symbol,entry:order.entry,
+      currency:order.currency,cost,gain:Math.round(cost*95/100),start:now,end:now+order.seconds*1000}
      book.open.unshift(opened)
     }
    }
@@ -876,7 +890,7 @@ function demoOrders(t){
    const previous=state
    state=book
    presetChartPositions=book.open.filter(x=>Number.isFinite(x.entry)).map(x=>({
-    preset:true,id:'preset-'+x.id,asset:x.symbol,entry:x.entry,side:x.side,amount:x.cost/100,
+    preset:true,id:'preset-'+x.id,asset:x.symbol,entry:x.entry,side:x.side,amount:x.cost/factor(unitOf(x)),stakeLabel:display(x.cost,unitOf(x),true),
     started:Math.floor(x.start/1000),expires:x.end/1000
    }))
    if(opened&&walletMode==='real'&&opened.symbol===pref.symbol){
@@ -888,10 +902,12 @@ function demoOrders(t){
    if(issue)announce(issue)
    if(opened||finished.length)channel?.postMessage(key)
    const settled=finished.length?finished:book.closed.filter(x=>previous?.open.some(y=>y.id===x.id))
-   if(opened)announce(direction(opened.side)+' · '+opened.symbol+' · −'+usd(opened.cost),opened.side)
+   if(opened)announce(direction(opened.side)+' · '+opened.symbol+' · '+display(opened.cost,unitOf(opened)),opened.side)
    if(settled.length){
-    const gain=settled.reduce((n,x)=>n+x.gain,0)
-    announce(t('Qazanc','Kazanç','Profit')+' +'+usd(gain)+' · '+(settled.length===1?settled[0].symbol:settled.length+'×'))
+    const gains=new Map()
+    for(const x of settled)gains.set(unitOf(x),(gains.get(unitOf(x))||0)+x.gain)
+    const summary=[...gains].map(([code,n])=>'+'+display(n,code)).join(' · ')
+    announce(t('Qazanc','Kazanç','Profit')+' '+summary+' · '+(settled.length===1?settled[0].symbol:settled.length+'×'))
    }
    clearTimeout(wake)
    if(book.open.length)wake=setTimeout(()=>sync(),Math.max(0,Math.min(...book.open.map(x=>x.end))-Date.now()))
@@ -923,7 +939,7 @@ function demoOrders(t){
   busy=true
   render()
   const currency=accountCode,symbol=String(pref.symbol),value=amount.valueAsNumber,seconds=duration
-  const confirmed=currency!=='AZN'||await refreshWallet()
+  const confirmed=await refreshWallet()
   if(!confirmed||failed||walletMode!=='real'||currency!==accountCode||symbol!==pref.symbol||
      seconds!==duration||value!==amount.valueAsNumber||problem(state,value)){
    busy=false
@@ -937,6 +953,7 @@ function demoOrders(t){
   const value=amount.valueAsNumber
   const error=failed?storageError:state?problem(state,value):''
   q('#error').textContent=error
+  q('label[for="stake"]').textContent=labels[0]+' · '+accountCode
   q('#duration').textContent=time(duration)
   q('summary .sub').textContent=limit.selectedOptions[0].textContent
   all('.step button').forEach((b,i)=>b.disabled=[value<=1,value>=10000,duration===5,duration===300][i])
@@ -960,9 +977,9 @@ function demoOrders(t){
    row.className='trade'+(x.side==='down'?' sell':'')
    row.innerHTML=svg(x.side)+'<div><b></b><small></small></div><div><b></b><small></small></div>'
    const [name,result]=row.querySelectorAll('b'),[detail,timing]=row.querySelectorAll('small')
-   name.textContent=x.symbol
-   detail.textContent=direction(x.side)+' · '+(history?usd(x.cost):time((x.end-x.start)/1000))
-   result.textContent=history?'+'+usd(x.gain):usd(x.cost)
+   name.textContent=x.symbol.replace('-','/')
+   detail.textContent=direction(x.side)+' · '+(history?display(x.cost,unitOf(x)):time((x.end-x.start)/1000))
+   result.textContent=history?'+'+display(x.gain,unitOf(x)):display(x.cost,unitOf(x))
    if(history){
     result.className='gain'
     timing.textContent=new Date(x.end).toLocaleTimeString(locale)
