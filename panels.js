@@ -27,55 +27,6 @@ const choice = (id, items, value) =>
     )
     .join('') +
   '</div>'
-function realAccountPage(){
- const state=oxMember?.requestState
- const heading=state==='pending'?oxLabel('Müraciət qeydə alındı','Başvuru alındı','Application received'):state==='reviewed'?oxLabel('Müraciətə baxılıb','Başvuru incelendi','Application reviewed'):oxLabel('USD hesabı üçün müraciət','USD hesabı başvurusu','USD account application')
- let out=intro('wallet',heading,oxLabel('Hesab valyutası USD olacaq. Hazırda yalnız müraciətlər qəbul olunur. Real ödənişlər və ticarət bağlıdır.','Hesap para birimi USD olacak. Şu an yalnızca başvuru alınır. Gerçek ödemeler ve işlemler kapalıdır.','Account currency will be USD. Applications only. Real payments and trading are unavailable.'))
- if(!oxMember)return out+link('person',oxLabel('Daxil ol','Giriş yap','Sign in'),OX.url('index')+'?account=login')
- if(!oxMember.firstName||!oxMember.lastName)return out+link('person',U('personal.details'),'personal')
- return out+block(U('account'),link('person',esc(oxFull()),'personal','@'+esc(oxMember.username)+' · ID '+oxNumber()))+
- '<button class="primary" style="width:100%;justify-content:center;margin-top:18px" data-action="requestReal">'+
- (state?oxLabel('Müraciəti geri götür','Başvuruyu geri çek','Withdraw application'):oxLabel('Müraciət et','Başvur','Apply'))+'</button>'+
- link('wallet',U('payments'),'deposit')
-}
-async function requestReal(button){
- if(!oxMember||button.disabled)return
- button.disabled=true
- try{
-  const resp=await fetch('/api/auth',{method:'POST',headers:{'Content-Type':'application/json','X-OX':'1'},body:JSON.stringify({action:'request',withdraw:!!oxMember.requestState})})
-  if(!resp.ok)throw Error()
-  oxMember=(await resp.json()).user
-  if(panel==='realAccount')redrawPanel()
- }catch{notify(oxLabel('Yenidən daxil olun.','Tekrar giriş yapın.','Please sign in again.'))}
- finally{button.disabled=false}
-}
-function payments(key) {
-  const tabs = [
-    ['deposit', OX.t('ui.deposit.569'), 'deposit'],
-    ['withdraw', OX.t('ui.withdraw'), 'withdraw'],
-
-    ['history', OX.t('ui.payment.history'), 'history'],
-  ]
-  const head =
-    '<div class="payNav">' +
-    tabs
-      .map(
-        ([id, label, sym]) =>
-          `<button data-pay="${id}" aria-pressed="${key === id}">${icon(sym)}${label}</button>`,
-      )
-      .join('') +
-    '</div>'
-  if (key === 'history' || key === 'deposit') return '<div class="op-scope" id="ox-pay"></div>'
-  if (key === 'withdraw') return '<div class="op-scope" id="ox-return"></div>'
-  if (key === 'transfer')
-    return (
-      head +
-      intro('swap', OX.t('ui.transfers.unavailable'), OX.t('ui.transfers.between.accounts.are.planned')) +
-      link('history', OX.t('ui.payment.history'), 'history')
-    )
-  return head
-}
-
 function chartOptions() {
   return block(
     U('chart.display'),
@@ -243,7 +194,6 @@ function panelPages() {
     funded: ['Funded', fundedPage],
     endTrial: ['Funded', trialConfirmation],
     profile: [U('profile'), profilePage],
-    realAccount: [oxLabel('USD hesabı','USD hesabı','USD account'),realAccountPage],
     avatar: [T('avatar'), avatarPage],
     status: [T('levels'), levelPage],
     stats: [T('stats'), () => filterControls() + '<div id="analytics">' + analytics() + '</div>'],
@@ -361,10 +311,6 @@ function panelPages() {
       () => intro('key', OX.t('ui.password.management'), OX.t('ui.this.preview.has.no.real')),
     ],
     language: [OX.t('ui.language'), () => OX.languages()],
-    deposit: [OX.t('ui.payments'), () => payments('deposit')],
-    withdraw: [OX.t('ui.payments'), () => payments('withdraw')],
-    transfer: [OX.t('ui.payments'), () => payments('transfer')],
-    history: [OX.t('ui.payments'), () => payments('history')],
   }
 }
 
@@ -385,7 +331,7 @@ function focusBack(target) {
   return document.activeElement===node
 }
 function openPanel(key, push = true, opener = document.activeElement) {
-  checkout.stop()
+  if(['deposit','withdraw','history','transfer','realAccount'].includes(key))return
   const from=dialog.open?panel:''
   if(panel==='avatar' && (!dialog.open || key!=='avatar'))restoreAvatar()
   accountMenu(false)
@@ -412,7 +358,7 @@ function openPanel(key, push = true, opener = document.activeElement) {
   dialog.dataset.page = key
   if (key === 'assets') positionPicker(push ? opener : null)
   if (key === 'assets' || from === 'assets') setPickerExpanded(key === 'assets')
-  $('#drawerTitle').textContent = walletMode==='real' && ['trades','stats','journal','funded'].includes(key) ? 'Demo · '+title : title
+  $('#drawerTitle').textContent = title
   $('#back').hidden = !stack.length
   body.innerHTML = render()
   if (from && key!==from && !reduced()) {
@@ -430,8 +376,6 @@ function openPanel(key, push = true, opener = document.activeElement) {
     input?.focus()
     input?.select()
   }
-  if (key === 'deposit' || key === 'history') checkout.mount(key)
-  if (key === 'withdraw') mountReturns()
   if (key === 'avatar') setupCrop()
   if (key === 'duration') setupDuration()
   if (key === 'stop') {
@@ -451,7 +395,6 @@ function redrawPanel() {
   focusBack(focus)
 }
 function previous() {
-  if(checkout.back())return
   const prev = stack.pop()
   if (!prev) return dialog.close()
   const from = panel
@@ -463,7 +406,6 @@ function previous() {
 $('#close').onclick = () => dialog.close()
 $('#back').onclick = previous
 dialog.oncancel = e => {
-  if(checkout.back()){e.preventDefault();return}
   if(stack.length) {e.preventDefault();previous()}
 }
 dialog.addEventListener('keydown',e=>{
@@ -484,7 +426,6 @@ dialog.addEventListener('keydown',e=>{
 })
 dialog.onclose = () => {
   if (!dialog.open) {
-    checkout.stop()
     setPickerExpanded(false)
     if(panel==='avatar')restoreAvatar()
     panel = ''
@@ -616,8 +557,6 @@ document.addEventListener('click', (e) => {
     }
     return
   }
-  if(d.action==='requestReal')return requestReal(b)
-  if (d.pay) return openPanel(d.pay, false)
   if (d.choice) {
     if (d.choice === 'seconds') pref.deadline = 0
     pref[d.choice] = d.choice === 'style' ? d.value : Number(d.value)
