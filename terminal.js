@@ -666,7 +666,15 @@ function demoOrders(t){
  if(document.getElementById('demoOrders'))return
  const host=document.createElement('section')
  host.id='demoOrders'
- host.style.cssText='grid-column:1/-1;min-width:0;margin:0 -8px'
+ host.style.cssText='display:block;grid-column:1/-1;min-width:0;width:100%'
+ const style=document.createElement('style')
+ style.textContent=`
+ body.view-real .workspace aside:has(#demoOrders){background:#151515;padding:0 16px 16px;display:block;overflow-y:auto}
+ body.view-real #walletView:has(#demoOrders){display:block;padding:0;background:none;border-radius:0}
+ body.view-real #walletView:has(#demoOrders)>:not(#demoOrders){display:none!important}
+ @media(max-width:760px){body.view-real .workspace aside:has(#demoOrders){max-height:60dvh;box-sizing:border-box;width:100%}}
+ `
+ document.head.append(style)
  $('#backToDemo').before(host)
  const root=host.attachShadow({mode:'open'})
  const q=s=>root.querySelector(s)
@@ -675,16 +683,16 @@ function demoOrders(t){
  const up=t('Yuxarı','Yukarı','Up'),down=t('Aşağı','Aşağı','Down')
  root.innerHTML=`
  <style>
- *{box-sizing:border-box}main{background:#151515;color:white;font:13px/1.4 system-ui;padding:12px;border-radius:14px}
+ *{box-sizing:border-box}main{background:#151515;color:white;font:13px/1.4 Arial,sans-serif;padding:0}
  header,nav,article,footer{display:flex;align-items:center;justify-content:space-between;gap:6px}
- header{font-size:15px;font-weight:700}em{font:700 12px system-ui;color:#64ff84}
+ header{height:54px;font-size:15px;font-weight:700}header button{background:none!important;font-size:18px!important;color:#b9c1c1}em{font:700 12px system-ui;color:#64ff84}
  p{font-size:12px;color:#ced5da;margin:7px 0 12px}
  button,input,select{font:inherit;color:inherit;background:transparent;border:0;min-width:0}
  button,summary,select{cursor:pointer}button{min-height:44px;flex:1;border-radius:7px;background:#1d1d1d}
  button:hover{filter:brightness(1.2)}button:disabled{opacity:.4;cursor:default}
  article{background:#1e1e1e;border:1px solid #404040;border-radius:12px;padding:6px 0;text-align:center;color:#c5cdd3}
  article button,header button{flex:0 0 44px;font-size:22px;background:none}
- label{flex:1;min-width:0}input,b{display:block;text-align:center;width:100%;font:bold 20px system-ui;color:white}
+ label{flex:1;min-width:0}input,b{display:block;text-align:center;width:100%;font:bold 20px Arial;color:white}
  input{appearance:textfield}input::-webkit-inner-spin-button{appearance:none}
  nav{margin:6px 0 15px}button[aria-pressed=true]{background:#19382b;color:#62ff78;font-weight:bold}
  details{background:#202020;border-radius:12px;padding:15px;margin-bottom:15px}summary span{float:right;color:#ccd3d8}
@@ -696,9 +704,20 @@ function demoOrders(t){
  section button[aria-pressed=true]{border-bottom:2px solid #5aff73;background:none;color:white}
  aside{text-align:center;padding:18px 0;color:#c5cdd3;overflow-wrap:anywhere}aside div{padding:7px 0;border-bottom:1px solid #333}
  [hidden]{display:none}
+ article{height:75px;padding:0}article+nav+article{height:66px}
+ nav{gap:5px}nav button{color:#c9d1da}
+ details{padding:0 14px}summary{height:52px;line-height:52px;list-style:none;font-weight:bold}summary:before{content:'♢';font-size:18px;margin-right:8px;color:#b4bebe}summary span{font-weight:400}
+ details[open]{padding-bottom:12px}
+ .dir{font:700 16px Arial;padding:0 18px}.dir i{font:700 24px system-ui}
+ center{margin:15px 0 4px}footer{margin-top:14px}
+ section{margin:10px -16px 0;padding:0 14px;display:flex;align-items:center;gap:10px}section button{flex:none;padding:0;min-height:50px;color:#b6c1cd}section button[aria-pressed=true]{color:white}
+ section:after{content:'›';margin-left:auto;font-size:22px;color:#abb}
+ aside{padding-top:12px}aside:empty{display:none}
+ aside.empty:before{content:'◈';display:block;border:1px solid #303030;border-radius:50%;width:40px;line-height:40px;margin:4px auto 12px;font-size:24px}
+ aside.empty{font-weight:bold;color:white}aside.empty small{display:block;margin-top:9px;color:#bdcad6;font-size:12px;font-weight:400}
+ .notice{text-align:center;font-size:12px;color:#bfc9d2}
  </style>
- <main><header>${t('Sürətli əməliyyatlar','Hızlı İşlemler','Quick trades')} <em>DEMO</em><button id="help" aria-label="Help">ⓘ</button></header>
- <p>${t('Simulyasiya · Bütün nəticələr əvvəlcədən uğurlu seçilib. Real balans dəyişmir.','Simülasyon · Tüm sonuçlar önceden kazanç olarak ayarlandı. Gerçek bakiye değişmez.','Simulation · All wins are preset. Real balances are unaffected.')}</p>
+ <main><header>${t('Sürətli əməliyyatlar','Hızlı İşlemler','Quick trades')}<em style="margin-left:auto">DEMO</em><button id="help" aria-label="Help">ⓘ</button></header>
  <p id="info" hidden>${t('Virtual məbləğ və müddət seçin, sonra istiqaməti seçin.','Sanal tutar ve süreyi, ardından yönü seçin.','Choose a virtual amount, duration and direction.')}</p>
  <article><button>−</button><label>${t('Məbləğ','Tutar','Amount')}<br>$<input type="number" required min="1" max="10000" value="100"></label><button>+</button></article>
  <nav id="cash"></nav>
@@ -707,7 +726,8 @@ function demoOrders(t){
  <details><summary><span></span>${t('Risk ayarları','Risk ayarları','Risk settings')}</summary>
  <label>${t('Açıq mövqe limiti','Açık pozisyon limiti','Open position limit')}<select><option value="0">${t('Bağlı','Kapalı','Off')}</option><option>1</option><option>3</option><option>5</option></select></label></details>
  <button class="dir">${up}<i>↑</i></button><button class="dir">${down}<i>↓</i></button>
- <center>${t('Demo qazancı','Demo kazancı','Demo gain')} <strong></strong></center>
+ <center>${t('Demo qazancı','Demo kazancı','Demo gain')} <strong></strong> ⓘ</center>
+ <div class="notice">${t('DEMO · Nəticə əvvəlcədən seçilib: qazanc','DEMO · Önceden ayarlı sonuç: kazanç','DEMO · Preset outcome: win')}</div>
  <footer>${t('Ayrılan','Ayrılan','Allocated')} <output></output></footer>
  <section><button></button><button>${t('Tarixçə','Geçmiş','History')}</button></section><aside></aside></main>`
  const amount=q('input'),limit=q('select'),all=s=>[...root.querySelectorAll(s)]
@@ -750,7 +770,7 @@ function demoOrders(t){
   q('b').textContent=time(duration)
   all('article button').forEach((b,i)=>b.disabled=[+amount.value<=1,+amount.value>=10000,duration===5,duration===300][i])
   all('nav button,section button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i<3?+b.textContent===+amount.value:i<6?units[i-3]===duration:i===6?!history:history)))
-  q('summary span').textContent=limit.selectedOptions[0].textContent
+  q('summary span').textContent=limit.selectedOptions[0].textContent+'   ›'
   all('.dir').forEach(b=>b.disabled=!!+limit.value&&open.length>=+limit.value)
   q('strong').textContent=amount.validity.valid?' +'+fmt(+amount.value*.95)+' USD':'—'
   q('output').textContent=fmt(open.reduce((sum,x)=>sum+x.value,0))+' USD'
@@ -758,7 +778,13 @@ function demoOrders(t){
   const list=q('aside')
   list.textContent=history?t('Tarixçə boşdur','Geçmiş boş','No history'):t('Açıq mövqe yoxdur','Açık pozisyon yok','No open positions')
   const items=history?closed:open
+  list.classList.toggle('empty',!items.length)
   if(items.length)list.replaceChildren()
+  else if(!history){
+   const hint=document.createElement('small')
+   hint.textContent=t('Virtual mövqe açmaq üçün istiqamət seçin.','Sanal pozisyon açmak için yön seçin.','Choose a direction to open a virtual position.')
+   list.append(hint)
+  }
   for(const x of items){
    const row=document.createElement('div')
    row.textContent='DEMO · '+x.symbol+' · '+x.name+' · $'+x.value+' · '+(history?'+$'+fmt(x.value*.95):Math.max(0,Math.ceil((x.end-Date.now())/1000))+'s')
