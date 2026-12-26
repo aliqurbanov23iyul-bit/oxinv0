@@ -664,39 +664,107 @@ document.addEventListener('keydown', (e) => {
 
 function demoOrders(t){
  if(document.getElementById('demoOrders'))return
- const box=document.createElement('section')
- box.id='demoOrders'
- box.style.cssText='grid-column:1/-1;display:grid;gap:10px;background:#101c19;padding:12px;border-radius:12px;color:white;font:14px/1.45 system-ui'
- const note=document.createElement('strong'),status=document.createElement('output')
- note.textContent=t('DEMO · Bütün nəticələr əvvəlcədən uğurlu seçilib.','DEMO · Tüm sonuçlar önceden kazanç olarak ayarlandı.','DEMO · All outcomes are preset wins.')
- const amount=document.createElement('input'),label=document.createElement('label')
- label.textContent=t('Virtual məbləğ','Sanal tutar','Virtual amount')
- Object.assign(amount,{type:'number',required:true,min:'1',max:'10000',step:'1',value:'10'})
- amount.style.cssText='display:block;width:100%;box-sizing:border-box;padding:9px;color:white;background:#24332e;border:1px solid #78958a;border-radius:8px'
- label.append(amount)
- const row=document.createElement('div')
- row.style.cssText='display:flex;gap:8px'
- status.setAttribute('aria-live','polite')
- status.textContent=t('Real balans dəyişmir.','Gerçek bakiye değişmez.','Real balance is unaffected.')
- box.append(note,label,row,status)
- for(const [name,color] of [[t('Alış','Alış','Buy'),'#61fa78'],[t('Satış','Satış','Sell'),'#ff858a']]){
-  const button=document.createElement('button')
-  button.type='button'
-  button.textContent=name
-  button.style.cssText='flex:1;min-height:44px;border-radius:10px;font-weight:700;color:#101513;background:'+color
-  button.onclick=()=>{
-   if(!amount.reportValidity()||amount.value==='')return
-   const order='DEMO · '+pref.symbol+' · '+name+' · '+amount.value
-   for(const b of row.children)b.disabled=true
-   amount.disabled=true
-   status.textContent=order+t(' · Açıq',' · Açık',' · Open')
-   setTimeout(()=>{
-    status.textContent=order+t(' · Uğurlu (simulyasiya)',' · Kazanç (simülasyon)',' · Win (simulation)')
-    amount.disabled=false
-    for(const b of row.children)b.disabled=false
-   },3000)
+ const host=document.createElement('section')
+ host.id='demoOrders'
+ host.style.cssText='grid-column:1/-1;min-width:0;margin:0 -8px'
+ $('#backToDemo').before(host)
+ const root=host.attachShadow({mode:'open'})
+ const q=s=>root.querySelector(s)
+ const units=[5,60,300],fmt=n=>n.toLocaleString(document.documentElement.lang,{minimumFractionDigits:2,maximumFractionDigits:2})
+ const time=n=>n<60?n+t(' san',' sn',' s'):n/60+t(' dəq',' dk',' min')
+ const up=t('Yuxarı','Yukarı','Up'),down=t('Aşağı','Aşağı','Down')
+ root.innerHTML=`
+ <style>
+ *{box-sizing:border-box}main{background:#151515;color:white;font:13px/1.4 system-ui;padding:12px;border-radius:14px}
+ header,nav,article,footer{display:flex;align-items:center;justify-content:space-between;gap:6px}
+ header{font-size:15px;font-weight:700}em{font:700 12px system-ui;color:#64ff84}
+ p{font-size:12px;color:#ced5da;margin:7px 0 12px}
+ button,input,select{font:inherit;color:inherit;background:transparent;border:0;min-width:0}
+ button,summary,select{cursor:pointer}button{min-height:44px;flex:1;border-radius:7px;background:#1d1d1d}
+ button:hover{filter:brightness(1.2)}button:disabled{opacity:.4;cursor:default}
+ article{background:#1e1e1e;border:1px solid #404040;border-radius:12px;padding:6px 0;text-align:center;color:#c5cdd3}
+ article button,header button{flex:0 0 44px;font-size:22px;background:none}
+ label{flex:1;min-width:0}input,b{display:block;text-align:center;width:100%;font:bold 20px system-ui;color:white}
+ input{appearance:textfield}input::-webkit-inner-spin-button{appearance:none}
+ nav{margin:6px 0 15px}button[aria-pressed=true]{background:#19382b;color:#62ff78;font-weight:bold}
+ details{background:#202020;border-radius:12px;padding:15px;margin-bottom:15px}summary span{float:right;color:#ccd3d8}
+ select{margin-top:12px;background:#303030;padding:6px;width:100%}
+ .dir{display:flex;align-items:center;justify-content:space-between;width:100%;padding:0 17px;color:#070707;font:bold 16px system-ui;background:#26bf76;border-radius:14px;margin:10px 0}
+ .dir:last-of-type{background:#ff5969}i{font:700 25px system-ui}
+ center{margin:15px 0;font-size:12px}strong{color:#62ff78}
+ section{border-block:1px solid #303030;margin-top:12px}section button{background:none;border-radius:0;padding:0 8px}
+ section button[aria-pressed=true]{border-bottom:2px solid #5aff73;background:none;color:white}
+ aside{text-align:center;padding:18px 0;color:#c5cdd3;overflow-wrap:anywhere}aside div{padding:7px 0;border-bottom:1px solid #333}
+ [hidden]{display:none}
+ </style>
+ <main><header>${t('Sürətli əməliyyatlar','Hızlı İşlemler','Quick trades')} <em>DEMO</em><button id="help" aria-label="Help">ⓘ</button></header>
+ <p>${t('Simulyasiya · Bütün nəticələr əvvəlcədən uğurlu seçilib. Real balans dəyişmir.','Simülasyon · Tüm sonuçlar önceden kazanç olarak ayarlandı. Gerçek bakiye değişmez.','Simulation · All wins are preset. Real balances are unaffected.')}</p>
+ <p id="info" hidden>${t('Virtual məbləğ və müddət seçin, sonra istiqaməti seçin.','Sanal tutar ve süreyi, ardından yönü seçin.','Choose a virtual amount, duration and direction.')}</p>
+ <article><button>−</button><label>${t('Məbləğ','Tutar','Amount')}<br>$<input type="number" required min="1" max="10000" value="100"></label><button>+</button></article>
+ <nav id="cash"></nav>
+ <article><button>−</button><label>${t('Müddət','Süre','Duration')}<b></b></label><button>+</button></article>
+ <nav id="times"></nav>
+ <details><summary><span></span>${t('Risk ayarları','Risk ayarları','Risk settings')}</summary>
+ <label>${t('Açıq mövqe limiti','Açık pozisyon limiti','Open position limit')}<select><option value="0">${t('Bağlı','Kapalı','Off')}</option><option>1</option><option>3</option><option>5</option></select></label></details>
+ <button class="dir">${up}<i>↑</i></button><button class="dir">${down}<i>↓</i></button>
+ <center>${t('Demo qazancı','Demo kazancı','Demo gain')} <strong></strong></center>
+ <footer>${t('Ayrılan','Ayrılan','Allocated')} <output></output></footer>
+ <section><button></button><button>${t('Tarixçə','Geçmiş','History')}</button></section><aside></aside></main>`
+ const amount=q('input'),limit=q('select'),all=s=>[...root.querySelectorAll(s)]
+ let duration=5,history=false,open=[],closed=[]
+ q('#help').onclick=()=>q('#info').hidden=!q('#info').hidden
+ function presets(id,values,change){
+  for(const n of values){
+   const btn=document.createElement('button')
+   btn.textContent=id==='#cash'?n:time(n)
+   btn.onclick=()=>{change(n);render()}
+   q(id).append(btn)
   }
-  row.append(button)
  }
- $('#backToDemo').before(box)
+ presets('#cash',[10,50,100],n=>amount.value=n)
+ presets('#times',units,n=>duration=n)
+ all('article button').forEach((btn,i)=>btn.onclick=()=>{
+  const sign=i%2?1:-1
+  if(i<2)amount.value=Math.max(1,Math.min(10000,+amount.value+sign*10))
+  else duration=units[units.indexOf(duration)+sign]
+  render()
+ })
+ all('section button').forEach((btn,i)=>btn.onclick=()=>{history=!!i;render()})
+ all('.dir').forEach((btn,i)=>btn.onclick=()=>{
+  if(!amount.reportValidity()||btn.disabled)return
+  const item={symbol:pref.symbol,name:i?down:up,value:+amount.value,end:Date.now()+duration*1000}
+  open.unshift(item)
+  history=false
+  render()
+  function tick(){
+   if(Date.now()>=item.end){
+    open=open.filter(x=>x!==item)
+    closed.unshift(item)
+    closed.length=Math.min(closed.length,50)
+   }else setTimeout(tick,Math.min(1000,item.end-Date.now()))
+   render()
+  }
+  tick()
+ })
+ function render(){
+  q('b').textContent=time(duration)
+  all('article button').forEach((b,i)=>b.disabled=[+amount.value<=1,+amount.value>=10000,duration===5,duration===300][i])
+  all('nav button,section button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i<3?+b.textContent===+amount.value:i<6?units[i-3]===duration:i===6?!history:history)))
+  q('summary span').textContent=limit.selectedOptions[0].textContent
+  all('.dir').forEach(b=>b.disabled=!!+limit.value&&open.length>=+limit.value)
+  q('strong').textContent=amount.validity.valid?' +'+fmt(+amount.value*.95)+' USD':'—'
+  q('output').textContent=fmt(open.reduce((sum,x)=>sum+x.value,0))+' USD'
+  q('section button').textContent=t('Açıq','Açık','Open')+'  '+open.length
+  const list=q('aside')
+  list.textContent=history?t('Tarixçə boşdur','Geçmiş boş','No history'):t('Açıq mövqe yoxdur','Açık pozisyon yok','No open positions')
+  const items=history?closed:open
+  if(items.length)list.replaceChildren()
+  for(const x of items){
+   const row=document.createElement('div')
+   row.textContent='DEMO · '+x.symbol+' · '+x.name+' · $'+x.value+' · '+(history?'+$'+fmt(x.value*.95):Math.max(0,Math.ceil((x.end-Date.now())/1000))+'s')
+   list.append(row)
+  }
+ }
+ amount.oninput=limit.onchange=render
+ render()
 }
