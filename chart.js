@@ -128,7 +128,10 @@ function paintChart() {
     return
   }
   const overlay = lines.filter(([k]) => ['EMA', 'SMA', 'BB'].includes(k))
-  const open = walletMode==="real"?[]:book.open.filter((p) => p.asset === assetId)
+  const positions = walletMode === 'real'
+    ? (typeof presetChartPositions === 'undefined' ? [] : presetChartPositions)
+    : book.open
+  const open = positions.filter(p => p.asset === assetId)
   const done = walletMode==="real"?null:
     review || (latestClosed && performance.now() - latestClosed.at < 4200 ? latestClosed.position : null)
   const guides = [...open, ...(done && done.reason!=='void' && done.asset === assetId ? [done] : [])].filter(
@@ -271,6 +274,11 @@ function paintChart() {
     if(b.width && b.bottom>origin.top)
       busy.push({x:b.left-origin.left,y:b.top-origin.top,w:b.width,h:b.height})
   }
+  const badge=document.getElementById('presetBadge')
+  if(badge&&walletMode==='real'){
+    const r=badge.getBoundingClientRect()
+    busy.push({x:r.left-origin.left,y:r.top-origin.top,w:r.width,h:r.height})
+  }
   if(overlay.length) busy.push({x:0,y:0,w:Math.min(183,w),h:overlay.length*18+(compact?29:10)})
   if(compact)busy.push({x:0,y:0,w:120,h:23})
   function place(text,X,Y,bg,fg='#0b1315',opacity=1) {
@@ -293,7 +301,7 @@ function paintChart() {
     place(timerText(f-t%f),anchor+6,lastY,'#293333','#ecf7f2')
   const limits=new Map()
   for (const [j, p] of guides.entries()) {
-    const ink=p.side==='up'?up:down, entryX=x(p.started), Y=y(p.entry), endX=x(p.ended??p.expires)
+    const ink=p.side==='up'?up:down, entryX=x(p.preset?bucket(p.started,f):p.started), Y=y(p.entry), endX=x(p.ended??p.expires)
     const progress = reduced() || p.id !== opening?.id ? 1 : clamp((performance.now() - opening.at) / 430, 0, 1)
     const growth=1-(1-progress)**3
     if(progress<1)queueChart()
@@ -311,11 +319,25 @@ function paintChart() {
         }
       }
     }
-    if(!pref.showMarker)continue
+    if(!pref.showMarker&&!p.preset)continue
     ctx.fillStyle=ink
     ctx.beginPath()
     ctx.arc(entryX,Y,4+10*(1-growth),0,Math.PI*2)
     ctx.fill()
+    if(p.preset){
+      ctx.strokeStyle='#101317'
+      ctx.lineWidth=1.5
+      ctx.stroke()
+      if(j<6){
+        const remaining=Math.max(0,Math.ceil(p.expires-Date.now()/1000))
+        const title=(p.side==='up'?'↑ ':'↓ ')+'$'+OX.num(p.amount)+' · '+timerText(remaining)
+        ctx.font='600 11px Inter, sans-serif'
+        const left=entryX-Math.ceil(ctx.measureText(title).width)-26
+        place(title,left,Y,ink,'#081210',growth)
+        if(j<3)place(price(p.entry),entryX+10,Y-22,'#1d272e',ink,growth)
+      }
+      continue
+    }
     if(j<4)place((p.side==='up'?'↑ ':'↓ ')+OX.num(p.amount),entryX-66,Y-17,ink,'#0d1114',growth)
     if(!p.reason && j<3)
       place((endX>w?'→ ':'')+timerText(Math.max(0,p.expires-t)),X-28,16+j*25,'#303640','#fff',growth)

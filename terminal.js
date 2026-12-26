@@ -662,6 +662,8 @@ document.addEventListener('keydown', (e) => {
 })()
 
 
+// Read-only chart snapshot. Preset demo positions never enter the wallet or practice engine.
+let presetChartPositions=[]
 function demoOrders(t){
  if(document.getElementById('demoOrders'))return
  const host=document.createElement('section')
@@ -673,7 +675,23 @@ function demoOrders(t){
  body.view-real #walletView:has(#demoOrders)>:not(#demoOrders){display:none!important}
  @media(max-width:760px){body.view-real .workspace aside:has(#demoOrders){max-height:56dvh;width:100%;box-sizing:border-box}}
  `
+ layout.textContent+=`
+ #presetBadge{display:none}
+ body.view-real #presetBadge{display:flex;position:absolute;z-index:4;left:14px;top:40px;pointer-events:none;align-items:center;gap:11px;border:1px solid #36574e;border-radius:10px;background:#11231fee;padding:7px 12px;color:#e5f6ef;font:500 12px/1.2 system-ui;max-width:calc(100% - 24px)}
+ #presetBadge strong{font:800 24px/1 system-ui;letter-spacing:1px;color:#7cf6be}
+ #presetBadge span{max-width:145px}
+ @media(max-width:930px){
+  body.view-real #presetBadge{left:auto;right:7px;top:5px;padding:4px 7px;gap:6px;max-width:55%;font-size:10px}
+  #presetBadge strong{font-size:18px}
+  #presetBadge span{max-width:102px}
+ }
+ `
  document.head.append(layout)
+ const badge=document.createElement('div')
+ badge.id='presetBadge'
+ badge.innerHTML='<strong>DEMO</strong><span></span>'
+ badge.lastChild.textContent=t('Bütün nəticələr əvvəlcədən qazanc seçilib','Tüm sonuçlar kazanç olarak ayarlı','All outcomes are preset wins')
+ $('.canvas').append(badge)
  $('#backToDemo').before(host)
  const root=host.attachShadow({mode:'open'})
  const q=s=>root.querySelector(s), all=s=>[...root.querySelectorAll(s)]
@@ -737,7 +755,6 @@ function demoOrders(t){
  .error{font-size:12px;color:#ffabb1;margin:7px 0}
  .error:empty{display:none}
  footer{margin-top:9px}
- .preset{justify-content:center;color:#c6d3dc;text-align:center}
  #funds{display:inline-block}
  footer strong{color:#f2f4f6}
  .gain{color:var(--mint);font-size:14px}
@@ -780,11 +797,10 @@ function demoOrders(t){
  ${stepper(1,'<output id="duration"></output>',times)}
  <details><summary><span class="info">${svg('shield')}${t('Risk ayarları','Risk ayarları','Risk settings')}</span><span class="sub"></span>${svg('chevron')}</summary>
  <label>${t('Açıq mövqe limiti','Açık pozisyon limiti','Open position limit')}<select><option value="0">${t('Bağlı','Kapalı','Off')}</option><option>1</option><option>3</option><option>5</option></select></label></details>
- <footer class="preset">${t("DEMO · Öncədən seçilmiş qazanc","DEMO · Önceden ayarlı kazanç","DEMO · Preset wins")}</footer>
  <div id="error" class="error" role="status"></div>
  <button class="dir" data-side="up" disabled>${direction('up')}${svg('up')}</button>
  <button class="dir down" data-side="down" disabled>${direction('down')}${svg('down')}</button>
- <footer>${t('Demo qazancı','Demo kazancı','Demo gain')} · 95% <b class="gain">—</b></footer>
+ <footer>${t('Qazanc','Kazanç','Gain')} · 95% <b class="gain">—</b></footer>
  <footer>${t("Virtual balans","Sanal bakiye","Virtual balance")} <strong><output id="funds">—</output></strong></footer>
  <footer>${t('Ayrılan','Ayrılan','Allocated')}<strong id="held">—</strong></footer>
  <div class="tabs"><button>${t('Açıq','Açık','Open')} <b>0</b></button><button>${svg('clock')}${t('Tarixçə','Geçmiş','History')}</button></div>
@@ -802,10 +818,10 @@ function demoOrders(t){
   if(walletMode!=='real'||document.hidden)return
   const chart=document.querySelector('.chart')?.getBoundingClientRect()
   const left=chart?.width>250?chart.left+chart.width/2:innerWidth/2
-  const top=chart?.height>120?chart.top+(innerWidth<761?60:76):18
+  const top=innerWidth<931?12:chart?.height>120?chart.top+150:18
   popup.innerHTML=svg(side||'check')+'<span></span>'
   popup.firstChild.style.cssText='width:23px;height:23px;flex:none;color:'+(side==='down'?'#ff8995':'#63f5b5')
-  popup.lastChild.textContent='DEMO · '+text
+  popup.lastChild.textContent=text
   popup.style.display='flex'
   popup.style.left='0'
   popup.style.top=Math.max(12,Math.min(innerHeight-90,top))+'px'
@@ -815,34 +831,9 @@ function demoOrders(t){
   clearTimeout(hide)
   hide=setTimeout(()=>popup.style.display='none',3000)
  }
- const marker=document.createElement('div')
- marker.style.cssText='position:fixed;display:none;align-items:center;gap:7px;z-index:5;pointer-events:none;background:#121c20f5;border-radius:20px;border:1px solid #4c7062;padding:7px 12px;box-shadow:0 4px 12px #0004;font:600 12px system-ui;color:white;font-variant-numeric:tabular-nums'
- document.body.append(marker)
- let lastMarker=''
- function showMarker(){
-  const x=state?.open.find(item=>item.symbol===String(pref.symbol))
-  const chart=document.querySelector('.chart')
-  if(!x||!chart||walletMode!=='real'||document.hidden||dialog.open){
-   marker.style.display='none'
-   lastMarker=''
-   return
-  }
-  const box=chart.getBoundingClientRect()
-  if(box.width<245||box.height<190){marker.style.display='none';return}
-  if(lastMarker!==x.id){
-   marker.innerHTML=svg(x.side)+'<span></span>'
-   marker.firstChild.style.cssText='height:16px;width:16px;color:'+(x.side==='up'?'#58efb0':'#ff9099')
-   lastMarker=x.id
-   if(!reducedMotion())marker.animate([{transform:'translateY(12px)',opacity:0},{transform:'none',opacity:1}],{duration:320})
-  }
-  const secs=Math.ceil(Math.max(0,x.end-Date.now())/1000)
-  marker.lastChild.textContent='DEMO · '+usd(x.cost)+' · '+Math.floor(secs/60)+':'+String(secs%60).padStart(2,'0')
-  marker.style.display='flex'
-  marker.style.left=(box.left+(box.width-marker.offsetWidth)/2)+'px'
-  marker.style.top=(box.bottom-(innerWidth<761?64:146))+'px'
- }
- const storageError=t('Demo yaddaşı əlçatan deyil. Səhifəni yeniləyin.','Demo kaydına erişilemiyor. Sayfayı yenileyin.','Demo storage unavailable. Reload to retry.')
- const insufficient=t('Demo balansı kifayət etmir.','Demo bakiyesi yetersiz.','Insufficient demo balance.')
+ const noQuote=t('Qiymət gözlənilir. Yenidən cəhd edin.','Fiyat bekleniyor. Tekrar deneyin.','Waiting for a price. Try again.')
+ const storageError=t('Yaddaş əlçatan deyil. Səhifəni yeniləyin.','Kayda erişilemiyor. Sayfayı yenileyin.','Storage unavailable. Reload to retry.')
+ const insufficient=t('Balans kifayət etmir.','Bakiye yetersiz.','Insufficient balance.')
  const cap=t('Açıq mövqe limitinə çatdınız.','Açık pozisyon limitine ulaştınız.','Open position limit reached.')
  function problem(book,value){
   if(!Number.isInteger(value)||value<1||value>10000)return t('1–10 000 arası tam məbləğ yazın.','1–10.000 arasında bir tam sayı girin.','Enter a whole amount from 1 to 10,000.')
@@ -869,8 +860,9 @@ function demoOrders(t){
    }
    if(order){
     issue=problem(book,order.value)
+    if(!issue&&!Number.isFinite(order.entry))issue=noQuote
     if(!issue){
-     opened={id:++book.serial,side:order.side,symbol:order.symbol,cost:order.value*100,gain:order.value*95,start:now,end:now+order.seconds*1000}
+     opened={id:++book.serial,side:order.side,symbol:order.symbol,entry:order.entry,cost:order.value*100,gain:order.value*95,start:now,end:now+order.seconds*1000}
      book.cash-=opened.cost
      book.open.unshift(opened)
     }
@@ -882,6 +874,14 @@ function demoOrders(t){
    if(order)busy=false
    const previous=state
    state=book
+   presetChartPositions=book.open.filter(x=>Number.isFinite(x.entry)).map(x=>({
+    preset:true,id:'preset-'+x.id,asset:x.symbol,entry:x.entry,side:x.side,amount:x.cost/100,
+    started:Math.floor(x.start/1000),expires:x.end/1000
+   }))
+   if(opened&&walletMode==='real'&&opened.symbol===pref.symbol){
+    opening={id:'preset-'+opened.id,at:performance.now()}
+    followPrice()
+   }else queueChart()
    if(opened)history=false
    render()
    if(issue)announce(issue)
@@ -923,7 +923,7 @@ function demoOrders(t){
   if(busy||!state||failed||walletMode!=='real'||problem(state,amount.valueAsNumber))return
   busy=true
   render()
-  sync({side:btn.dataset.side,value:amount.valueAsNumber,symbol:String(pref.symbol),seconds:duration})
+  sync({side:btn.dataset.side,value:amount.valueAsNumber,symbol:String(pref.symbol),entry:current(),seconds:duration})
  }
  let signature=''
  function render(){
@@ -943,7 +943,7 @@ function demoOrders(t){
   q('.tabs b').textContent=state.open.length
   const list=q('#rows'),items=history?state.closed:state.open
   const next=history+':'+items.map(x=>x.id).join(',')
-  if(signature===next){showMarker();return}
+  if(signature===next)return
   signature=next
   list.replaceChildren()
   if(!items.length){
@@ -972,7 +972,6 @@ function demoOrders(t){
   countdown()
  }
  function countdown(){
-  showMarker()
   if(history||!state?.open.length||document.hidden)return
   const now=Date.now()
   all('.timer').forEach((node,i)=>{
@@ -981,7 +980,7 @@ function demoOrders(t){
    node.closest('.trade').querySelector('i').style.transform='scaleX('+left/(x.end-x.start)+')'
   })
  }
- setInterval(()=>{if(state?.open.length||lastMarker)countdown()},250)
+ setInterval(()=>{if(state?.open.length)countdown()},250)
  amount.oninput=limit.onchange=render
  render()
  try{
